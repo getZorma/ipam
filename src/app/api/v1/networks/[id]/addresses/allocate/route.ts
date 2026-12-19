@@ -1,5 +1,15 @@
-// Platzhalter aus AP-00 – Besitzer: AP-09 (siehe src/server/contracts/api-routes.ts).
-import { notImplementedRoute } from '@/server/http/stub';
+import { idParamsSchema } from '@/server/contracts/common';
+import { withApi } from '@/server/http';
+import { addressService, routeSchemasFor } from '@/server/services/address';
 
 /** Nächste freie IP belegen */
-export const POST = notImplementedRoute('AP-09', 'address.allocate');
+export const POST = withApi(
+  {
+    permission: 'address.allocate',
+    params: idParamsSchema,
+    body: (actor) => routeSchemasFor(actor.type).allocate,
+  },
+  async ({ actor, params, body }) => ({
+    items: await addressService.allocate(actor, params.id, body),
+  }),
+);
