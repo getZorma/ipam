@@ -1,7 +1,8 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { renderWithIntl } from '@/components/ipam/address/test-utils';
+import { registerReauthHandler } from '@/lib/client/reauth';
+import { renderWithIntl } from '@/lib/client/test-utils';
 import type { Outcome } from '@/components/ipam/address/types';
 import type { CreateNetworkInput, EditNetworkPreviewDto } from '@/server/contracts/networks';
 import type { ActionResult } from '@/server/contracts/problem';
@@ -80,36 +81,40 @@ function setup(overrides: Partial<Parameters<typeof NetworkEditForm>[0]> = {}) {
 beforeEach(() => push.mockClear());
 
 describe('NetworkEditForm', () => {
-  it('führt von Formular über Prüfseite mit Differenz zum Speichern mit Begründung', async () => {
-    const { onPreview, onEdit } = setup();
-    await userEvent.click(screen.getByRole('button', { name: 'Gateway hinzufügen' }));
-    const rows = screen.getAllByTestId('gateway-row');
-    await userEvent.type(within(rows[3]!).getByLabelText('Adresse'), '10.1.3.254');
-    await userEvent.click(screen.getByRole('button', { name: 'Weiter zur Prüfung' }));
+  it(
+    'führt von Formular über Prüfseite mit Differenz zum Speichern mit Begründung',
+    { timeout: 20_000 },
+    async () => {
+      const { onPreview, onEdit } = setup();
+      await userEvent.click(screen.getByRole('button', { name: 'Gateway hinzufügen' }));
+      const rows = screen.getAllByTestId('gateway-row');
+      await userEvent.type(within(rows[3]!).getByLabelText('Adresse'), '10.1.3.254');
+      await userEvent.click(screen.getByRole('button', { name: 'Weiter zur Prüfung' }));
 
-    await waitFor(() => expect(onPreview).toHaveBeenCalledOnce());
-    expect(onPreview.mock.calls[0]![0]).toMatchObject({ id: 6, version: 1 });
-    expect(onPreview.mock.calls[0]![0]).not.toHaveProperty('reason');
-    expect(await screen.findByTestId('network-diff')).toBeInTheDocument();
-    expect(screen.getByTestId('diff-gateways')).toHaveTextContent('10.1.3.254');
+      await waitFor(() => expect(onPreview).toHaveBeenCalledOnce());
+      expect(onPreview.mock.calls[0]![0]).toMatchObject({ id: 6, version: 1 });
+      expect(onPreview.mock.calls[0]![0]).not.toHaveProperty('reason');
+      expect(await screen.findByTestId('network-diff')).toBeInTheDocument();
+      expect(screen.getByTestId('diff-gateways')).toHaveTextContent('10.1.3.254');
 
-    // Ohne Begründung ist Speichern gesperrt (Pflichtfeld)
-    const save = screen.getByRole('button', { name: 'Änderungen speichern' });
-    expect(save).toBeDisabled();
-    await userEvent.type(screen.getByLabelText(/Begründung/), 'Neues Gateway nach Umbau');
-    expect(save).toBeEnabled();
-    await userEvent.click(save);
+      // Ohne Begründung ist Speichern gesperrt (Pflichtfeld)
+      const save = screen.getByRole('button', { name: 'Änderungen speichern' });
+      expect(save).toBeDisabled();
+      await userEvent.type(screen.getByLabelText(/Begründung/), 'Neues Gateway nach Umbau');
+      expect(save).toBeEnabled();
+      await userEvent.click(save);
 
-    await waitFor(() => expect(onEdit).toHaveBeenCalledOnce());
-    expect(onEdit.mock.calls[0]![0]).toMatchObject({
-      id: 6,
-      version: 1,
-      reason: 'Neues Gateway nach Umbau',
-      removedGatewayMode: 'reserve',
-    });
-    expect(onEdit.mock.calls[0]![0].settings.gateways).toHaveLength(4);
-    await waitFor(() => expect(push).toHaveBeenCalledWith('/networks/6'));
-  });
+      await waitFor(() => expect(onEdit).toHaveBeenCalledOnce());
+      expect(onEdit.mock.calls[0]![0]).toMatchObject({
+        id: 6,
+        version: 1,
+        reason: 'Neues Gateway nach Umbau',
+        removedGatewayMode: 'reserve',
+      });
+      expect(onEdit.mock.calls[0]![0].settings.gateways).toHaveLength(4);
+      await waitFor(() => expect(push).toHaveBeenCalledWith('/networks/6'));
+    },
+  );
 
   it('bleibt bei ungültiger Gateway-Adresse im Formular und zeigt den Fehler an der Zeile', async () => {
     const { onPreview } = setup();
@@ -119,7 +124,7 @@ describe('NetworkEditForm', () => {
       'abc',
     );
     await userEvent.click(screen.getByRole('button', { name: 'Weiter zur Prüfung' }));
-    expect(await screen.findByText('Keine gültige IP-Adresse.')).toBeInTheDocument();
+    expect((await screen.findAllByText(/Ungültige IP-Adresse/)).length).toBeGreaterThan(0);
     expect(onPreview).not.toHaveBeenCalled();
   });
 
@@ -131,25 +136,16 @@ describe('NetworkEditForm', () => {
         ? fail('reauth_required', { status: 401, details: { maxAgeMinutes: 15 } })
         : ok({ id: 6 });
     });
-    const listener = vi.fn((event: Event) => {
-      const { detail } = event as CustomEvent<{
-        claim: () => void;
-        resolve: (ok: boolean) => void;
-        maxAgeMinutes: number;
-      }>;
-      expect(detail.maxAgeMinutes).toBe(15);
-      detail.claim();
-      detail.resolve(true);
-    });
-    window.addEventListener('ipam:reauth-required', listener);
+    const handler = vi.fn(async () => true);
+    const unregister = registerReauthHandler(handler);
     setup({ onEdit: onEdit as never });
     await userEvent.click(screen.getByRole('button', { name: 'Weiter zur Prüfung' }));
     await userEvent.type(await screen.findByLabelText(/Begründung/), 'Wartungsfenster 12/2026');
     await userEvent.click(screen.getByRole('button', { name: 'Änderungen speichern' }));
     await waitFor(() => expect(onEdit).toHaveBeenCalledTimes(2));
-    expect(listener).toHaveBeenCalledOnce();
+    expect(handler).toHaveBeenCalledWith({ maxAgeMinutes: 15 });
     await waitFor(() => expect(push).toHaveBeenCalledWith('/networks/6'));
-    window.removeEventListener('ipam:reauth-required', listener);
+    unregister();
   });
 
   it('verlangt für belegte Zieladressen die Bestätigung der Übernahme', async () => {

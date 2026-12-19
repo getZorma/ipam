@@ -1,5 +1,4 @@
 {
-  "mockNotice": "Mock: the service is not connected yet – nothing was saved.",
   "status": {
     "reserved": "Reserved",
     "assigned": "Assigned",
@@ -24,22 +23,6 @@
     "internalNote": "Internal note",
     "network": "Network",
     "customer": "Customer"
-  },
-  "validation": {
-    "generic": "The input is invalid.",
-    "invalid_ip_address": "Not a valid IP address.",
-    "invalid_mac": "Not a valid MAC address (aa:bb:cc:dd:ee:ff).",
-    "invalid_hostname": "Not a valid hostname.",
-    "invalid_cidr": "Not a valid network (CIDR).",
-    "too_big": "The input is too long or the value too large.",
-    "too_small": "The input is too short or the value too small.",
-    "invalid_type": "Wrong data type.",
-    "invalid_value": "Invalid value.",
-    "unrecognized_keys": "Unknown field.",
-    "address_in_dhcp_range": "The address is inside a DHCP range.",
-    "address_outside_network": "The address is outside the network.",
-    "address_in_use": "The address is already in use.",
-    "address_reserved": "Network and broadcast addresses cannot be assigned."
   },
   "actions": {
     "cancel": "Cancel",

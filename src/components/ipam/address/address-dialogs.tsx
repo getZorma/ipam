@@ -2,16 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
+import { ConfirmDialog } from '@/components/common/confirm-dialog';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -24,9 +15,9 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
-import { ALLOCATE_MAX_COUNT } from '@/server/contracts/addresses';
+import { ALLOCATE_MAX_COUNT, type BulkResultDto } from '@/server/contracts/addresses';
 import type { UserType } from '@/server/contracts/enums';
-import { AddressFields } from './address-fields';
+import { AddressFields, useIssueText } from './address-fields';
 import {
   type AddressFormValues,
   type FieldErrors,
@@ -36,7 +27,7 @@ import {
   parseCreateForm,
 } from './address-form';
 import type { AddressCallbacks, AddressFields as Fields, AnyAddressDto, BulkInput } from './types';
-import { useActionRunner } from './use-action-runner';
+import { useOutcomeAction } from './use-outcome-action';
 
 export interface DialogBaseProps {
   networkId: number;
@@ -72,7 +63,7 @@ export function CreateAddressDialog({
   range?: string;
 }) {
   const t = useTranslations('addresses');
-  const { run, pending } = useActionRunner();
+  const { run, pending } = useOutcomeAction<AnyAddressDto>({ successMessage: t('toast.created') });
   const [values, setValues] = useState<AddressFormValues>(() => emptyAddressForm(initialAddress));
   const [errors, setErrors] = useState<FieldErrors>({});
 
@@ -82,9 +73,7 @@ export function CreateAddressDialog({
     if (!parsed.ok) return setErrors(parsed.errors);
     if (!callbacks.create) return;
     setErrors({});
-    const result = await run(() => callbacks.create!({ networkId, ...parsed.data }), {
-      success: t('toast.created'),
-    });
+    const result = await run(() => callbacks.create!({ networkId, ...parsed.data }));
     if (result.ok) {
       onOpenChange(false);
       onDone();
@@ -128,12 +117,11 @@ export function CreateAddressDialog({
 }
 
 function ErrorSummary({ errors }: { errors: FieldErrors }) {
-  const t = useTranslations('addresses.validation');
-  const form = errors._form;
-  if (!form) return null;
+  const issueText = useIssueText();
+  if (!errors._form) return null;
   return (
     <p role="alert" className="text-sm text-destructive">
-      {t.has(form as never) ? t(form as never) : t('generic')}
+      {issueText(errors._form)}
     </p>
   );
 }
@@ -150,7 +138,9 @@ export function NextFreeDialog({
   onDone,
 }: DialogBaseProps & { open: boolean; onOpenChange: (open: boolean) => void }) {
   const t = useTranslations('addresses');
-  const { run, pending } = useActionRunner();
+  const { run, pending } = useOutcomeAction<AnyAddressDto[]>({
+    successMessage: t('toast.allocated'),
+  });
   const [count, setCount] = useState(1);
   const [preview, setPreview] = useState<{ count: number; addresses: string[] | null } | null>(
     null,
@@ -182,9 +172,7 @@ export function NextFreeDialog({
     const parsed = parseAllocateForm(values, count, userType);
     if (!parsed.ok) return setErrors(parsed.errors);
     setErrors({});
-    const result = await run(() => callbacks.allocate!({ networkId, ...parsed.data }), {
-      success: t('toast.allocated'),
-    });
+    const result = await run(() => callbacks.allocate!({ networkId, ...parsed.data }));
     if (result.ok) {
       onOpenChange(false);
       onDone();
@@ -226,7 +214,7 @@ export function NextFreeDialog({
             ) : addresses.length === 0 ? (
               <p className="text-muted-foreground">{t('nextFree.none')}</p>
             ) : (
-              <p className="font-mono" data-testid="nextfree-preview">
+              <p className="ip-text" data-testid="nextfree-preview">
                 {addresses.length > 6
                   ? `${addresses.slice(0, 3).join(', ')} … ${addresses.slice(-2).join(', ')} (${addresses.length})`
                   : addresses.join(', ')}
@@ -272,7 +260,9 @@ export function BulkEditDialog({
   ids: number[];
 }) {
   const t = useTranslations('addresses');
-  const { run, pending } = useActionRunner();
+  const { run, pending } = useOutcomeAction<BulkResultDto>({
+    successMessage: t('toast.bulkUpdated'),
+  });
   const [status, setStatus] = useState('');
   const [description, setDescription] = useState('');
   const [lock, setLock] = useState('');
@@ -287,7 +277,7 @@ export function BulkEditDialog({
     event.preventDefault();
     if (empty || !callbacks.bulk) return;
     const input: BulkInput = { action: 'update', ids, patch };
-    const result = await run(() => callbacks.bulk!(input), { success: t('toast.bulkUpdated') });
+    const result = await run(() => callbacks.bulk!(input));
     if (result.ok) {
       onOpenChange(false);
       onDone();
@@ -377,46 +367,35 @@ export function ReleaseConfirmDialog({
   onDone: () => void;
 }) {
   const t = useTranslations('addresses');
-  const { run, pending } = useActionRunner();
+  const { run } = useOutcomeAction<null | BulkResultDto>({ successMessage: t('toast.released') });
 
-  async function confirm(event: React.MouseEvent) {
-    event.preventDefault();
+  async function confirm() {
     const [first] = targets;
     if (!first) return;
     const result =
       targets.length === 1 && callbacks.release
-        ? await run(() => callbacks.release!({ id: first.id, version: first.version }), {
-            success: t('toast.released'),
-          })
+        ? await run(() => callbacks.release!({ id: first.id, version: first.version }))
         : callbacks.bulk
-          ? await run(() => callbacks.bulk!({ action: 'release', ids: targets.map((a) => a.id) }), {
-              success: t('toast.released'),
-            })
+          ? await run(() => callbacks.bulk!({ action: 'release', ids: targets.map((a) => a.id) }))
           : null;
-    if (result?.ok) {
-      onOpenChange(false);
-      onDone();
-    }
+    // ConfirmDialog schließt sich nach Erfolg; bei Fehler bleibt er offen (Toast zeigt den Grund).
+    if (!result?.ok) throw new Error('release_failed');
+    onDone();
   }
 
   return (
-    <AlertDialog open={open} onOpenChange={onOpenChange}>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>{t('release.title', { count: targets.length })}</AlertDialogTitle>
-          <AlertDialogDescription>
-            {targets.length === 1
-              ? t('release.descriptionOne', { address: targets[0]!.address })
-              : t('release.descriptionMany', { count: targets.length })}
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel>{t('actions.cancel')}</AlertDialogCancel>
-          <AlertDialogAction variant="destructive" disabled={pending} onClick={confirm}>
-            {t('release.confirm')}
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+    <ConfirmDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      destructive
+      title={t('release.title', { count: targets.length })}
+      description={
+        targets.length === 1
+          ? t('release.descriptionOne', { address: targets[0]?.address ?? '' })
+          : t('release.descriptionMany', { count: targets.length })
+      }
+      confirmLabel={t('release.confirm')}
+      onConfirm={confirm}
+    />
   );
 }

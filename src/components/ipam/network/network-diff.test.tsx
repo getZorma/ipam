@@ -1,7 +1,7 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { renderWithIntl } from '@/components/ipam/address/test-utils';
+import { renderWithIntl } from '@/lib/client/test-utils';
 import type { EditNetworkPreviewDto } from '@/server/contracts/networks';
 import { NetworkDiff } from './network-diff';
 

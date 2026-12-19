@@ -1,6 +1,6 @@
-import { ChevronRight } from 'lucide-react';
 import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
+import { PageHeader } from '@/components/common/page-header';
 import { NetworkEditForm, valuesFromNetwork } from '@/components/ipam/network';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { requireStaffPage } from '@/server/authz/actor';
@@ -68,25 +68,19 @@ export default async function Page(props: PageProps<'/networks/[id]/edit'>) {
 
   return (
     <div className="flex flex-col gap-6">
-      <header className="flex flex-col gap-2">
-        <nav
-          aria-label={t('breadcrumb')}
-          className="flex items-center gap-1 text-sm text-muted-foreground"
-        >
-          <Link href="/prefixes" className="hover:underline">
-            {t('prefixes')}
-          </Link>
-          <ChevronRight className="size-3.5" aria-hidden />
-          <Link href={`/networks/${id}`} className="font-mono hover:underline">
-            {prefix.cidr}
-          </Link>
-          <ChevronRight className="size-3.5" aria-hidden />
-          <span aria-current="page">{t('editTitle')}</span>
-        </nav>
-        <h1 className="text-2xl font-semibold tracking-tight">
-          {t('editTitle')} <span className="font-mono text-lg font-normal">{prefix.cidr}</span>
-        </h1>
-      </header>
+      <PageHeader
+        title={
+          <>
+            {t('editTitle')} <span className="ip-text text-lg font-normal">{prefix.cidr}</span>
+          </>
+        }
+        breadcrumbs={[
+          { label: t('prefixes'), href: '/prefixes' },
+          { label: <span className="ip-text">{prefix.cidr}</span>, href: `/networks/${id}` },
+          { label: t('editTitle') },
+        ]}
+        breadcrumbLabel={t('breadcrumb')}
+      />
 
       <NetworkEditForm
         mode="edit"

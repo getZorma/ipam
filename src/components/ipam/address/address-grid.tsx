@@ -63,7 +63,7 @@ export function AddressGrid({ cidr, view, onSelectAddress, onSelectFree }: Props
       <div className="grid gap-1 overflow-x-auto">
         {rows.map((row, index) => (
           <div key={index} className="flex items-center gap-1">
-            <span className="w-24 shrink-0 font-mono text-[11px] text-muted-foreground">
+            <span className="ip-text w-24 shrink-0 text-[11px] text-muted-foreground">
               {row[0]?.ip.replace(/\.\d+$/, '.')}
             </span>
             <div className="flex gap-1" role="group" aria-label={`${row[0]?.ip}`}>
@@ -92,7 +92,7 @@ export function AddressGrid({ cidr, view, onSelectAddress, onSelectFree }: Props
                       else if (cell.kind === 'free') onSelectFree?.(cell.ip);
                     }}
                     className={cn(
-                      'relative flex size-7 items-center justify-center rounded-sm font-mono text-[10px] transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-default',
+                      'ip-text relative flex size-7 items-center justify-center rounded-sm text-[10px] transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-default',
                       STATUS_CELL_CLASS[key],
                       cell.kind === 'unknown' && 'border border-dashed bg-transparent',
                     )}

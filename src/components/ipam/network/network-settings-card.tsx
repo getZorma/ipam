@@ -79,11 +79,11 @@ export function NetworkSettingsCard({ network, editHref }: NetworkSettingsCardPr
       </CardHeader>
       <CardContent className="grid gap-6">
         <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {row(t('settings.cidr'), <span className="font-mono">{prefix.cidr}</span>)}
-          {row(t('settings.netmask'), <span className="font-mono">{network.netmask}</span>)}
+          {row(t('settings.cidr'), <span className="ip-text">{prefix.cidr}</span>)}
+          {row(t('settings.netmask'), <span className="ip-text">{network.netmask}</span>)}
           {row(
             t('settings.usable'),
-            <span className="font-mono">
+            <span className="ip-text">
               {network.usableFirst} – {network.usableLast}
             </span>,
           )}
@@ -100,7 +100,7 @@ export function NetworkSettingsCard({ network, editHref }: NetworkSettingsCardPr
           {row(
             t('settings.dnsServers'),
             network.dnsServers.length > 0 ? (
-              <span className="font-mono">{network.dnsServers.join(', ')}</span>
+              <span className="ip-text">{network.dnsServers.join(', ')}</span>
             ) : null,
           )}
           {row(
@@ -125,7 +125,7 @@ export function NetworkSettingsCard({ network, editHref }: NetworkSettingsCardPr
             <ul className="grid gap-1 text-sm" data-testid="dhcp-ranges">
               {network.dhcpRanges.map((range) => (
                 <li key={range.id} className="flex flex-wrap items-center gap-2">
-                  <span className="font-mono">
+                  <span className="ip-text">
                     {range.start} – {range.end}
                   </span>
                   <span className="text-muted-foreground">({range.size})</span>
@@ -150,7 +150,7 @@ export function NetworkSettingsCard({ network, editHref }: NetworkSettingsCardPr
                   className="flex flex-wrap items-center gap-2 rounded-md border px-3 py-2 text-sm"
                 >
                   <Lock className="size-3.5 text-violet-600 dark:text-violet-300" aria-hidden />
-                  <span className="font-mono font-medium">{gateway.address}</span>
+                  <span className="ip-text font-medium">{gateway.address}</span>
                   <Badge variant="outline">{t(`gatewayRole.${gateway.role}`)}</Badge>
                   {gateway.groupNo !== null ? (
                     <span className="text-muted-foreground">

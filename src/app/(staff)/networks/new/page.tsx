@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
+import { PageHeader } from '@/components/common/page-header';
 import { NetworkEditForm, emptyNetworkValues } from '@/components/ipam/network';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { requireStaffPage } from '@/server/authz/actor';
@@ -57,7 +58,7 @@ export default async function Page(props: PageProps<'/networks/new'>) {
 
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-2xl font-semibold tracking-tight">{t('newTitle')}</h1>
+      <PageHeader title={t('newTitle')} className="mb-0" />
       <NetworkEditForm
         mode="create"
         initial={emptyNetworkValues({

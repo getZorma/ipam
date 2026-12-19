@@ -2,6 +2,8 @@
 
 import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
+import { IpInput } from '@/components/common/ip-input';
+import { useIssueText } from '@/components/ipam/address/address-fields';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
@@ -27,7 +29,7 @@ export function GatewayEditor({
   disabled = false,
 }: GatewayEditorProps) {
   const t = useTranslations('networks');
-  const tv = useTranslations('addresses.validation');
+  const errorText = useIssueText();
   const update = (index: number, patch: Partial<GatewayFormRow>) =>
     onChange(value.map((row, i) => (i === index ? { ...row, ...patch } : row)));
   const move = (index: number, delta: -1 | 1) => {
@@ -37,8 +39,6 @@ export function GatewayEditor({
     [next[index], next[target]] = [next[target]!, next[index]!];
     onChange(next);
   };
-  const errorText = (code: string | undefined) =>
-    code ? (tv.has(code as never) ? tv(code as never) : tv('generic')) : null;
 
   return (
     <div className="grid gap-3" data-testid="gateway-editor">
@@ -57,15 +57,12 @@ export function GatewayEditor({
             >
               <div className="grid gap-1.5 sm:col-span-2">
                 <Label htmlFor={`${id}-address`}>{t('gateways.address')}</Label>
-                <Input
+                <IpInput
                   id={`${id}-address`}
                   value={row.address}
                   disabled={disabled}
-                  className="font-mono"
-                  spellCheck={false}
-                  autoComplete="off"
-                  aria-invalid={!!rowErr.address}
-                  onChange={(event) => update(index, { address: event.target.value })}
+                  aria-invalid={rowErr.address ? true : undefined}
+                  onChange={(address) => update(index, { address })}
                 />
                 {rowErr.address ? (
                   <p role="alert" className="text-xs text-destructive">

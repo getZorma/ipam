@@ -2,7 +2,7 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it } from 'vitest';
-import { renderWithIntl } from '@/components/ipam/address/test-utils';
+import { renderWithIntl } from '@/lib/client/test-utils';
 import { mockNetwork } from '@/components/ipam/address/test-fixtures';
 import { GatewayEditor } from './gateway-editor';
 import { type GatewayFormRow, valuesFromNetwork } from './form-state';
@@ -66,7 +66,7 @@ describe('GatewayEditor', () => {
         errors={{ 0: { address: 'invalid_ip_address' } }}
       />,
     );
-    expect(screen.getByRole('alert')).toHaveTextContent('Keine gültige IP-Adresse.');
+    expect(screen.getByRole('alert')).toHaveTextContent(/Ungültige IP-Adresse/);
   });
 
   it('ist ohne Recht gesperrt', () => {

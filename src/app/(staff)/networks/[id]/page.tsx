@@ -1,6 +1,6 @@
-import { ChevronRight } from 'lucide-react';
 import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
+import { PageHeader } from '@/components/common/page-header';
 import { AddressTable } from '@/components/ipam/address';
 import { NetworkHistory, NetworkSettingsCard } from '@/components/ipam/network';
 import { Badge } from '@/components/ui/badge';
@@ -65,31 +65,28 @@ export default async function Page(props: PageProps<'/networks/[id]'>) {
   const { prefix, capabilities } = network;
   return (
     <div className="flex flex-col gap-6">
-      <header className="flex flex-col gap-2">
-        <nav
-          aria-label={t('breadcrumb')}
-          className="flex items-center gap-1 text-sm text-muted-foreground"
-        >
-          <Link href="/prefixes" className="hover:underline">
-            {t('prefixes')}
-          </Link>
-          <ChevronRight className="size-3.5" aria-hidden />
-          <span aria-current="page" className="font-mono">
-            {prefix.cidr}
-          </span>
-        </nav>
-        <div className="flex flex-wrap items-center gap-3">
-          <h1 className="text-2xl font-semibold tracking-tight">{t('maintainTitle')}</h1>
-          <span className="font-mono text-lg">{prefix.cidr}</span>
-          {prefix.name ? <span className="text-muted-foreground">{prefix.name}</span> : null}
-          {prefix.customer ? <Badge variant="secondary">{prefix.customer.label}</Badge> : null}
-          {capabilities.canEditNetwork ? (
-            <Button asChild size="sm" variant="outline" className="ml-auto">
+      <PageHeader
+        title={t('maintainTitle')}
+        breadcrumbs={[
+          { label: t('prefixes'), href: '/prefixes' },
+          { label: <span className="ip-text">{prefix.cidr}</span> },
+        ]}
+        breadcrumbLabel={t('breadcrumb')}
+        meta={
+          <>
+            <span className="ip-text text-lg">{prefix.cidr}</span>
+            {prefix.name ? <span className="text-muted-foreground">{prefix.name}</span> : null}
+            {prefix.customer ? <Badge variant="secondary">{prefix.customer.label}</Badge> : null}
+          </>
+        }
+        actions={
+          capabilities.canEditNetwork ? (
+            <Button asChild size="sm" variant="outline">
               <Link href={`/networks/${id}/edit`}>{t('editNetwork')}</Link>
             </Button>
-          ) : null}
-        </div>
-      </header>
+          ) : undefined
+        }
+      />
 
       <NetworkSettingsCard
         network={network}

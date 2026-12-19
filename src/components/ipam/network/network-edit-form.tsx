@@ -10,7 +10,9 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 import { Textarea } from '@/components/ui/textarea';
-import { useActionRunner } from '@/components/ipam/address/use-action-runner';
+import { CidrInput } from '@/components/common/ip-input';
+import { useProblemMessage } from '@/components/common/problem-message';
+import { useOutcomeAction } from '@/components/ipam/address/use-outcome-action';
 import type { Outcome } from '@/components/ipam/address/types';
 import { DHCP_MODES, PREFIX_STATUSES } from '@/server/contracts/enums';
 import {
@@ -81,8 +83,15 @@ export function NetworkEditForm({
 }: NetworkEditFormProps) {
   const t = useTranslations('networks');
   const issueText = useIssueText();
+  const problemText = useProblemMessage();
+  const previewAction = useOutcomeAction<EditNetworkPreviewDto>({ successMessage: false });
+  const saveAction = useOutcomeAction<{ id: number }>({
+    successMessage: mode === 'edit' ? t('toast.saved') : t('toast.created'),
+    // Fehler zeigt das Formular selbst (Konfliktliste, Feldfehler, Meldung unter der Begründung).
+    silentErrors: true,
+  });
+  const pending = previewAction.pending || saveAction.pending;
   const router = useRouter();
-  const { run, pending } = useActionRunner();
 
   const [values, setValues] = useState<NetworkFormValues>(initial);
   const [step, setStep] = useState<Step>('form');
@@ -92,7 +101,6 @@ export function NetworkEditForm({
   const [removedMode, setRemovedMode] = useState<'reserve' | 'release'>('reserve');
   const [confirmed, setConfirmed] = useState<ReadonlySet<string>>(new Set());
   const [serverError, setServerError] = useState<string | null>(null);
-  const tErrors = useTranslations('errors');
 
   const set = (patch: Partial<NetworkFormValues>) =>
     setValues((current) => ({ ...current, ...patch }));
@@ -117,7 +125,7 @@ export function NetworkEditForm({
       setIssues([]);
       if (!onPreview || networkId === undefined) return;
       const { reason: _reason, ...previewInput } = parsed.data;
-      const result = await run(() => onPreview({ id: networkId, ...previewInput }));
+      const result = await previewAction.run(() => onPreview({ id: networkId, ...previewInput }));
       if (!result.ok) return;
       setPreview(result.data.value);
       setConfirmed(new Set());
@@ -152,11 +160,7 @@ export function NetworkEditForm({
         setIssues(parsed.issues);
         return setStep('form');
       }
-      const result = await run(() => onEdit({ id: networkId, ...parsed.data }), {
-        success: t('toast.saved'),
-        silent: true,
-      });
-      return afterSave(result);
+      return afterSave(await saveAction.run(() => onEdit({ id: networkId, ...parsed.data })));
     }
     if (!onCreate) return;
     const parsed = parseCreateInput(values, reason.trim());
@@ -164,9 +168,7 @@ export function NetworkEditForm({
       setIssues(parsed.issues);
       return setStep('form');
     }
-    afterSave(
-      await run(() => onCreate(parsed.data), { success: t('toast.created'), silent: true }),
-    );
+    afterSave(await saveAction.run(() => onCreate(parsed.data)));
   }
 
   function afterSave(result: Outcome<{ id: number }>) {
@@ -175,7 +177,6 @@ export function NetworkEditForm({
       return;
     }
     const { error } = result;
-    // Fehler dem Nutzer zeigen (die Aktion lief mit `silent`, damit Formularfehler passen).
     if (error.code === 'gateway_conflict') {
       const parsed = gatewayConflictSchema.array().safeParse(error.details?.conflicts);
       if (parsed.success)
@@ -186,11 +187,8 @@ export function NetworkEditForm({
       setIssues((error.errors ?? []) as FieldIssue[]);
       setStep('form');
     }
-    setServerError(error.code);
+    setServerError(error.code === 'reauth_required' ? null : problemText(error));
   }
-
-  const errorMessage =
-    serverError && tErrors.has(serverError as never) ? tErrors(serverError as never) : null;
 
   const field = (key: string, label: string, control: React.ReactNode) => (
     <div className="grid gap-1.5">
@@ -268,9 +266,9 @@ export function NetworkEditForm({
               </p>
             </div>
 
-            {errorMessage ? (
+            {serverError ? (
               <p role="alert" className="text-sm text-destructive">
-                {errorMessage}
+                {serverError}
               </p>
             ) : null}
 
@@ -304,14 +302,12 @@ export function NetworkEditForm({
           {field(
             'cidr',
             t('form.cidr'),
-            <Input
+            <CidrInput
               id="net-cidr"
               value={values.cidr}
               readOnly={edit}
-              className="font-mono"
-              spellCheck={false}
-              aria-invalid={!!top.cidr}
-              onChange={(event) => set({ cidr: event.target.value })}
+              aria-invalid={top.cidr ? true : undefined}
+              onChange={(cidr) => set({ cidr })}
             />,
           )}
           {field(
@@ -447,7 +443,7 @@ export function NetworkEditForm({
               id="net-dnsServers"
               rows={3}
               value={values.dnsServers}
-              className="font-mono"
+              className="ip-text"
               placeholder={t('form.dnsServersHint')}
               aria-invalid={!!top.dnsServers}
               onChange={(event) => set({ dnsServers: event.target.value })}
@@ -516,7 +512,7 @@ function CreateSummary({ values }: { values: NetworkFormValues }) {
     <div className="grid gap-3 text-sm" data-testid="create-summary">
       <dl className="grid gap-x-4 gap-y-1 sm:grid-cols-[auto_1fr]">
         <dt className="text-muted-foreground">{t('form.cidr')}</dt>
-        <dd className="font-mono">{values.cidr}</dd>
+        <dd className="ip-text">{values.cidr}</dd>
         <dt className="text-muted-foreground">{t('form.name')}</dt>
         <dd>{values.name || '–'}</dd>
         <dt className="text-muted-foreground">{t('form.gateways')}</dt>

@@ -1,6 +1,6 @@
 import { screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { renderWithIntl } from '@/components/ipam/address/test-utils';
+import { renderWithIntl } from '@/lib/client/test-utils';
 import { mockNetwork, mockNetworkForCustomer } from '@/components/ipam/address/test-fixtures';
 import { NetworkSettingsCard } from './network-settings-card';
 

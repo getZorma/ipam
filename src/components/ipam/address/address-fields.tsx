@@ -1,6 +1,8 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
+import { useFieldMessage } from '@/components/common/problem-message';
+import { IpInput } from '@/components/common/ip-input';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -8,13 +10,11 @@ import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Textarea } from '@/components/ui/textarea';
 import type { AddressFormValues, FieldErrors } from './address-form';
 
-/** Übersetzt einen Validierungscode (`invalid_ip_address`, `too_big` …) in einen Text. */
+/** Übersetzt einen Fehlercode (`invalid_ip_address`, `too_big` …) in einen Text (`common.validation`). */
 export function useIssueText() {
-  const t = useTranslations('addresses.validation');
-  return (code: string | undefined): string | null => {
-    if (!code) return null;
-    return t.has(code as never) ? t(code as never) : t('generic');
-  };
+  const fieldText = useFieldMessage();
+  return (code: string | undefined): string | null =>
+    code ? fieldText({ code, message: code }) : null;
 }
 
 interface AddressFieldsProps {
@@ -62,16 +62,12 @@ export function AddressFields({
         ? field(
             'address',
             t('fields.address'),
-            <Input
+            <IpInput
               id={`${idPrefix}-address`}
               value={values.address}
               readOnly={addressReadOnly}
-              inputMode="text"
-              autoComplete="off"
-              spellCheck={false}
-              aria-invalid={!!errors.address}
-              onChange={(event) => onChange({ address: event.target.value })}
-              className="font-mono"
+              aria-invalid={errors.address ? true : undefined}
+              onChange={(address) => onChange({ address })}
             />,
           )
         : null}
@@ -130,7 +126,7 @@ export function AddressFields({
           placeholder="aa:bb:cc:dd:ee:ff"
           aria-invalid={!!errors.mac}
           onChange={(event) => onChange({ mac: event.target.value })}
-          className="font-mono"
+          className="ip-text"
         />,
       )}
       {editable.has('staffLocked') ? (

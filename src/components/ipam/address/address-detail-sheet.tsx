@@ -25,7 +25,7 @@ import {
   parseUpdateForm,
 } from './address-form';
 import { type AddressCallbacks, type AnyAddressDto, isStaffAddress } from './types';
-import { useActionRunner } from './use-action-runner';
+import { useOutcomeAction } from './use-outcome-action';
 
 interface Props {
   address: AnyAddressDto | null;
@@ -70,7 +70,7 @@ function DetailForm({
 }: Props & { address: AnyAddressDto }) {
   const t = useTranslations('addresses');
   const format = useFormatter();
-  const { run, pending } = useActionRunner();
+  const { run, pending } = useOutcomeAction<AnyAddressDto>({ successMessage: t('toast.updated') });
   const [values, setValues] = useState<AddressFormValues>(() => formFromAddress(address));
   const [errors, setErrors] = useState<FieldErrors>({});
 
@@ -85,9 +85,7 @@ function DetailForm({
     const parsed = parseUpdateForm(patch, userType, address.version);
     if (!parsed.ok) return setErrors(parsed.errors);
     setErrors({});
-    const result = await run(() => callbacks.update!({ id: address.id, ...parsed.data }), {
-      success: t('toast.updated'),
-    });
+    const result = await run(() => callbacks.update!({ id: address.id, ...parsed.data }));
     if (result.ok) {
       onOpenChange(false);
       onDone();
@@ -99,7 +97,7 @@ function DetailForm({
   return (
     <form onSubmit={save} className="flex min-h-full flex-col gap-4" noValidate>
       <SheetHeader>
-        <SheetTitle className="flex items-center gap-2 font-mono">
+        <SheetTitle className="ip-text flex items-center gap-2">
           {address.status === 'gateway' ? <Lock className="size-4" aria-hidden /> : null}
           {address.address}
         </SheetTitle>

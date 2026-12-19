@@ -2,6 +2,8 @@
 
 import { Plus, Trash2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
+import { IpInput } from '@/components/common/ip-input';
+import { useIssueText } from '@/components/ipam/address/address-fields';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -18,11 +20,9 @@ interface Props {
 /** Listeneditor der DHCP-Bereiche (von – bis, Beschreibung). */
 export function DhcpRangesEditor({ value, onChange, errors = {}, disabled = false }: Props) {
   const t = useTranslations('networks');
-  const tv = useTranslations('addresses.validation');
+  const errorText = useIssueText();
   const update = (index: number, patch: Partial<DhcpRangeFormRow>) =>
     onChange(value.map((row, i) => (i === index ? { ...row, ...patch } : row)));
-  const errorText = (code: string | undefined) =>
-    code ? (tv.has(code as never) ? tv(code as never) : tv('generic')) : null;
 
   return (
     <div className="grid gap-3" data-testid="dhcp-editor">
@@ -39,14 +39,12 @@ export function DhcpRangesEditor({ value, onChange, errors = {}, disabled = fals
           >
             <div className="grid gap-1.5">
               <Label htmlFor={`${id}-start`}>{t('dhcp.start')}</Label>
-              <Input
+              <IpInput
                 id={`${id}-start`}
                 value={row.start}
                 disabled={disabled}
-                className="font-mono"
-                spellCheck={false}
-                aria-invalid={!!err.start}
-                onChange={(event) => update(index, { start: event.target.value })}
+                aria-invalid={err.start ? true : undefined}
+                onChange={(start) => update(index, { start })}
               />
               {err.start ? (
                 <p role="alert" className="text-xs text-destructive">
@@ -56,14 +54,12 @@ export function DhcpRangesEditor({ value, onChange, errors = {}, disabled = fals
             </div>
             <div className="grid gap-1.5">
               <Label htmlFor={`${id}-end`}>{t('dhcp.end')}</Label>
-              <Input
+              <IpInput
                 id={`${id}-end`}
                 value={row.end}
                 disabled={disabled}
-                className="font-mono"
-                spellCheck={false}
-                aria-invalid={!!err.end}
-                onChange={(event) => update(index, { end: event.target.value })}
+                aria-invalid={err.end ? true : undefined}
+                onChange={(end) => update(index, { end })}
               />
               {err.end ? (
                 <p role="alert" className="text-xs text-destructive">

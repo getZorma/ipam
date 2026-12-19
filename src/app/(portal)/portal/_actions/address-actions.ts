@@ -45,14 +45,19 @@ export const updateAddressAction = authedAction(
     withMockFlag(
       () => addressService.update(actor, id, patch),
       () => ({
-        ...(mockCustomerAddresses.find((address) => address.id === id) ?? mockCustomerAddresses[0]!),
+        ...(mockCustomerAddresses.find((address) => address.id === id) ??
+          mockCustomerAddresses[0]!),
         ...patch,
       }),
     ),
 );
 
 export const releaseAddressAction = authedAction(
-  { ...customer, permission: 'address.write', input: deleteAddressInputSchema.extend({ id: idSchema }) },
+  {
+    ...customer,
+    permission: 'address.write',
+    input: deleteAddressInputSchema.extend({ id: idSchema }),
+  },
   async ({ actor }, { id, version }) =>
     withMockFlag(
       async () => {
@@ -95,7 +100,9 @@ export const allocateAddressAction = authedAction(
     withMockFlag(
       () => addressService.allocate(actor, networkId, input),
       () =>
-        Array.from({ length: input.count }, (_, index) => mockAddress(`10.1.1.${1 + index}`, input)),
+        Array.from({ length: input.count }, (_, index) =>
+          mockAddress(`10.1.1.${1 + index}`, input),
+        ),
     ),
 );
 

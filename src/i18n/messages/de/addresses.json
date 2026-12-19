@@ -1,5 +1,4 @@
 {
-  "mockNotice": "Mock: Der Dienst ist noch nicht angebunden – es wurde nichts gespeichert.",
   "status": {
     "reserved": "Reserviert",
     "assigned": "Vergeben",
@@ -24,22 +23,6 @@
     "internalNote": "Interne Notiz",
     "network": "Netz",
     "customer": "Kunde"
-  },
-  "validation": {
-    "generic": "Die Eingabe ist ungültig.",
-    "invalid_ip_address": "Keine gültige IP-Adresse.",
-    "invalid_mac": "Keine gültige MAC-Adresse (aa:bb:cc:dd:ee:ff).",
-    "invalid_hostname": "Kein gültiger Hostname.",
-    "invalid_cidr": "Kein gültiges Netz (CIDR).",
-    "too_big": "Die Eingabe ist zu lang bzw. der Wert zu groß.",
-    "too_small": "Die Eingabe ist zu kurz bzw. der Wert zu klein.",
-    "invalid_type": "Falscher Datentyp.",
-    "invalid_value": "Ungültiger Wert.",
-    "unrecognized_keys": "Unbekanntes Feld.",
-    "address_in_dhcp_range": "Die Adresse liegt in einem DHCP-Bereich.",
-    "address_outside_network": "Die Adresse liegt außerhalb des Netzes.",
-    "address_in_use": "Die Adresse ist bereits belegt.",
-    "address_reserved": "Netz- und Broadcastadresse können nicht vergeben werden."
   },
   "actions": {
     "cancel": "Abbrechen",

@@ -73,7 +73,7 @@ export function ConflictList({ conflicts, confirmed, onToggle }: ConflictListPro
             return (
               <li key={`${conflict.address}-${conflict.code}`} className="grid gap-1">
                 <span>
-                  <span className="font-mono font-medium">{conflict.address}</span>
+                  <span className="ip-text font-medium">{conflict.address}</span>
                   {' – '}
                   {t(`conflict.${conflict.code}`)}
                   {conflict.existing
@@ -186,7 +186,7 @@ export function NetworkDiff({ preview, confirmed, onToggleTakeover }: NetworkDif
                 ) : (
                   <Pencil className="size-3.5" aria-hidden />
                 )}
-                <span className="font-mono font-medium">{change.address}</span>
+                <span className="ip-text font-medium">{change.address}</span>
                 <span className="text-muted-foreground">{t(`diff.gateway.${change.change}`)}</span>
                 <span>{describeGateway(change)}</span>
                 {change.change === 'modified' ? (

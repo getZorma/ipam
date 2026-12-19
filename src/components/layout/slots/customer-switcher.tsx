@@ -27,7 +27,8 @@ export async function CustomerSwitcherSlot() {
   );
   const customers = await withMockFallback<CustomerCustomerDto[]>(
     () => customerService.listAll(actor),
-    () => customerIdsOf(actor).map((id) => ({ id, customerNo: `K${10000 + id}`, name: `Kunde ${id}` })),
+    () =>
+      customerIdsOf(actor).map((id) => ({ id, customerNo: `K${10000 + id}`, name: `Kunde ${id}` })),
   );
   if (customers.length < 2) return null;
   return <CustomerSwitcherSelect customers={customers} activeId={activeId} />;

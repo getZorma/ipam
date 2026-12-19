@@ -5,6 +5,7 @@ import { LayoutGrid, List, Lock, MoreHorizontal, Plus, Search, Wand2 } from 'luc
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
+import { EmptyState } from '@/components/common/states';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
@@ -27,6 +28,7 @@ import {
 import { cn } from '@/lib/utils';
 import { ADDRESS_STATUSES, type UserType } from '@/server/contracts/enums';
 import type { NetworkCapabilities } from '@/server/contracts/networks';
+import { useIssueText } from './address-fields';
 import { AddressDetailSheet } from './address-detail-sheet';
 import {
   BulkEditDialog,
@@ -45,7 +47,7 @@ import {
   editableSet,
   isStaffAddress,
 } from './types';
-import { useActionRunner } from './use-action-runner';
+import { useOutcomeAction } from './use-outcome-action';
 
 export interface AddressTableProps {
   networkId: number;
@@ -100,10 +102,11 @@ export function AddressTable({
   allowGrid = true,
 }: AddressTableProps) {
   const t = useTranslations('addresses');
+  const issueText = useIssueText();
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const { run } = useActionRunner();
+  const { run } = useOutcomeAction<AnyAddressDto>({ successMessage: t('toast.updated') });
   const editable = useMemo(
     () => editableSet(capabilities.editableAddressFields),
     [capabilities.editableAddressFields],
@@ -178,17 +181,12 @@ export function AddressTable({
     if (Object.keys(patch).length === 0) return setEditingId(null);
     const parsed = parseUpdateForm(patch, userType, address.version);
     if (!parsed.ok) {
-      setDraftError(Object.keys(parsed.errors).join(', '));
+      setDraftError(Object.values(parsed.errors)[0] ?? 'invalid_type');
       return;
     }
-    const result = await run(() => callbacks.update!({ id: address.id, ...parsed.data }), {
-      success: t('toast.updated'),
-    });
+    const result = await run(() => callbacks.update!({ id: address.id, ...parsed.data }));
     if (result.ok) refresh();
-    else
-      setDraftError(
-        Object.keys(fieldErrorsFromIssues(result.error.errors ?? [])).join(', ') || null,
-      );
+    else setDraftError(Object.values(fieldErrorsFromIssues(result.error.errors ?? []))[0] ?? null);
   }
 
   const nextHref = (() => {
@@ -357,11 +355,8 @@ export function AddressTable({
             <TableBody>
               {view.rows.length === 0 ? (
                 <TableRow>
-                  <TableCell
-                    colSpan={columnCount}
-                    className="py-8 text-center text-muted-foreground"
-                  >
-                    {t('table.empty')}
+                  <TableCell colSpan={columnCount}>
+                    <EmptyState title={t('table.empty')} className="border-0" />
                   </TableCell>
                 </TableRow>
               ) : null}
@@ -374,7 +369,7 @@ export function AddressTable({
                       className="bg-muted/30 text-muted-foreground hover:bg-muted/50"
                     >
                       <TableCell />
-                      <TableCell colSpan={columnCount - 2} className="font-mono text-xs">
+                      <TableCell colSpan={columnCount - 2} className="ip-text text-xs">
                         {t('table.free', {
                           start: row.start,
                           end: row.end,
@@ -412,7 +407,7 @@ export function AddressTable({
                       <TableCell />
                       <TableCell colSpan={columnCount - 1} className="text-xs">
                         <span className="font-medium">{t('table.dhcpBand')}</span>{' '}
-                        <span className="font-mono">
+                        <span className="ip-text">
                           {row.start}–{row.end}
                         </span>{' '}
                         ({row.count}){row.description ? ` · ${row.description}` : ''}
@@ -440,7 +435,7 @@ export function AddressTable({
                         />
                       ) : null}
                     </TableCell>
-                    <TableCell className="font-mono">
+                    <TableCell className="ip-text">
                       <span className="inline-flex items-center gap-1.5">
                         {isGateway ? (
                           <Lock
@@ -511,7 +506,7 @@ export function AddressTable({
                           </Button>
                           {draftError ? (
                             <span role="alert" className="text-xs text-destructive">
-                              {t('validation.generic')}
+                              {issueText(draftError)}
                             </span>
                           ) : null}
                         </form>
@@ -525,7 +520,7 @@ export function AddressTable({
                       </>
                     )}
                     {showNetwork ? (
-                      <TableCell className="font-mono text-xs">
+                      <TableCell className="ip-text text-xs">
                         {(() => {
                           const label = staffRow?.networkCidr ?? networkLabels?.[address.networkId];
                           if (!label) return null;

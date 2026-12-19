@@ -16,6 +16,10 @@ const isStaffEntry = (entry: AuditStaffDto | AuditCustomerDto): entry is AuditSt
  */
 export function NetworkHistory({ entries }: NetworkHistoryProps) {
   const t = useTranslations('networks.history');
+  const tAudit = useTranslations('audit') as unknown as {
+    has: (k: string) => boolean;
+    (k: string): string;
+  };
   const format = useFormatter();
   if (entries.length === 0) {
     return <p className="text-sm text-muted-foreground">{t('empty')}</p>;
@@ -33,10 +37,12 @@ export function NetworkHistory({ entries }: NetworkHistoryProps) {
           <span className="font-medium">
             {entry.actorIsOperator && !isStaffEntry(entry) ? t('operator') : entry.actorLabel}
           </span>
-          <Badge variant="outline">{entry.action}</Badge>
-          {entry.entityLabel ? (
-            <span className="font-mono text-xs">{entry.entityLabel}</span>
-          ) : null}
+          <Badge variant="outline">
+            {tAudit.has(`actions.${entry.action}`)
+              ? tAudit(`actions.${entry.action}`)
+              : entry.action}
+          </Badge>
+          {entry.entityLabel ? <span className="ip-text text-xs">{entry.entityLabel}</span> : null}
           {isStaffEntry(entry) && entry.reason ? (
             <span className="text-muted-foreground">„{entry.reason}“</span>
           ) : null}

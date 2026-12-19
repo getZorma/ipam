@@ -10,7 +10,8 @@ import {
 } from '@/components/ipam/address/test-fixtures';
 import { AddressTable } from './address-table';
 import type { AddressCallbacks, AnyAddressView } from './types';
-import { renderWithIntl } from './test-utils';
+import { registerReauthHandler } from '@/lib/client/reauth';
+import { renderWithIntl } from '@/lib/client/test-utils';
 
 const refresh = vi.fn();
 vi.mock('next/navigation', () => ({
@@ -104,7 +105,7 @@ describe('AddressTable – Betreiber', () => {
     const dialog = await screen.findByRole('dialog');
     await userEvent.type(within(dialog).getByLabelText('IP-Adresse'), '10.1.3');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Anlegen' }));
-    expect(await within(dialog).findByText('Keine gültige IP-Adresse.')).toBeInTheDocument();
+    expect(await within(dialog).findByText(/Ungültige IP-Adresse/)).toBeInTheDocument();
     expect(cb.create).not.toHaveBeenCalled();
   });
 
@@ -180,15 +181,8 @@ describe('AddressTable – Betreiber', () => {
           })
         : ok(null);
     });
-    const listener = vi.fn((event: Event) => {
-      const { detail } = event as CustomEvent<{
-        claim: () => void;
-        resolve: (ok: boolean) => void;
-      }>;
-      detail.claim();
-      detail.resolve(true);
-    });
-    window.addEventListener('ipam:reauth-required', listener);
+    const handler = vi.fn(async () => true);
+    const unregister = registerReauthHandler(handler);
     renderStaff(cb);
     const row = screen.getByText('fw.kunde-a.test').closest('tr')!;
     await userEvent.click(within(row).getByRole('button', { name: /Aktionen für/ }));
@@ -196,8 +190,8 @@ describe('AddressTable – Betreiber', () => {
     const confirm = await screen.findByRole('alertdialog');
     await userEvent.click(within(confirm).getByRole('button', { name: 'Freigeben' }));
     await waitFor(() => expect(cb.release).toHaveBeenCalledTimes(2));
-    expect(listener).toHaveBeenCalledOnce();
-    window.removeEventListener('ipam:reauth-required', listener);
+    expect(handler).toHaveBeenCalledWith({ maxAgeMinutes: 15 });
+    unregister();
   });
 
   it('wechselt auf die Rasteransicht (IPv4 /24)', async () => {
