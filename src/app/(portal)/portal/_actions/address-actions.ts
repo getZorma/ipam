@@ -7,11 +7,9 @@
  */
 import { z } from 'zod';
 import {
-  bulkAddressCustomerPatchSchema,
-  updateAddressCustomerPatchSchema,
-} from '@/components/ipam/address/patch-schemas';
-import {
   allocateAddressCustomerInputSchema,
+  bulkAddressCustomerInputSchema,
+  updateAddressCustomerInputSchema,
   createAddressCustomerInputSchema,
   deleteAddressInputSchema,
   nextFreeAddressQuerySchema,
@@ -39,7 +37,7 @@ export const updateAddressAction = authedAction(
   {
     ...customer,
     permission: ['address.write', 'address.edit_assigned'],
-    input: updateAddressCustomerPatchSchema.extend({ id: idSchema }),
+    input: updateAddressCustomerInputSchema.extend({ id: idSchema }),
   },
   async ({ actor }, { id, ...patch }) =>
     withMockFlag(
@@ -69,7 +67,7 @@ export const releaseAddressAction = authedAction(
 );
 
 export const bulkAddressAction = authedAction(
-  { ...customer, permission: 'address.write', input: bulkAddressCustomerPatchSchema },
+  { ...customer, permission: 'address.write', input: bulkAddressCustomerInputSchema },
   async ({ actor }, input) =>
     withMockFlag(
       () => addressService.bulk(actor, input),

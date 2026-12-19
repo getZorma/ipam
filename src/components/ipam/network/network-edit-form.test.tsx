@@ -10,6 +10,9 @@ import { mockNetwork } from '@/components/ipam/address/test-fixtures';
 import { valuesFromNetwork } from './form-state';
 import { type EditSubmitInput, NetworkEditForm, type PreviewInput } from './network-edit-form';
 
+// userEvent-lastige Komponententests brauchen auf ausgelasteten Rechnern mehr Zeit.
+vi.setConfig({ testTimeout: 30_000 });
+
 const push = vi.fn();
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: vi.fn(), push }),

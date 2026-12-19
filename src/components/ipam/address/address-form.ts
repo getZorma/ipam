@@ -4,7 +4,6 @@
  */
 import type { z } from 'zod';
 import { addressSchemasFor } from '@/server/contracts/addresses';
-import { updateAddressCustomerPatchSchema, updateAddressStaffPatchSchema } from './patch-schemas';
 import type { FieldIssue } from '@/server/contracts/problem';
 import type { UserType } from '@/server/contracts/enums';
 import type { AddressFields, AnyAddressDto } from './types';
@@ -101,9 +100,7 @@ export function parseUpdateForm(
   userType: UserType,
   version: number,
 ): Parsed<AddressFields & { version: number }> {
-  // Eigene Schemata statt `addressSchemasFor().update` – siehe patch-schemas.ts (Default-Status).
-  const schema =
-    userType === 'staff' ? updateAddressStaffPatchSchema : updateAddressCustomerPatchSchema;
+  const schema = addressSchemasFor(userType).update;
   const parsed = schema.safeParse({ ...values, version });
   if (!parsed.success) return fail(parsed.error);
   return { ok: true, data: parsed.data as AddressFields & { version: number } };

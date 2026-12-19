@@ -9,15 +9,13 @@
 import { z } from 'zod';
 import {
   allocateAddressStaffInputSchema,
+  bulkAddressStaffInputSchema,
   createAddressStaffInputSchema,
   deleteAddressInputSchema,
   nextFreeAddressQuerySchema,
+  updateAddressStaffInputSchema,
 } from '@/server/contracts/addresses';
 import { idSchema } from '@/server/contracts/common';
-import {
-  bulkAddressStaffPatchSchema,
-  updateAddressStaffPatchSchema,
-} from '@/components/ipam/address/patch-schemas';
 import { authedAction } from '@/server/http';
 import { addressService } from '@/server/services/address';
 import { withMockFlag } from '../_mocks/outcome';
@@ -29,7 +27,7 @@ export const updateAddressAction = authedAction(
   {
     ...staff,
     permission: ['address.write', 'address.edit_assigned'],
-    input: updateAddressStaffPatchSchema.extend({ id: idSchema }),
+    input: updateAddressStaffInputSchema.extend({ id: idSchema }),
   },
   async ({ actor }, { id, ...patch }) =>
     withMockFlag(
@@ -55,7 +53,7 @@ export const releaseAddressAction = authedAction(
 );
 
 export const bulkAddressAction = authedAction(
-  { ...staff, permission: 'address.write', input: bulkAddressStaffPatchSchema },
+  { ...staff, permission: 'address.write', input: bulkAddressStaffInputSchema },
   async ({ actor }, input) =>
     withMockFlag(
       () => addressService.bulk(actor, input),

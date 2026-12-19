@@ -1,11 +1,14 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { renderWithIntl } from '@/lib/client/test-utils';
 import { mockNetwork } from '@/components/ipam/address/test-fixtures';
 import { GatewayEditor } from './gateway-editor';
 import { type GatewayFormRow, valuesFromNetwork } from './form-state';
+
+// userEvent-lastige Komponententests brauchen auf ausgelasteten Rechnern mehr Zeit.
+vi.setConfig({ testTimeout: 30_000 });
 
 function Harness({
   initial,

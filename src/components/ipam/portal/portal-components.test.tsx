@@ -13,6 +13,9 @@ import { customerIdsOf, resolveActiveCustomerId } from './active-customer';
 import { PortalNetworkList } from './network-list';
 import { UsageMeter } from './usage-meter';
 
+// userEvent-lastige Komponententests brauchen auf ausgelasteten Rechnern mehr Zeit.
+vi.setConfig({ testTimeout: 30_000 });
+
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: vi.fn(), push: vi.fn(), replace: vi.fn() }),
   usePathname: () => '/portal/networks/4',

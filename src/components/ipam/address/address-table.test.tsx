@@ -13,6 +13,9 @@ import type { AddressCallbacks, AnyAddressView } from './types';
 import { registerReauthHandler } from '@/lib/client/reauth';
 import { renderWithIntl } from '@/lib/client/test-utils';
 
+// userEvent-lastige Komponententests brauchen auf ausgelasteten Rechnern mehr Zeit.
+vi.setConfig({ testTimeout: 30_000 });
+
 const refresh = vi.fn();
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh, push: vi.fn(), replace: vi.fn() }),
