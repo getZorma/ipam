@@ -8,5 +8,4 @@ export {
   type PreviewInput,
   type EditSubmitInput,
 } from './network-edit-form';
-export { NetworkHistory, type NetworkHistoryProps } from './network-history';
 export { type NetworkFormValues, emptyNetworkValues, valuesFromNetwork } from './form-state';

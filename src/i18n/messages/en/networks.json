@@ -163,9 +163,5 @@
   "toast": {
     "saved": "Network saved.",
     "created": "Network created."
-  },
-  "history": {
-    "empty": "No entries yet.",
-    "operator": "Operator"
   }
 }

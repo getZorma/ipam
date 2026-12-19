@@ -163,9 +163,5 @@
   "toast": {
     "saved": "Netz gespeichert.",
     "created": "Netz angelegt."
-  },
-  "history": {
-    "empty": "Noch keine Einträge.",
-    "operator": "Betreiber"
   }
 }

@@ -1,11 +1,13 @@
 import { getTranslations } from 'next-intl/server';
 import { PageHeader } from '@/components/common/page-header';
 import { AddressTable } from '@/components/ipam/address';
-import { NetworkHistory, NetworkSettingsCard } from '@/components/ipam/network';
+import { HistoryList } from '@/components/ipam/history';
+import { NetworkSettingsCard } from '@/components/ipam/network';
 import { Badge } from '@/components/ui/badge';
 import { requirePortalPage } from '@/server/authz/actor';
 import { networkAddressQuerySchema } from '@/server/contracts/addresses';
 import { ADDRESS_STATUSES } from '@/server/contracts/enums';
+import { ForbiddenError } from '@/server/errors';
 import { withMockFallback } from '@/server/mocks/fallback';
 import { addressService } from '@/server/services/address';
 import { auditService } from '@/server/services/audit';
@@ -63,9 +65,16 @@ export default async function Page(props: PageProps<'/portal/networks/[id]'>) {
         () => (mockShared ? mockCustomerAddressView : mockOwnAddressView),
       ),
     ),
+    // Geteilte Netze: Kunden sehen das Netz, aber nicht dessen Verlauf (403) – dann entfällt der Abschnitt.
     withMockFallback(
-      () => auditService.history(actor, 'network', id, { limit: 20 }),
-      () => ({ items: [], nextCursor: null }),
+      () =>
+        auditService
+          .history(actor, 'network', id, { limit: 20, cursor: firstParam(rawQuery.historyCursor) })
+          .catch((error: unknown) => {
+            if (error instanceof ForbiddenError) return null;
+            throw error;
+          }),
+      () => (mockShared ? null : { items: [], nextCursor: null }),
     ),
   ]);
 
@@ -113,12 +122,18 @@ export default async function Page(props: PageProps<'/portal/networks/[id]'>) {
         />
       </section>
 
-      <section aria-labelledby="history-title" className="flex flex-col gap-3">
-        <h2 id="history-title" className="text-lg font-medium">
-          {t('history')}
-        </h2>
-        <NetworkHistory entries={history.items} />
-      </section>
+      {history ? (
+        <HistoryList
+          entries={history.items}
+          title={t('history')}
+          entityHref={() => null}
+          moreHref={
+            history.nextCursor
+              ? `/portal/networks/${id}?historyCursor=${encodeURIComponent(history.nextCursor)}`
+              : null
+          }
+        />
+      ) : null}
     </div>
   );
 }

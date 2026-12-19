@@ -2,7 +2,8 @@ import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
 import { PageHeader } from '@/components/common/page-header';
 import { AddressTable } from '@/components/ipam/address';
-import { NetworkHistory, NetworkSettingsCard } from '@/components/ipam/network';
+import { HistoryList } from '@/components/ipam/history';
+import { NetworkSettingsCard } from '@/components/ipam/network';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { requireStaffPage } from '@/server/authz/actor';
@@ -57,7 +58,11 @@ export default async function Page(props: PageProps<'/networks/[id]'>) {
       ),
     ),
     withMockFallback(
-      () => auditService.history(actor, 'network', id, { limit: 20 }),
+      () =>
+        auditService.history(actor, 'network', id, {
+          limit: 20,
+          cursor: first(rawQuery.historyCursor),
+        }),
       () => ({ items: [], nextCursor: null }),
     ),
   ]);
@@ -115,12 +120,15 @@ export default async function Page(props: PageProps<'/networks/[id]'>) {
         />
       </section>
 
-      <section aria-labelledby="history-title" className="flex flex-col gap-3">
-        <h2 id="history-title" className="text-lg font-medium">
-          {t('history')}
-        </h2>
-        <NetworkHistory entries={history.items} />
-      </section>
+      <HistoryList
+        entries={history.items}
+        title={t('history')}
+        moreHref={
+          history.nextCursor
+            ? `/networks/${id}?historyCursor=${encodeURIComponent(history.nextCursor)}`
+            : null
+        }
+      />
     </div>
   );
 }
