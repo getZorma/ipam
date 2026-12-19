@@ -1,1 +1,140 @@
-{}
+{
+  "title": "VPN-Tunnel",
+  "description": "Dokumentation der Site-to-Site-Tunnel zwischen Standorten. Konfigurationen werden nicht erzeugt, private Schlüssel nicht gespeichert.",
+  "newTunnel": "Neuer Tunnel",
+  "pools": "Transfernetz-Pools",
+  "conflicts": "Überschneidungen",
+  "siteTitle": "VPN-Tunnel des Standorts {site}",
+  "noTunnels": "Keine Tunnel vorhanden.",
+  "more": "Weitere laden",
+  "filter": {
+    "status": "Status",
+    "all": "Alle",
+    "q": "Name enthält",
+    "apply": "Filtern"
+  },
+  "columns": {
+    "name": "Name",
+    "type": "Typ",
+    "sites": "Standorte",
+    "status": "Status",
+    "transfer": "Transfernetz",
+    "transit": "Transit",
+    "conflicts": "Konflikte",
+    "routing": "Routing"
+  },
+  "type": {
+    "wireguard": "WireGuard",
+    "ipsec_ikev2": "IPsec (IKEv2)",
+    "openvpn": "OpenVPN",
+    "gre": "GRE",
+    "other": "Sonstiges"
+  },
+  "status": {
+    "planned": "Geplant",
+    "active": "Aktiv",
+    "disabled": "Deaktiviert",
+    "decommissioned": "Stillgelegt"
+  },
+  "routing": {
+    "static": "Statisch",
+    "bgp": "BGP",
+    "ospf": "OSPF"
+  },
+  "direction": {
+    "a_to_b": "Netz an Seite A, erreichbar von B",
+    "b_to_a": "Netz an Seite B, erreichbar von A"
+  },
+  "routeKind": {
+    "site_prefix": "Prefix des Standorts",
+    "custom": "Eigenes CIDR"
+  },
+  "conflictKind": {
+    "direct": "Direkt",
+    "transitive": "Transitiv"
+  },
+  "tunnel": {
+    "details": "Tunnel",
+    "siteA": "Standort A",
+    "siteB": "Standort B",
+    "mtu": "MTU",
+    "transit": "Leitet Verkehr weiter (Transit)",
+    "secretLocation": "Aufbewahrungsort des Schlüssels",
+    "secretLocationHint": "Nur Freitext, z. B. „Passwort-Tresor, Eintrag VPN/FRA1“. Nie den Schlüssel selbst eintragen.",
+    "notes": "Notizen",
+    "pool": "Pool",
+    "noTransfer": "kein Transfernetz",
+    "conflictCount": "{count, plural, =0 {keine offenen Überschneidungen} one {# offene Überschneidung} other {# offene Überschneidungen}}",
+    "deleteHint": "Nur stillgelegte Tunnel können gelöscht werden; das Transfernetz wird dabei freigegeben.",
+    "deleted": "Tunnel gelöscht",
+    "saved": "Tunnel gespeichert",
+    "created": "Tunnel angelegt"
+  },
+  "endpoint": {
+    "title": "Seite {side}",
+    "deviceName": "Gerät",
+    "gatewayId": "Gateway-ID",
+    "publicEndpoint": "Öffentlicher Endpunkt (FQDN oder IP)",
+    "port": "Port",
+    "tunnelIp": "Tunnel-IP",
+    "tunnelIpHint": "Leer lassen: erste bzw. zweite Adresse des Transfernetzes.",
+    "publicKey": "WireGuard-Public-Key",
+    "ikeId": "IKE-ID",
+    "asn": "ASN",
+    "keepalive": "Keepalive (s)"
+  },
+  "routes": {
+    "title": "Routen",
+    "add": "Route hinzufügen",
+    "remove": "Entfernen",
+    "direction": "Richtung",
+    "kind": "Art",
+    "prefixId": "Prefix-ID",
+    "cidr": "CIDR",
+    "metric": "Metrik",
+    "nat": "NAT (Überschneidung akzeptiert)",
+    "empty": "Keine Routen dokumentiert."
+  },
+  "transfer": {
+    "title": "Transfernetz",
+    "mode": "Vergabe",
+    "auto": "Automatisch aus Pool",
+    "manual": "Manuell",
+    "none": "Keins",
+    "pool": "Pool",
+    "defaultPool": "Standardpool der Familie",
+    "family": "Adressfamilie",
+    "cidr": "Transfernetz (CIDR)",
+    "fixedAfterCreate": "Standorte und Transfernetz sind nach dem Anlegen nicht änderbar."
+  },
+  "overlap": {
+    "title": "Überschneidungen gefunden",
+    "description": "Die gerouteten Netze der verbundenen Standorte überschneiden sich. Mit Begründung kann die Überschneidung akzeptiert werden (die betroffenen Routen werden als NAT gekennzeichnet).",
+    "reason": "Begründung",
+    "override": "Mit Begründung speichern",
+    "none": "Keine Überschneidungen.",
+    "open": "Offen",
+    "overridden": "Akzeptiert (NAT)",
+    "between": "{a} ↔ {b}",
+    "tunnels": "Tunnel"
+  },
+  "pool": {
+    "title": "Transfernetz-Pools",
+    "description": "Aus Pools werden Transfernetze fester Länge automatisch vergeben. Ein Pool ist ein standortloser Container im IP-Baum.",
+    "new": "Neuer Pool",
+    "name": "Name",
+    "prefix": "Container",
+    "prefixId": "Bestehender Container (Prefix-ID)",
+    "cidr": "oder neuer Container (CIDR)",
+    "allocPrefixLen": "Vergabelänge",
+    "allocHint": "IPv4: /30 oder /31 · IPv6: /64, /126 oder /127",
+    "isDefault": "Standardpool",
+    "description_": "Beschreibung",
+    "usage": "Belegung",
+    "none": "Keine Pools vorhanden.",
+    "created": "Pool angelegt",
+    "deleted": "Pool gelöscht",
+    "default": "Standard"
+  },
+  "mock": "Mock-Daten"
+}

@@ -1,5 +1,7 @@
-// Platzhalter aus AP-00 – Besitzer: AP-B4 (siehe src/server/contracts/api-routes.ts).
-import { notImplementedRoute } from '@/server/http/stub';
+import { withApi } from '@/server/http';
+import { vpnService } from '@/server/services';
 
 /** Offene Überschneidungen */
-export const GET = notImplementedRoute('AP-B4', 'vpn.read');
+export const GET = withApi({ permission: 'vpn.read', audience: 'staff' }, async ({ actor }) =>
+  vpnService.listConflicts(actor),
+);

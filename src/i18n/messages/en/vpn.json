@@ -1,1 +1,140 @@
-{}
+{
+  "title": "VPN tunnels",
+  "description": "Documentation of site-to-site tunnels between sites. No configurations are generated and no private keys are stored.",
+  "newTunnel": "New tunnel",
+  "pools": "Transfer network pools",
+  "conflicts": "Overlaps",
+  "siteTitle": "VPN tunnels of site {site}",
+  "noTunnels": "No tunnels yet.",
+  "more": "Load more",
+  "filter": {
+    "status": "Status",
+    "all": "All",
+    "q": "Name contains",
+    "apply": "Filter"
+  },
+  "columns": {
+    "name": "Name",
+    "type": "Type",
+    "sites": "Sites",
+    "status": "Status",
+    "transfer": "Transfer network",
+    "transit": "Transit",
+    "conflicts": "Conflicts",
+    "routing": "Routing"
+  },
+  "type": {
+    "wireguard": "WireGuard",
+    "ipsec_ikev2": "IPsec (IKEv2)",
+    "openvpn": "OpenVPN",
+    "gre": "GRE",
+    "other": "Other"
+  },
+  "status": {
+    "planned": "Planned",
+    "active": "Active",
+    "disabled": "Disabled",
+    "decommissioned": "Decommissioned"
+  },
+  "routing": {
+    "static": "Static",
+    "bgp": "BGP",
+    "ospf": "OSPF"
+  },
+  "direction": {
+    "a_to_b": "Network at side A, reachable from B",
+    "b_to_a": "Network at side B, reachable from A"
+  },
+  "routeKind": {
+    "site_prefix": "Site prefix",
+    "custom": "Custom CIDR"
+  },
+  "conflictKind": {
+    "direct": "Direct",
+    "transitive": "Transitive"
+  },
+  "tunnel": {
+    "details": "Tunnel",
+    "siteA": "Site A",
+    "siteB": "Site B",
+    "mtu": "MTU",
+    "transit": "Forwards traffic (transit)",
+    "secretLocation": "Where the key is kept",
+    "secretLocationHint": "Free text only, e.g. “password vault, entry VPN/FRA1”. Never enter the key itself.",
+    "notes": "Notes",
+    "pool": "Pool",
+    "noTransfer": "no transfer network",
+    "conflictCount": "{count, plural, =0 {no open overlaps} one {# open overlap} other {# open overlaps}}",
+    "deleteHint": "Only decommissioned tunnels can be deleted; the transfer network is released.",
+    "deleted": "Tunnel deleted",
+    "saved": "Tunnel saved",
+    "created": "Tunnel created"
+  },
+  "endpoint": {
+    "title": "Side {side}",
+    "deviceName": "Device",
+    "gatewayId": "Gateway ID",
+    "publicEndpoint": "Public endpoint (FQDN or IP)",
+    "port": "Port",
+    "tunnelIp": "Tunnel IP",
+    "tunnelIpHint": "Leave empty: first or second address of the transfer network.",
+    "publicKey": "WireGuard public key",
+    "ikeId": "IKE ID",
+    "asn": "ASN",
+    "keepalive": "Keepalive (s)"
+  },
+  "routes": {
+    "title": "Routes",
+    "add": "Add route",
+    "remove": "Remove",
+    "direction": "Direction",
+    "kind": "Kind",
+    "prefixId": "Prefix ID",
+    "cidr": "CIDR",
+    "metric": "Metric",
+    "nat": "NAT (overlap accepted)",
+    "empty": "No routes documented."
+  },
+  "transfer": {
+    "title": "Transfer network",
+    "mode": "Allocation",
+    "auto": "Automatic from pool",
+    "manual": "Manual",
+    "none": "None",
+    "pool": "Pool",
+    "defaultPool": "Default pool of the family",
+    "family": "Address family",
+    "cidr": "Transfer network (CIDR)",
+    "fixedAfterCreate": "Sites and transfer network cannot be changed after creation."
+  },
+  "overlap": {
+    "title": "Overlaps found",
+    "description": "The routed networks of the connected sites overlap. You can accept the overlap with a reason (the affected routes are marked as NAT).",
+    "reason": "Reason",
+    "override": "Save with reason",
+    "none": "No overlaps.",
+    "open": "Open",
+    "overridden": "Accepted (NAT)",
+    "between": "{a} ↔ {b}",
+    "tunnels": "Tunnels"
+  },
+  "pool": {
+    "title": "Transfer network pools",
+    "description": "Transfer networks of a fixed length are allocated automatically from pools. A pool is a site-less container in the IP tree.",
+    "new": "New pool",
+    "name": "Name",
+    "prefix": "Container",
+    "prefixId": "Existing container (prefix ID)",
+    "cidr": "or new container (CIDR)",
+    "allocPrefixLen": "Allocation length",
+    "allocHint": "IPv4: /30 or /31 · IPv6: /64, /126 or /127",
+    "isDefault": "Default pool",
+    "description_": "Description",
+    "usage": "Usage",
+    "none": "No pools yet.",
+    "created": "Pool created",
+    "deleted": "Pool deleted",
+    "default": "Default"
+  },
+  "mock": "Mock data"
+}
