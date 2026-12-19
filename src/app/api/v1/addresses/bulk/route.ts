@@ -1,5 +1,11 @@
-// Platzhalter aus AP-00 – Besitzer: AP-09 (siehe src/server/contracts/api-routes.ts).
-import { notImplementedRoute } from '@/server/http/stub';
+import { withApi } from '@/server/http';
+import { addressService, routeSchemasFor } from '@/server/services/address';
 
-/** Bulk-Pflege */
-export const POST = notImplementedRoute('AP-09', 'address.write');
+/** Bulk-Pflege (alles oder nichts) */
+export const POST = withApi(
+  {
+    permission: 'address.write',
+    body: (actor) => routeSchemasFor(actor.type).bulk,
+  },
+  async ({ actor, body }) => addressService.bulk(actor, body),
+);
