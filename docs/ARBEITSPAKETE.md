@@ -761,3 +761,21 @@ Besitzt: `tests/e2e/**`, `tests/security/**`.
    brauchen sie); AP-01 übernimmt und härtet sie.
 8. **`AUTH_2FA_POLICY`, `AUTH_LOCAL_ENABLED`, `AUTH_STAFF_ENTRA_ONLY`** aus B §3.10 entfallen
    (2FA optional, lokale Konten immer verfügbar); die 2FA-Erzwingung liegt in der Datenbank.
+
+### 5.1 Entscheidungen des Koordinators (2026-12-19)
+
+1. **VPN-Rechte:** Es bleibt bei Plan B (`vpn.read`: SA/NA/OP/RO, `vpn.write`: SA/NA). Pfad `/vpn`.
+2. **Standort-Scope:** Wie umgesetzt – standortlose Objekte (auch Kunden) nur mit globalem Scope änderbar.
+3. **Adress-Eindeutigkeit:** `UNIQUE (family, address)` ist korrekt.
+4. **Audit-Löschlauf:** gehört **AP-B6**: `ipamctl audit-purge` (vom `backup`-Dienst nach Zeitplan aufgerufen) mit dem
+   Migrationsbenutzer und `@ipam_audit_purge`; Aufbewahrung `AUDIT_RETENTION_DAYS` (Standard 0 = unbegrenzt).
+   AP-03 lässt `src/server/scheduler/jobs/audit-retention.ts` als dokumentierten No-op und liefert nur die
+   Abfrage-/Anzeigeseite.
+5. **Caddy/MariaDB-Images:** offizielle Images bleiben in der Allowlist, im Manifest per Digest gepinnt. Kein Spiegeln.
+
+### 5.2 Ablauf für Parallel-Agenten
+
+- Jeder Agent arbeitet in einem eigenen Worktree auf **einem** Branch `agent/<kürzel>` (z. B. `agent/fable-1`),
+  mit einem oder mehreren Commits je Paket. Nicht pushen. Der Koordinator merged nach `main`.
+- Dev-Server-/E2E-Port je Agent: siehe Auftrag. Integrationstests gegen die geteilte Dev-MariaDB
+  (`TEST_DATABASE_URL=mysql://root:root@127.0.0.1:3307/`).
