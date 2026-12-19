@@ -61,6 +61,10 @@ export interface AddressTableProps {
   editNetworkHref?: string;
   /** Netz-Spalte anzeigen (netzübergreifende Listen, z. B. Einzel-IPs im Portal). */
   showNetwork?: boolean;
+  /** Beschriftung je Netz-ID für die Netz-Spalte (Kunden-DTOs tragen nur die Netz-ID). */
+  networkLabels?: Readonly<Record<number, string>>;
+  /** Link auf die Netzseite einer Zeile (Netz-Spalte). */
+  networkHref?: (networkId: number) => string;
   /** Rasteransicht anbieten (IPv4 bis /22). Standard: ja. */
   allowGrid?: boolean;
 }
@@ -91,6 +95,8 @@ export function AddressTable({
   renderHistory,
   editNetworkHref,
   showNetwork = false,
+  networkLabels,
+  networkHref,
   allowGrid = true,
 }: AddressTableProps) {
   const t = useTranslations('addresses');
@@ -520,7 +526,17 @@ export function AddressTable({
                     )}
                     {showNetwork ? (
                       <TableCell className="font-mono text-xs">
-                        {staffRow?.networkCidr ?? ''}
+                        {(() => {
+                          const label = staffRow?.networkCidr ?? networkLabels?.[address.networkId];
+                          if (!label) return null;
+                          return networkHref ? (
+                            <Link href={networkHref(address.networkId)} className="hover:underline">
+                              {label}
+                            </Link>
+                          ) : (
+                            label
+                          );
+                        })()}
                       </TableCell>
                     ) : null}
                     {showCustomer ? <TableCell>{staffRow?.customer?.label}</TableCell> : null}
