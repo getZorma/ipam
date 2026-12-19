@@ -3,8 +3,11 @@
 import { Plus, Trash2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { useState, useTransition } from 'react';
-import { toast } from 'sonner';
+import { useState } from 'react';
+import { FormActions, FormRootError } from '@/components/common/form';
+import { CidrInput, IpInput } from '@/components/common/ip-input';
+import { useFieldMessage } from '@/components/common/problem-message';
+import { useServerAction } from '@/components/common/use-server-action';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -24,10 +27,8 @@ import {
   type VpnTunnelStatus,
   type VpnTunnelType,
 } from '@/server/contracts/enums';
-import type { ProblemDetails } from '@/server/contracts/problem';
 import type { VpnConflictDto, VpnEndpointDto, VpnTunnelDto } from '@/server/contracts/vpn';
 import { ConflictTable } from './conflict-table';
-import { ProblemMessage } from './problem-message';
 import type { PoolOption, SiteOption, VpnAction } from './types';
 
 const ENDPOINT_FIELDS = [
@@ -96,7 +97,6 @@ export function TunnelForm({
   const t = useTranslations('vpn');
   const tc = useTranslations('common');
   const router = useRouter();
-  const [pending, startTransition] = useTransition();
 
   const [name, setName] = useState(tunnel?.name ?? '');
   const [type, setType] = useState<VpnTunnelType>(tunnel?.type ?? 'wireguard');
@@ -127,7 +127,6 @@ export function TunnelForm({
       nat: r.nat,
     })) ?? [],
   );
-  const [problem, setProblem] = useState<ProblemDetails | null>(null);
   const [conflicts, setConflicts] = useState<VpnConflictDto[] | null>(null);
   const [overrideReason, setOverrideReason] = useState('');
 
@@ -160,14 +159,33 @@ export function TunnelForm({
     };
   }
 
+  const fieldText = useFieldMessage();
+  const {
+    run,
+    pending,
+    error: problem,
+  } = useServerAction<unknown, { id: number }>((tunnel ? updateAction : createAction)!, {
+    silentErrors: true,
+    successMessage: tunnel ? t('tunnel.saved') : t('tunnel.created'),
+    onSuccess: (data) => {
+      setConflicts(null);
+      router.push(`/vpn/tunnels/${data.id}`);
+      router.refresh();
+    },
+    onError: (error) => {
+      if (error.code === 'vpn_overlap') {
+        setConflicts((error.details?.conflicts as VpnConflictDto[] | undefined) ?? []);
+      }
+    },
+  });
+
   function submit(event: React.FormEvent) {
     event.preventDefault();
-    setProblem(null);
-    startTransition(async () => {
+    void (async () => {
       const base = buildBase();
-      const result = tunnel
-        ? await updateAction!({ id: tunnel.id, tunnel: { ...base, version: tunnel.version } })
-        : await createAction!({
+      await (tunnel
+        ? run({ id: tunnel.id, tunnel: { ...base, version: tunnel.version } })
+        : run({
             ...base,
             siteAId: Number(siteAId),
             siteBId: Number(siteBId),
@@ -181,19 +199,8 @@ export function TunnelForm({
                 : transferMode === 'manual'
                   ? { mode: 'manual', cidr: transferCidr.trim() }
                   : { mode: 'none' },
-          });
-      if (result.ok) {
-        toast.success(tunnel ? t('tunnel.saved') : t('tunnel.created'));
-        setConflicts(null);
-        router.push(`/vpn/tunnels/${result.data.id}`);
-        router.refresh();
-        return;
-      }
-      if (result.error.code === 'vpn_overlap') {
-        setConflicts((result.error.details?.conflicts as VpnConflictDto[] | undefined) ?? []);
-      }
-      setProblem(result.error);
-    });
+          }));
+    })();
   }
 
   const familyPools = pools.filter((p) => String(p.family) === family);
@@ -384,13 +391,13 @@ export function TunnelForm({
               ) : null}
               {transferMode === 'manual' ? (
                 <Field label={t('transfer.cidr')} id="vpn-transfer-cidr">
-                  <Input
+                  <CidrInput
                     id="vpn-transfer-cidr"
                     required
-                    className="font-mono"
+                    showSummary={false}
                     placeholder="10.255.0.0/31"
                     value={transferCidr}
-                    onChange={(e) => setTransferCidr(e.target.value)}
+                    onChange={setTransferCidr}
                   />
                 </Field>
               ) : null}
@@ -413,15 +420,21 @@ export function TunnelForm({
                   label={t(`endpoint.${field}`)}
                   hint={field === 'tunnelIp' ? t('endpoint.tunnelIpHint') : undefined}
                 >
-                  <Input
-                    id={`vpn-${side}-${field}`}
-                    type={NUMERIC_FIELDS.has(field) ? 'number' : 'text'}
-                    className={
-                      field === 'tunnelIp' || field === 'publicKey' ? 'font-mono' : undefined
-                    }
-                    value={endpoints[side][field]}
-                    onChange={(e) => setEndpoint(side, field, e.target.value)}
-                  />
+                  {field === 'tunnelIp' ? (
+                    <IpInput
+                      id={`vpn-${side}-${field}`}
+                      value={endpoints[side][field]}
+                      onChange={(value) => setEndpoint(side, field, value)}
+                    />
+                  ) : (
+                    <Input
+                      id={`vpn-${side}-${field}`}
+                      type={NUMERIC_FIELDS.has(field) ? 'number' : 'text'}
+                      className={field === 'publicKey' ? 'ip-text' : undefined}
+                      value={endpoints[side][field]}
+                      onChange={(e) => setEndpoint(side, field, e.target.value)}
+                    />
+                  )}
                 </Field>
               ))}
             </CardContent>
@@ -496,12 +509,12 @@ export function TunnelForm({
               </Field>
               {route.kind === 'custom' ? (
                 <Field label={t('routes.cidr')} id={`vpn-route-${index}-cidr`}>
-                  <Input
+                  <CidrInput
                     id={`vpn-route-${index}-cidr`}
-                    className="font-mono"
                     required
+                    showSummary={false}
                     value={route.cidr}
-                    onChange={(e) => setRoute(route.key, { cidr: e.target.value })}
+                    onChange={(value) => setRoute(route.key, { cidr: value })}
                   />
                 </Field>
               ) : (
@@ -544,7 +557,16 @@ export function TunnelForm({
         </CardContent>
       </Card>
 
-      {problem ? <ProblemMessage problem={problem} /> : null}
+      <FormRootError problem={problem} />
+      {problem?.errors?.length ? (
+        <ul className="list-disc pl-5 text-sm text-destructive" data-testid="vpn-field-errors">
+          {problem.errors.map((issue) => (
+            <li key={`${issue.path}-${issue.code}`}>
+              {issue.path ? <code className="ip-text">{issue.path}</code> : null} {fieldText(issue)}
+            </li>
+          ))}
+        </ul>
+      ) : null}
 
       {conflicts ? (
         <Card className="border-destructive/50" data-testid="vpn-overlap">
@@ -567,16 +589,15 @@ export function TunnelForm({
         </Card>
       ) : null}
 
-      <div className="flex gap-2">
-        <Button type="submit" disabled={pending}>
-          {conflicts && overrideReason.trim().length >= 5
+      <FormActions
+        pending={pending}
+        submitLabel={
+          conflicts && overrideReason.trim().length >= 5
             ? t('overlap.override')
-            : tc('actions.save')}
-        </Button>
-        <Button type="button" variant="outline" onClick={() => router.back()}>
-          {tc('actions.cancel')}
-        </Button>
-      </div>
+            : tc('actions.save')
+        }
+        onCancel={() => router.back()}
+      />
     </form>
   );
 }

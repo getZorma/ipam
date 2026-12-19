@@ -1,5 +1,6 @@
 import { notFound } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
+import { PageHeader } from '@/components/common/page-header';
 import { ConflictTable } from '@/components/ipam/vpn/conflict-table';
 import { requireStaffPage } from '@/server/authz/actor';
 import { can } from '@/server/authz/can';
@@ -18,11 +19,12 @@ export default async function VpnConflictsPage() {
     ...conflicts.filter((c) => c.overridden),
   ];
   return (
-    <section className="flex flex-col gap-6">
-      <header>
-        <h1 className="text-2xl font-semibold tracking-tight">{t('conflicts')}</h1>
-        <p className="max-w-2xl text-sm text-muted-foreground">{t('overlap.description')}</p>
-      </header>
+    <section className="flex flex-col gap-4">
+      <PageHeader
+        title={t('conflicts')}
+        description={t('overlap.description')}
+        breadcrumbs={[{ label: t('title'), href: '/vpn' }, { label: t('conflicts') }]}
+      />
       <ConflictTable conflicts={sorted} />
     </section>
   );

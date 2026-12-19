@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
+import { PageHeader } from '@/components/common/page-header';
 import { TunnelTable } from '@/components/ipam/vpn/tunnel-table';
 import { Button } from '@/components/ui/button';
 import { requireStaffPage } from '@/server/authz/actor';
@@ -25,15 +26,18 @@ export default async function SiteVpnPage(props: PageProps<'/sites/[id]/vpn'>) {
   const site =
     tunnels.flatMap((x) => [x.siteA, x.siteB]).find((s) => s.id === id.data)?.code ?? `#${id.data}`;
   return (
-    <section className="flex flex-col gap-6">
-      <header className="flex flex-wrap items-start justify-between gap-4">
-        <h1 className="text-2xl font-semibold tracking-tight">{t('siteTitle', { site })}</h1>
-        {can(actor, 'vpn.write', { siteId: id.data }) ? (
-          <Button asChild>
-            <Link href={`/vpn/tunnels/new?site=${id.data}`}>{t('newTunnel')}</Link>
-          </Button>
-        ) : null}
-      </header>
+    <section className="flex flex-col gap-4">
+      <PageHeader
+        title={t('siteTitle', { site })}
+        breadcrumbs={[{ label: t('title'), href: '/vpn' }, { label: site }]}
+        actions={
+          can(actor, 'vpn.write', { siteId: id.data }) ? (
+            <Button asChild>
+              <Link href={`/vpn/tunnels/new?site=${id.data}`}>{t('newTunnel')}</Link>
+            </Button>
+          ) : undefined
+        }
+      />
       <TunnelTable tunnels={tunnels} />
     </section>
   );

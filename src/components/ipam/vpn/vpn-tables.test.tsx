@@ -1,17 +1,9 @@
-import { render, screen, within } from '@testing-library/react';
-import { NextIntlClientProvider } from 'next-intl';
-import type { ReactNode } from 'react';
+import { screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import messages from '@/i18n/messages/de';
+import { renderWithIntl } from '@/lib/client/test-utils';
 import type { VpnConflictDto, VpnTunnelDto } from '@/server/contracts/vpn';
 import { ConflictTable } from './conflict-table';
 import { TunnelTable } from './tunnel-table';
-
-const wrap = (node: ReactNode) => (
-  <NextIntlClientProvider locale="de" messages={messages}>
-    {node}
-  </NextIntlClientProvider>
-);
 
 const siteA = { id: 1, code: 'FRA1', name: 'Frankfurt 1' };
 const siteB = { id: 2, code: 'BER1', name: 'Berlin 1' };
@@ -56,7 +48,7 @@ const tunnel: VpnTunnelDto = {
 
 describe('TunnelTable', () => {
   it('zeigt Name (verlinkt), Standorte, Status, Transfernetz und offene Konflikte', () => {
-    render(wrap(<TunnelTable tunnels={[tunnel]} />));
+    renderWithIntl(<TunnelTable tunnels={[tunnel]} />);
     const row = screen.getByRole('link', { name: 'FRA1-BER1' }).closest('tr')!;
     expect(screen.getByRole('link', { name: 'FRA1-BER1' })).toHaveAttribute(
       'href',
@@ -69,7 +61,7 @@ describe('TunnelTable', () => {
   });
 
   it('zeigt einen Leerzustand', () => {
-    render(wrap(<TunnelTable tunnels={[]} />));
+    renderWithIntl(<TunnelTable tunnels={[]} />);
     expect(screen.getByText('Keine Tunnel vorhanden.')).toBeInTheDocument();
   });
 });
@@ -88,12 +80,10 @@ describe('ConflictTable', () => {
   };
 
   it('unterscheidet offene und akzeptierte Überschneidungen', () => {
-    render(
-      wrap(
-        <ConflictTable
-          conflicts={[conflict, { ...conflict, cidrB: '10.1.5.0/24', overridden: true }]}
-        />,
-      ),
+    renderWithIntl(
+      <ConflictTable
+        conflicts={[conflict, { ...conflict, cidrB: '10.1.5.0/24', overridden: true }]}
+      />,
     );
     expect(screen.getAllByText('Transitiv')).toHaveLength(2);
     expect(screen.getByText('Offen')).toBeInTheDocument();

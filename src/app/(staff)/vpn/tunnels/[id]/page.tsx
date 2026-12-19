@@ -1,5 +1,6 @@
 import { notFound } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
+import { PageHeader } from '@/components/common/page-header';
 import { RowActionButton } from '@/components/ipam/vpn/row-action-button';
 import { TunnelDetails } from '@/components/ipam/vpn/tunnel-details';
 import { TunnelForm } from '@/components/ipam/vpn/tunnel-form';
@@ -36,27 +37,25 @@ export default async function TunnelPage(props: PageProps<'/vpn/tunnels/[id]'>) 
     : [[], []];
 
   return (
-    <section className="flex flex-col gap-6">
-      <header className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">{tunnel.name}</h1>
-          <p className="text-sm text-muted-foreground">
-            {tunnel.siteA.code} ↔ {tunnel.siteB.code} ·{' '}
-            {t('tunnel.conflictCount', { count: tunnel.conflictCount })}
-          </p>
-        </div>
-        {canWrite && tunnel.status === 'decommissioned' ? (
-          <RowActionButton
-            action={deleteTunnelAction}
-            input={{ id: tunnel.id, version: tunnel.version }}
-            label={tc('actions.delete')}
-            confirm={t('tunnel.deleteHint')}
-            successMessage={t('tunnel.deleted')}
-            redirectTo="/vpn"
-            variant="destructive"
-          />
-        ) : null}
-      </header>
+    <section className="flex flex-col gap-4">
+      <PageHeader
+        title={tunnel.name}
+        description={`${tunnel.siteA.code} ↔ ${tunnel.siteB.code} · ${t('tunnel.conflictCount', { count: tunnel.conflictCount })}`}
+        breadcrumbs={[{ label: t('title'), href: '/vpn' }, { label: tunnel.name }]}
+        actions={
+          canWrite && tunnel.status === 'decommissioned' ? (
+            <RowActionButton
+              action={deleteTunnelAction}
+              input={{ id: tunnel.id, version: tunnel.version }}
+              label={tc('actions.delete')}
+              confirm={t('tunnel.deleteHint')}
+              successMessage={t('tunnel.deleted')}
+              redirectTo="/vpn"
+              variant="destructive"
+            />
+          ) : undefined
+        }
+      />
       <TunnelDetails tunnel={tunnel} />
       {canWrite ? (
         <Card>

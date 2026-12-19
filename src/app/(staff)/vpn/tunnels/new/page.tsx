@@ -1,5 +1,6 @@
 import { notFound } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
+import { PageHeader } from '@/components/common/page-header';
 import { TunnelForm } from '@/components/ipam/vpn/tunnel-form';
 import { requireStaffPage } from '@/server/authz/actor';
 import { can } from '@/server/authz/can';
@@ -17,8 +18,11 @@ export default async function NewTunnelPage(props: PageProps<'/vpn/tunnels/new'>
   const defaultSiteAId = idSchema.safeParse(site);
   const [sites, pools] = await Promise.all([loadSiteOptions(actor), loadPoolOptions(actor)]);
   return (
-    <section className="flex flex-col gap-6">
-      <h1 className="text-2xl font-semibold tracking-tight">{t('newTunnel')}</h1>
+    <section className="flex flex-col gap-4">
+      <PageHeader
+        title={t('newTunnel')}
+        breadcrumbs={[{ label: t('title'), href: '/vpn' }, { label: t('newTunnel') }]}
+      />
       <TunnelForm
         sites={sites}
         pools={pools}

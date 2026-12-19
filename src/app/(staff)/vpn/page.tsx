@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
+import { PageHeader } from '@/components/common/page-header';
 import { TunnelTable } from '@/components/ipam/vpn/tunnel-table';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -34,29 +35,29 @@ export default async function VpnPage(props: PageProps<'/vpn'>) {
     : null;
 
   return (
-    <section className="flex flex-col gap-6">
-      <header className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">{t('title')}</h1>
-          <p className="max-w-2xl text-sm text-muted-foreground">{t('description')}</p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Button asChild variant="outline">
-            <Link href="/vpn/conflicts">
-              {t('conflicts')}
-              {openConflicts ? ` (${openConflicts})` : ''}
-            </Link>
-          </Button>
-          <Button asChild variant="outline">
-            <Link href="/vpn/pools">{t('pools')}</Link>
-          </Button>
-          {can(actor, 'vpn.write') ? (
-            <Button asChild>
-              <Link href="/vpn/tunnels/new">{t('newTunnel')}</Link>
+    <section className="flex flex-col gap-4">
+      <PageHeader
+        title={t('title')}
+        description={t('description')}
+        actions={
+          <>
+            <Button asChild variant="outline">
+              <Link href="/vpn/conflicts">
+                {t('conflicts')}
+                {openConflicts ? ` (${openConflicts})` : ''}
+              </Link>
             </Button>
-          ) : null}
-        </div>
-      </header>
+            <Button asChild variant="outline">
+              <Link href="/vpn/pools">{t('pools')}</Link>
+            </Button>
+            {can(actor, 'vpn.write') ? (
+              <Button asChild>
+                <Link href="/vpn/tunnels/new">{t('newTunnel')}</Link>
+              </Button>
+            ) : null}
+          </>
+        }
+      />
 
       <form className="flex flex-wrap items-end gap-3" method="get">
         <label className="flex flex-col gap-1 text-sm">
