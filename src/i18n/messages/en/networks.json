@@ -1,1 +1,171 @@
-{}
+{
+  "status": {
+    "active": "Active",
+    "reserved": "Reserved",
+    "deprecated": "Deprecated"
+  },
+  "dhcpMode": {
+    "none": "No DHCP",
+    "server": "DHCP server",
+    "relay": "DHCP relay"
+  },
+  "gatewayRole": {
+    "primary": "Primary",
+    "secondary": "Secondary",
+    "vrrp_vip": "VRRP VIP",
+    "hsrp_vip": "HSRP VIP",
+    "fhrp_member": "FHRP member",
+    "anycast": "Anycast"
+  },
+  "page": {
+    "maintainTitle": "Maintain addresses",
+    "editTitle": "Edit network",
+    "newTitle": "Create network",
+    "editNetwork": "Edit network",
+    "breadcrumb": "Path",
+    "prefixes": "Prefixes",
+    "addresses": "Addresses",
+    "history": "History",
+    "forbiddenTitle": "No permission",
+    "forbiddenText": "You are not allowed to edit this network.",
+    "forbiddenNewText": "You are not allowed to create networks.",
+    "backToAddresses": "Back to address maintenance"
+  },
+  "settings": {
+    "title": "Network settings",
+    "readOnly": "Read-only",
+    "description": "Read-only. Changes are made via “Edit network”.",
+    "sharedHint": "Shared network: you only see your own addresses here.",
+    "edit": "Edit network",
+    "cidr": "Network (CIDR)",
+    "netmask": "Netmask",
+    "usable": "Usable range",
+    "status": "Status",
+    "site": "Site",
+    "vlan": "VLAN",
+    "dnsDomain": "DNS domain",
+    "dnsServers": "DNS servers",
+    "dhcpMode": "DHCP",
+    "customer": "Customer",
+    "dhcpRanges": "DHCP ranges",
+    "noDhcpRanges": "No DHCP ranges.",
+    "gateways": "Gateways",
+    "noGateways": "No gateways configured.",
+    "group": "Group {group}",
+    "priority": "Priority {priority}",
+    "defaultRoute": "Default route"
+  },
+  "form": {
+    "basis": "Basics",
+    "cidr": "Network (CIDR)",
+    "name": "Name",
+    "site": "Site",
+    "noSite": "No site",
+    "vlan": "VLAN",
+    "noVlan": "No VLAN",
+    "status": "Status",
+    "description": "Description",
+    "internalNote": "Internal note",
+    "gateways": "Gateways",
+    "gatewaysHint": "Gateway changes require a reason and a recent sign-in.",
+    "gatewaysForbidden": "You lack the permission to change gateways.",
+    "dns": "DNS",
+    "dnsDomain": "DNS domain",
+    "dnsServers": "DNS servers",
+    "dnsServersHint": "One IP address per line",
+    "dhcp": "DHCP",
+    "dhcpMode": "Mode",
+    "dhcpNote": "Note (e.g. relay target)",
+    "cancel": "Cancel",
+    "continue": "Continue to review"
+  },
+  "gateways": {
+    "empty": "No gateways. The network has no default gateway.",
+    "address": "Address",
+    "role": "Role",
+    "group": "Group",
+    "priority": "Priority",
+    "device": "Device",
+    "defaultRoute": "Default route",
+    "moveUp": "Move gateway {n} up",
+    "moveDown": "Move gateway {n} down",
+    "remove": "Remove gateway {n}",
+    "add": "Add gateway"
+  },
+  "dhcp": {
+    "empty": "No DHCP ranges.",
+    "start": "From",
+    "end": "To",
+    "description": "Description",
+    "remove": "Remove DHCP range {n}",
+    "add": "Add DHCP range"
+  },
+  "review": {
+    "title": "Review and save",
+    "description": "Review the changes. Nothing is saved until you give a reason.",
+    "createDescription": "Review the new network. Nothing is saved until you confirm.",
+    "conflicts": "Conflicts",
+    "takeover": "Replace the existing entry for {address} with the gateway",
+    "warnings": "Notes",
+    "reauthTitle": "Sign-in confirmation required",
+    "reauthText": "Because the gateways change, you will be asked to confirm your sign-in when saving.",
+    "removedMode": "Removed gateway addresses",
+    "removed": {
+      "reserve": "Keep reserved as “former gateway” (recommended)",
+      "release": "Release"
+    },
+    "reason": "Reason",
+    "reasonHint": "At least 5 characters. The reason is stored in the audit log.",
+    "reasonHintGateways": "Required for gateway changes (at least 5 characters). It is stored in the audit log.",
+    "back": "Back to the form",
+    "save": "Save changes",
+    "create": "Create network"
+  },
+  "diff": {
+    "nothing": "No changes.",
+    "fieldsTitle": "Changed fields",
+    "dnsChanged": "DNS servers changed",
+    "dhcpChanged": "DHCP ranges changed",
+    "gatewaysTitle": "Gateways",
+    "gateway": {
+      "added": "new",
+      "removed": "removed",
+      "modified": "changed"
+    },
+    "fields": {
+      "name": "Name",
+      "description": "Description",
+      "siteId": "Site",
+      "vlanId": "VLAN",
+      "status": "Status",
+      "internalNote": "Internal note",
+      "dnsDomain": "DNS domain",
+      "dnsServers": "DNS servers",
+      "dhcpMode": "DHCP mode",
+      "dhcpNote": "DHCP note",
+      "dhcpRanges": "DHCP ranges"
+    }
+  },
+  "conflict": {
+    "occupied": "The address is already in use.",
+    "customer_assigned": "The address is assigned to a customer and cannot be taken over.",
+    "staff_locked": "The address is locked.",
+    "in_dhcp_range": "The address is inside a DHCP range.",
+    "reserved_address": "Network and broadcast addresses are not allowed as gateway.",
+    "outside_network": "The address is outside the network.",
+    "duplicate": "The address is listed more than once.",
+    "multiple_primary": "At most one primary gateway is allowed.",
+    "member_without_vip": "An FHRP member needs a VIP with the same group."
+  },
+  "warning": {
+    "no_gateway": "The network will have no gateway afterwards."
+  },
+  "toast": {
+    "saved": "Network saved.",
+    "created": "Network created."
+  },
+  "history": {
+    "empty": "No entries yet.",
+    "operator": "Operator"
+  }
+}
