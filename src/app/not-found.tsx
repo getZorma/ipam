@@ -1,15 +1,19 @@
+import { SearchX } from 'lucide-react';
 import Link from 'next/link';
+import { getTranslations } from 'next-intl/server';
+import { buttonVariants } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
 
-// Grundfassung aus AP-00 – Besitzer: AP-05.
-export default function NotFound() {
+export default async function NotFound() {
+  const t = await getTranslations('common');
   return (
     <div className="flex min-h-svh flex-col items-center justify-center gap-3 p-6 text-center">
-      <h1 className="text-2xl font-semibold">Nicht gefunden</h1>
-      <p className="text-sm text-muted-foreground">
-        Die Seite existiert nicht oder Sie haben keinen Zugriff darauf.
-      </p>
-      <Link className="text-sm text-primary underline-offset-4 hover:underline" href="/">
-        Zur Übersicht
+      <SearchX className="size-8 text-muted-foreground" aria-hidden />
+      <p className="ip-text text-sm text-muted-foreground">404</p>
+      <h1 className="text-xl font-semibold">{t('notFound.title')}</h1>
+      <p className="max-w-sm text-sm text-muted-foreground">{t('notFound.description')}</p>
+      <Link href="/" className={cn(buttonVariants({ variant: 'outline' }), 'mt-2')}>
+        {t('actions.home')}
       </Link>
     </div>
   );
