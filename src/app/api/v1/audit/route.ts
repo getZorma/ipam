@@ -1,5 +1,9 @@
-// Platzhalter aus AP-00 – Besitzer: AP-03 (siehe src/server/contracts/api-routes.ts).
-import { notImplementedRoute } from '@/server/http/stub';
+/** Audit-Log durchsuchen (AP-03, Recht `audit.read`, nur Betreiber). */
+import { auditQuerySchema } from '@/server/contracts/audit';
+import { withApi } from '@/server/http';
+import { auditService } from '@/server/services';
 
-/** Audit-Log durchsuchen */
-export const GET = notImplementedRoute('AP-03', 'audit.read');
+export const GET = withApi(
+  { permission: 'audit.read', audience: 'staff', query: auditQuerySchema },
+  ({ actor, query }) => auditService.search(actor, query),
+);
