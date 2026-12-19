@@ -14,13 +14,120 @@
     "confirm": "Bestätigen",
     "close": "Schließen",
     "search": "Suchen",
-    "retry": "Erneut versuchen"
+    "retry": "Erneut versuchen",
+    "reload": "Neu laden",
+    "restore": "Wiederherstellen",
+    "apply": "Übernehmen",
+    "reset": "Zurücksetzen",
+    "copy": "Kopieren",
+    "copied": "Kopiert",
+    "more": "Weitere Aktionen",
+    "next": "Weiter",
+    "previous": "Zurück",
+    "details": "Details",
+    "home": "Zur Übersicht"
   },
   "states": {
     "loading": "Lädt …",
     "empty": "Keine Einträge vorhanden",
-    "error": "Es ist ein Fehler aufgetreten"
+    "error": "Es ist ein Fehler aufgetreten",
+    "saving": "Wird gespeichert …"
   },
   "yes": "Ja",
-  "no": "Nein"
+  "no": "Nein",
+  "layout": {
+    "mainNavigation": "Hauptnavigation",
+    "toggleSidebar": "Seitenleiste ein- oder ausklappen",
+    "skipToContent": "Zum Inhalt springen",
+    "breadcrumb": "Brotkrumen",
+    "operator": "Betreiber",
+    "portal": "Kundenportal"
+  },
+  "theme": {
+    "label": "Darstellung",
+    "light": "Hell",
+    "dark": "Dunkel",
+    "system": "System"
+  },
+  "language": {
+    "label": "Sprache",
+    "de": "Deutsch",
+    "en": "English"
+  },
+  "table": {
+    "empty": "Keine Einträge",
+    "loading": "Einträge werden geladen …",
+    "loaded": "{count, plural, one {# Eintrag} other {# Einträge}} geladen",
+    "loadMore": "Weitere laden",
+    "loadingMore": "Lädt weitere …",
+    "endOfList": "Ende der Liste",
+    "selectAll": "Alle sichtbaren Zeilen auswählen",
+    "selectRow": "Zeile auswählen",
+    "selected": "{count, plural, one {# ausgewählt} other {# ausgewählt}}",
+    "sortAscending": "Aufsteigend sortieren",
+    "sortDescending": "Absteigend sortieren",
+    "sorted": {
+      "asc": "aufsteigend sortiert",
+      "desc": "absteigend sortiert"
+    },
+    "rowActions": "Zeilenaktionen"
+  },
+  "form": {
+    "required": "Pflichtfeld",
+    "optional": "optional",
+    "submitFailed": "Die Eingaben konnten nicht übernommen werden.",
+    "fixErrors": "Bitte korrigieren Sie die markierten Felder.",
+    "saved": "Gespeichert",
+    "mock": "Mock-Modus: Die Änderung wurde nicht gespeichert, weil der Dienst noch nicht umgesetzt ist."
+  },
+  "validation": {
+    "required": "Dieses Feld ist erforderlich.",
+    "invalid_type": "Ungültiger Wert.",
+    "invalid_format": "Ungültiges Format.",
+    "invalid_json": "Die Anfrage enthält kein gültiges JSON.",
+    "too_small": "Der Wert ist zu klein oder zu kurz.",
+    "too_big": "Der Wert ist zu groß oder zu lang.",
+    "custom": "Ungültiger Wert.",
+    "invalid_ip_address": "Ungültige IP-Adresse (z. B. 10.0.0.1 oder 2001:db8::1).",
+    "invalid_ipv4_address": "Ungültige IPv4-Adresse (z. B. 10.0.0.1).",
+    "invalid_ipv6_address": "Ungültige IPv6-Adresse (z. B. 2001:db8::1).",
+    "invalid_cidr": "Ungültiger Netzbereich: CIDR ohne gesetzte Host-Bits erwartet (z. B. 10.0.0.0/24).",
+    "invalid_ipv4_cidr": "Ungültiger IPv4-Netzbereich (z. B. 10.0.0.0/24).",
+    "invalid_ipv6_cidr": "Ungültiger IPv6-Netzbereich (z. B. 2001:db8::/48).",
+    "invalid_prefix_length": "Ungültige Präfixlänge.",
+    "host_bits_set": "Der Netzbereich hat gesetzte Host-Bits (z. B. 10.0.0.0/24 statt 10.0.0.1/24).",
+    "prefix_length_range": "Die Präfixlänge muss zwischen /{min} und /{max} liegen.",
+    "invalid_mac": "Ungültige MAC-Adresse (z. B. aa:bb:cc:dd:ee:ff).",
+    "invalid_hostname": "Ungültiger Hostname.",
+    "invalid_site_code": "Ungültiger Standortcode (Großbuchstaben, Ziffern, - und _).",
+    "invalid_email": "Ungültige E-Mail-Adresse."
+  },
+  "ip": {
+    "netmask": "Maske {mask}",
+    "addresses": "{count} Adressen",
+    "family4": "IPv4",
+    "family6": "IPv6"
+  },
+  "confirm": {
+    "title": "Sind Sie sicher?",
+    "confirm": "Bestätigen",
+    "cancel": "Abbrechen",
+    "typeToConfirm": "Zur Bestätigung „{value}“ eintippen"
+  },
+  "feedback": {
+    "errorTitle": "Das hat nicht geklappt",
+    "reference": "Referenz: {id}",
+    "reauthDeclined": "Die erneute Anmeldung wurde abgebrochen.",
+    "mockNotice": "Mock-Daten"
+  },
+  "errorPage": {
+    "title": "Hier ist etwas schiefgelaufen",
+    "description": "Die Seite konnte nicht angezeigt werden. Ein erneuter Versuch hilft oft; bleibt der Fehler bestehen, nennen Sie bitte die Referenz.",
+    "reference": "Referenz: {id}"
+  },
+  "notFound": {
+    "title": "Nicht gefunden",
+    "description": "Die Seite existiert nicht oder Sie haben keinen Zugriff darauf."
+  },
+  "mockBanner": "Anzeige mit Mock-Daten: Der zugehörige Dienst ist noch nicht umgesetzt."
 }

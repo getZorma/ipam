@@ -14,13 +14,120 @@
     "confirm": "Confirm",
     "close": "Close",
     "search": "Search",
-    "retry": "Try again"
+    "retry": "Try again",
+    "reload": "Reload",
+    "restore": "Restore",
+    "apply": "Apply",
+    "reset": "Reset",
+    "copy": "Copy",
+    "copied": "Copied",
+    "more": "More actions",
+    "next": "Next",
+    "previous": "Previous",
+    "details": "Details",
+    "home": "Back to overview"
   },
   "states": {
     "loading": "Loading …",
     "empty": "No entries",
-    "error": "An error occurred"
+    "error": "An error occurred",
+    "saving": "Saving …"
   },
   "yes": "Yes",
-  "no": "No"
+  "no": "No",
+  "layout": {
+    "mainNavigation": "Main navigation",
+    "toggleSidebar": "Expand or collapse sidebar",
+    "skipToContent": "Skip to content",
+    "breadcrumb": "Breadcrumb",
+    "operator": "Operator",
+    "portal": "Customer portal"
+  },
+  "theme": {
+    "label": "Appearance",
+    "light": "Light",
+    "dark": "Dark",
+    "system": "System"
+  },
+  "language": {
+    "label": "Language",
+    "de": "Deutsch",
+    "en": "English"
+  },
+  "table": {
+    "empty": "No entries",
+    "loading": "Loading entries …",
+    "loaded": "{count, plural, one {# entry} other {# entries}} loaded",
+    "loadMore": "Load more",
+    "loadingMore": "Loading more …",
+    "endOfList": "End of list",
+    "selectAll": "Select all visible rows",
+    "selectRow": "Select row",
+    "selected": "{count, plural, one {# selected} other {# selected}}",
+    "sortAscending": "Sort ascending",
+    "sortDescending": "Sort descending",
+    "sorted": {
+      "asc": "sorted ascending",
+      "desc": "sorted descending"
+    },
+    "rowActions": "Row actions"
+  },
+  "form": {
+    "required": "Required",
+    "optional": "optional",
+    "submitFailed": "The input could not be saved.",
+    "fixErrors": "Please correct the highlighted fields.",
+    "saved": "Saved",
+    "mock": "Mock mode: the change was not saved because the service is not implemented yet."
+  },
+  "validation": {
+    "required": "This field is required.",
+    "invalid_type": "Invalid value.",
+    "invalid_format": "Invalid format.",
+    "invalid_json": "The request does not contain valid JSON.",
+    "too_small": "The value is too small or too short.",
+    "too_big": "The value is too large or too long.",
+    "custom": "Invalid value.",
+    "invalid_ip_address": "Invalid IP address (e.g. 10.0.0.1 or 2001:db8::1).",
+    "invalid_ipv4_address": "Invalid IPv4 address (e.g. 10.0.0.1).",
+    "invalid_ipv6_address": "Invalid IPv6 address (e.g. 2001:db8::1).",
+    "invalid_cidr": "Invalid network range: CIDR without host bits set expected (e.g. 10.0.0.0/24).",
+    "invalid_ipv4_cidr": "Invalid IPv4 network range (e.g. 10.0.0.0/24).",
+    "invalid_ipv6_cidr": "Invalid IPv6 network range (e.g. 2001:db8::/48).",
+    "invalid_prefix_length": "Invalid prefix length.",
+    "host_bits_set": "The network range has host bits set (e.g. 10.0.0.0/24 instead of 10.0.0.1/24).",
+    "prefix_length_range": "The prefix length must be between /{min} and /{max}.",
+    "invalid_mac": "Invalid MAC address (e.g. aa:bb:cc:dd:ee:ff).",
+    "invalid_hostname": "Invalid hostname.",
+    "invalid_site_code": "Invalid site code (uppercase letters, digits, - and _).",
+    "invalid_email": "Invalid email address."
+  },
+  "ip": {
+    "netmask": "Mask {mask}",
+    "addresses": "{count} addresses",
+    "family4": "IPv4",
+    "family6": "IPv6"
+  },
+  "confirm": {
+    "title": "Are you sure?",
+    "confirm": "Confirm",
+    "cancel": "Cancel",
+    "typeToConfirm": "Type “{value}” to confirm"
+  },
+  "feedback": {
+    "errorTitle": "That did not work",
+    "reference": "Reference: {id}",
+    "reauthDeclined": "Re-authentication was cancelled.",
+    "mockNotice": "Mock data"
+  },
+  "errorPage": {
+    "title": "Something went wrong",
+    "description": "The page could not be displayed. Trying again often helps; if the error persists, please quote the reference.",
+    "reference": "Reference: {id}"
+  },
+  "notFound": {
+    "title": "Not found",
+    "description": "The page does not exist or you do not have access to it."
+  },
+  "mockBanner": "Showing mock data: the corresponding service is not implemented yet."
 }
