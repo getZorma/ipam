@@ -4,10 +4,10 @@ import { getTranslations } from 'next-intl/server';
 import { PageHeader } from '@/components/common/page-header';
 import { AssignNetworkDialog } from '@/components/ipam/customer/assign-network-dialog';
 import { CustomerAssignmentsTable } from '@/components/ipam/customer/customer-assignments-table';
-import { CustomerHistory } from '@/components/ipam/customer/customer-history';
 import { CustomerRowActions } from '@/components/ipam/customer/customer-row-actions';
 import { CustomerSummary } from '@/components/ipam/customer/customer-summary';
 import { CustomerUsersTable } from '@/components/ipam/customer/customer-users-table';
+import { HistoryList } from '@/components/ipam/history';
 import { LinkTabs } from '@/components/ipam/site/link-tabs';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -20,12 +20,7 @@ import { assignmentService } from '@/server/services/assignment';
 import { auditService } from '@/server/services/audit';
 import { customerService } from '@/server/services/customer';
 import { userService } from '@/server/services/user';
-import {
-  mockAddressAssignments,
-  mockCustomerHistory,
-  mockCustomerUsers,
-  mockPrefixAssignments,
-} from '../_mocks';
+import { mockCustomerUsers } from '../_mocks';
 import { assignNetworkByCidrAction, releaseCustomerAction } from '../assignment-actions';
 import { deleteCustomerAction, restoreCustomerAction, updateCustomerAction } from '../actions';
 
@@ -51,7 +46,8 @@ export default async function CustomerPage({ params, searchParams }: PageProps<'
 
   const canUsers = can(actor, 'customer_user.manage', { siteId: null, customerId: id });
   const visibleTabs = TABS.filter((tabId) => tabId !== 'users' || canUsers);
-  const requested = first((await searchParams).tab);
+  const query = await searchParams;
+  const requested = first(query.tab);
   const tab: Tab = visibleTabs.find((tabId) => tabId === requested) ?? 'networks';
   const canWrite = can(actor, 'customer.write', { siteId: null, customerId: id });
   const canDelete = can(actor, 'customer.delete', { siteId: null, customerId: id });
@@ -107,7 +103,9 @@ export default async function CustomerPage({ params, searchParams }: PageProps<'
         <AddressesTab actor={actor} customerId={id} customerName={customer.name} />
       ) : null}
       {tab === 'users' ? <UsersTab actor={actor} customerId={id} /> : null}
-      {tab === 'history' ? <HistoryTab actor={actor} customerId={id} /> : null}
+      {tab === 'history' ? (
+        <HistoryTab actor={actor} customerId={id} cursor={first(query.historyCursor)} />
+      ) : null}
     </section>
   );
 }
@@ -132,14 +130,8 @@ async function NetworksTab({
   const t = await getTranslations('customers');
   const canAssign = can(actor, 'assignment.prefix') && !deleted;
   const [current, ended] = await Promise.all([
-    withMockFallback(
-      () => assignmentService.listForCustomer(actor, customerId, assignmentQuery('prefix', true)),
-      () => ({ items: mockPrefixAssignments, nextCursor: null }),
-    ),
-    withMockFallback(
-      () => assignmentService.listForCustomer(actor, customerId, assignmentQuery('prefix', false)),
-      () => ({ items: [], nextCursor: null }),
-    ),
+    assignmentService.listForCustomer(actor, customerId, assignmentQuery('prefix', true)),
+    assignmentService.listForCustomer(actor, customerId, assignmentQuery('prefix', false)),
   ]);
   return (
     <div className="grid gap-6">
@@ -194,14 +186,8 @@ async function AddressesTab({
   const t = await getTranslations('customers');
   const canRelease = can(actor, 'assignment.address');
   const [current, ended] = await Promise.all([
-    withMockFallback(
-      () => assignmentService.listForCustomer(actor, customerId, assignmentQuery('address', true)),
-      () => ({ items: mockAddressAssignments, nextCursor: null }),
-    ),
-    withMockFallback(
-      () => assignmentService.listForCustomer(actor, customerId, assignmentQuery('address', false)),
-      () => ({ items: [], nextCursor: null }),
-    ),
+    assignmentService.listForCustomer(actor, customerId, assignmentQuery('address', true)),
+    assignmentService.listForCustomer(actor, customerId, assignmentQuery('address', false)),
   ]);
   return (
     <div className="grid gap-6">
@@ -243,10 +229,25 @@ async function UsersTab({ actor, customerId }: { actor: StaffActor; customerId: 
   );
 }
 
-async function HistoryTab({ actor, customerId }: { actor: StaffActor; customerId: number }) {
-  const page = await withMockFallback(
-    () => auditService.history(actor, 'customer', customerId, { limit: 50 }),
-    () => ({ items: mockCustomerHistory, nextCursor: null }),
+async function HistoryTab({
+  actor,
+  customerId,
+  cursor,
+}: {
+  actor: StaffActor;
+  customerId: number;
+  cursor?: string;
+}) {
+  const page = await auditService.history(actor, 'customer', customerId, { cursor, limit: 25 });
+  return (
+    <HistoryList
+      entries={page.items}
+      title={null}
+      moreHref={
+        page.nextCursor
+          ? `/customers/${customerId}?tab=history&historyCursor=${encodeURIComponent(page.nextCursor)}`
+          : null
+      }
+    />
   );
-  return <CustomerHistory entries={page.items} />;
 }

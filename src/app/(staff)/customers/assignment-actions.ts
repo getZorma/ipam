@@ -31,12 +31,7 @@ export const assignCustomerAction = authedAction(
   },
   async ({ actor }, { targetType, id, customerId, note }) => {
     const input = { customerId, note };
-    if (targetType === 'prefix') {
-      return withMockFallback(
-        () => assignmentService.assignPrefix(actor, id, input),
-        () => mockPrefixes[0]!,
-      );
-    }
+    if (targetType === 'prefix') return assignmentService.assignPrefix(actor, id, input);
     return assignmentService.assignAddress(actor, id, input);
   },
 );
@@ -49,12 +44,7 @@ export const releaseCustomerAction = authedAction(
     input: z.strictObject({ ...target, note: optionalText(500).optional() }),
   },
   async ({ actor }, { targetType, id, note }) => {
-    if (targetType === 'prefix') {
-      return withMockFallback(
-        () => assignmentService.releasePrefix(actor, id, { note }),
-        () => mockPrefixes[0]!,
-      );
-    }
+    if (targetType === 'prefix') return assignmentService.releasePrefix(actor, id, { note });
     return assignmentService.releaseAddress(actor, id, { note });
   },
 );
@@ -80,9 +70,6 @@ export const assignNetworkByCidrAction = authedAction(
     );
     const network = found.items.find((item) => item.cidr === cidr);
     if (!network) throw new NotFoundError('prefix');
-    return withMockFallback(
-      () => assignmentService.assignPrefix(actor, network.id, { customerId, note }),
-      () => network,
-    );
+    return assignmentService.assignPrefix(actor, network.id, { customerId, note });
   },
 );

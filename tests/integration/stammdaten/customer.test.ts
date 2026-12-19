@@ -7,6 +7,7 @@ import {
 } from '@/server/contracts';
 import { ConflictError, ForbiddenError, NotFoundError } from '@/server/errors';
 import { sessionService } from '@/server/auth/session-service';
+import { assignmentService } from '@/server/services/assignment';
 import { customerPatchSchema, customerService } from '@/server/services/customer';
 import {
   type TenantFixture,
@@ -129,6 +130,17 @@ describe('customerService – Löschen und Wiederherstellen', () => {
     const net = await createNetwork('10.77.0.0/24');
     await createAddress(net.id, '10.77.0.5', { customerId: onlyAddress.id });
     await expect(customerService.remove(sa, onlyAddress.id)).rejects.toBeInstanceOf(ConflictError);
+  });
+
+  it('Zuweisung über assignmentService verhindert das Löschen, Entziehen gibt es frei', async () => {
+    const customer = await createCustomer();
+    const net = await createNetwork('10.88.0.0/24');
+    await assignmentService.assignPrefix(sa, net.id, { customerId: customer.id });
+    await expect(customerService.remove(sa, customer.id)).rejects.toMatchObject({
+      code: 'assigned_to_customer',
+    });
+    await assignmentService.releasePrefix(sa, net.id, {});
+    await expect(customerService.remove(sa, customer.id)).resolves.toBeUndefined();
   });
 
   it('Soft-Delete, Papierkorb, Wiederherstellen; Sessions werden beendet', async () => {
