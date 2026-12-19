@@ -1,10 +1,9 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { useState, useTransition } from 'react';
-import { toast } from 'sonner';
-import { withReauth } from '@/components/layout/slots/reauth-client';
+import { useState } from 'react';
+import { FormRootError } from '@/components/common/form';
+import { useServerAction } from '@/components/common/use-server-action';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -14,18 +13,19 @@ import { Switch } from '@/components/ui/switch';
 import type { EntraProviderDto } from '@/server/contracts/auth';
 import { STAFF_ROLES } from '@/server/authz/roles';
 import type { Role } from '@/server/contracts/enums';
-import type { ProblemDetails } from '@/server/contracts/problem';
 import { saveEntraProviderAction } from '../actions';
 
 const toDateInput = (iso: string | null) => (iso ? iso.slice(0, 10) : '');
 
 export function ProviderForm({ provider }: { provider: EntraProviderDto }) {
   const t = useTranslations('adminAuth.provider');
-  const tErrors = useTranslations('errors');
   const tRoles = useTranslations('users.roles');
-  const router = useRouter();
-  const [pending, startTransition] = useTransition();
-  const [error, setError] = useState<ProblemDetails | null>(null);
+  const save = useServerAction(saveEntraProviderAction, {
+    successMessage: t('saved'),
+    silentErrors: true,
+    refreshOnSuccess: true,
+    onSuccess: () => set('clientSecret', ''),
+  });
   const [form, setForm] = useState({
     enabled: provider.enabled,
     tenantId: provider.tenantId ?? '',
@@ -42,38 +42,27 @@ export function ProviderForm({ provider }: { provider: EntraProviderDto }) {
 
   function submit(event: React.FormEvent) {
     event.preventDefault();
-    setError(null);
-    startTransition(async () => {
-      const result = await withReauth(() =>
-        saveEntraProviderAction({
-          enabled: form.enabled,
-          tenantId: form.tenantId.trim(),
-          clientId: form.clientId.trim(),
-          ...(form.clientSecret ? { clientSecret: form.clientSecret } : {}),
-          secretExpiresAt: form.secretExpiresAt
-            ? new Date(`${form.secretExpiresAt}T00:00:00.000Z`).toISOString()
-            : null,
-          settings: {
-            useAppRoles: form.useAppRoles,
-            useGroups: form.useGroups,
-            jitDefaultRole: (form.jitDefaultRole || null) as Role | null,
-            domainHints: form.domainHints
-              .split(',')
-              .map((d) => d.trim())
-              .filter(Boolean),
-          },
-        }),
-      );
-      if (!result.ok) {
-        setError(result.error);
-        return;
-      }
-      set('clientSecret', '');
-      toast.success(t('saved'));
-      router.refresh();
+    void save.run({
+      enabled: form.enabled,
+      tenantId: form.tenantId.trim(),
+      clientId: form.clientId.trim(),
+      ...(form.clientSecret ? { clientSecret: form.clientSecret } : {}),
+      secretExpiresAt: form.secretExpiresAt
+        ? new Date(`${form.secretExpiresAt}T00:00:00.000Z`).toISOString()
+        : null,
+      settings: {
+        useAppRoles: form.useAppRoles,
+        useGroups: form.useGroups,
+        jitDefaultRole: (form.jitDefaultRole || null) as Role | null,
+        domainHints: form.domainHints
+          .split(',')
+          .map((d) => d.trim())
+          .filter(Boolean),
+      },
     });
   }
 
+  const error = save.error;
   const fieldError = (path: string) =>
     error?.errors?.find((issue) => issue.path === path || issue.path.startsWith(`${path}.`));
 
@@ -204,17 +193,10 @@ export function ProviderForm({ provider }: { provider: EntraProviderDto }) {
             </div>
           </div>
 
-          {error ? (
-            <p className="text-sm text-destructive" role="alert">
-              {tErrors(error.code)}
-              {error.errors?.length
-                ? ` (${error.errors.map((issue) => issue.path).join(', ')})`
-                : null}
-            </p>
-          ) : null}
+          <FormRootError problem={error} />
 
           <div>
-            <Button type="submit" disabled={pending}>
+            <Button type="submit" disabled={save.pending}>
               {t('save')}
             </Button>
           </div>

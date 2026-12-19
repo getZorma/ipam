@@ -1,11 +1,11 @@
 'use client';
 
 import { Trash2 } from 'lucide-react';
-import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { useState, useTransition } from 'react';
-import { toast } from 'sonner';
-import { withReauth } from '@/components/layout/slots/reauth-client';
+import { useState } from 'react';
+import { ConfirmDialog } from '@/components/common/confirm-dialog';
+import { FormRootError } from '@/components/common/form';
+import { useServerAction } from '@/components/common/use-server-action';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -29,7 +29,6 @@ import {
   type Role,
   type ScopeType,
 } from '@/server/contracts/enums';
-import type { ProblemDetails } from '@/server/contracts/problem';
 import type { SiteRef } from '@/server/contracts/sites';
 import { createEntraMappingAction, deleteEntraMappingAction } from '../actions';
 
@@ -44,10 +43,18 @@ export function MappingTable({ mappings, sites, customers }: Props) {
   const t = useTranslations('adminAuth.mappings');
   const tRoles = useTranslations('users.roles');
   const tScopes = useTranslations('users.scopes');
-  const tErrors = useTranslations('errors');
-  const router = useRouter();
-  const [pending, startTransition] = useTransition();
-  const [error, setError] = useState<ProblemDetails | null>(null);
+  const [removing, setRemoving] = useState<EntraMappingDto | null>(null);
+  const create = useServerAction(createEntraMappingAction, {
+    successMessage: t('added'),
+    silentErrors: true,
+    refreshOnSuccess: true,
+    onSuccess: () => setClaimValue(''),
+  });
+  const remove = useServerAction(deleteEntraMappingAction, {
+    successMessage: t('removed'),
+    refreshOnSuccess: true,
+  });
+  const pending = create.pending || remove.pending;
   const [claimType, setClaimType] = useState<EntraClaimType>('app_role');
   const [claimValue, setClaimValue] = useState('');
   const [role, setRole] = useState<Role>('readonly');
@@ -67,34 +74,9 @@ export function MappingTable({ mappings, sites, customers }: Props) {
 
   function add(event: React.FormEvent) {
     event.preventDefault();
-    setError(null);
     const scope = scopeInput();
     if (!scope) return;
-    startTransition(async () => {
-      const result = await withReauth(() =>
-        createEntraMappingAction({ claimType, claimValue: claimValue.trim(), role, scope }),
-      );
-      if (!result.ok) {
-        setError(result.error);
-        return;
-      }
-      setClaimValue('');
-      toast.success(t('added'));
-      router.refresh();
-    });
-  }
-
-  function remove(mapping: EntraMappingDto) {
-    if (!window.confirm(t('confirmRemove', { value: mapping.claimValue }))) return;
-    startTransition(async () => {
-      const result = await withReauth(() => deleteEntraMappingAction({ id: mapping.id }));
-      if (!result.ok) {
-        toast.error(tErrors(result.error.code));
-        return;
-      }
-      toast.success(t('removed'));
-      router.refresh();
-    });
+    void create.run({ claimType, claimValue: claimValue.trim(), role, scope });
   }
 
   const scopeText = (mapping: EntraMappingDto) =>
@@ -140,7 +122,7 @@ export function MappingTable({ mappings, sites, customers }: Props) {
                     <Button
                       variant="ghost"
                       size="icon-sm"
-                      onClick={() => remove(mapping)}
+                      onClick={() => setRemoving(mapping)}
                       disabled={pending}
                       aria-label={t('remove')}
                     >
@@ -259,17 +241,26 @@ export function MappingTable({ mappings, sites, customers }: Props) {
             )}
           </div>
           <div className="sm:col-span-6">
-            {error ? (
-              <p className="mb-2 text-sm text-destructive" role="alert">
-                {tErrors(error.code)}
-              </p>
-            ) : null}
+            <FormRootError problem={create.error} className="mb-2" />
             <Button type="submit" disabled={pending}>
               {t('add')}
             </Button>
           </div>
         </form>
       </CardContent>
+      <ConfirmDialog
+        open={removing !== null}
+        onOpenChange={(open) => (open ? null : setRemoving(null))}
+        destructive
+        title={t('remove')}
+        description={removing ? t('confirmRemove', { value: removing.claimValue }) : null}
+        confirmLabel={t('remove')}
+        onConfirm={async () => {
+          if (!removing) return;
+          const result = await remove.run({ id: removing.id });
+          if (!result.ok) throw new Error(result.error.code);
+        }}
+      />
     </Card>
   );
 }

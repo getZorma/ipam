@@ -1,5 +1,6 @@
 import { AlertTriangle, ShieldCheck } from 'lucide-react';
 import { getFormatter, getTranslations } from 'next-intl/server';
+import { PageHeader } from '@/components/common/page-header';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { requireStaffPage } from '@/server/authz/actor';
@@ -61,8 +62,7 @@ export default async function AdminAuthPage() {
   if (!can(actor, 'system.settings')) {
     return (
       <section className="flex flex-col gap-4">
-        <h1 className="text-2xl font-semibold tracking-tight">{t('title')}</h1>
-        <p className="text-sm text-muted-foreground">{t('forbidden')}</p>
+        <PageHeader title={t('title')} description={t('forbidden')} />
       </section>
     );
   }
@@ -78,9 +78,10 @@ export default async function AdminAuthPage() {
 
   return (
     <section className="flex max-w-4xl flex-col gap-6">
-      <header className="flex flex-col gap-2">
-        <div className="flex items-center gap-3">
-          <h1 className="text-2xl font-semibold tracking-tight">{t('title')}</h1>
+      <PageHeader
+        title={t('title')}
+        description={t('description')}
+        meta={
           <Badge variant={provider.enabled ? 'default' : 'secondary'} data-testid="entra-status">
             {!provider.configured
               ? t('status.notConfigured')
@@ -88,9 +89,8 @@ export default async function AdminAuthPage() {
                 ? t('status.enabled')
                 : t('status.disabled')}
           </Badge>
-        </div>
-        <p className="text-sm text-muted-foreground">{t('description')}</p>
-      </header>
+        }
+      />
 
       {expiresAt && daysLeft !== null && daysLeft <= WARN_DAYS ? (
         <Alert variant={daysLeft < 0 ? 'destructive' : 'default'} data-testid="secret-warning">
