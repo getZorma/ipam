@@ -1,0 +1,15 @@
+{
+  "roles": {
+    "superadmin": "Superadmin",
+    "netadmin": "Netzadmin",
+    "operator": "Operator",
+    "readonly": "Nur lesen",
+    "customer_admin": "Kunde-Admin",
+    "customer_user": "Kunde-Benutzer"
+  },
+  "scopes": {
+    "global": "Global",
+    "site": "Standort",
+    "customer": "Kunde"
+  }
+}

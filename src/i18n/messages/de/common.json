@@ -1,0 +1,26 @@
+{
+  "appName": "Zorma IPAM",
+  "placeholder": {
+    "title": "Noch nicht umgesetzt",
+    "description": "Diese Seite gehört zum Arbeitspaket {owner} und ist im Fundament nur als Platzhalter angelegt."
+  },
+  "actions": {
+    "save": "Speichern",
+    "cancel": "Abbrechen",
+    "delete": "Löschen",
+    "edit": "Bearbeiten",
+    "create": "Anlegen",
+    "back": "Zurück",
+    "confirm": "Bestätigen",
+    "close": "Schließen",
+    "search": "Suchen",
+    "retry": "Erneut versuchen"
+  },
+  "states": {
+    "loading": "Lädt …",
+    "empty": "Keine Einträge vorhanden",
+    "error": "Es ist ein Fehler aufgetreten"
+  },
+  "yes": "Ja",
+  "no": "Nein"
+}

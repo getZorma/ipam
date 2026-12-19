@@ -1,0 +1,15 @@
+{
+  "roles": {
+    "superadmin": "Superadmin",
+    "netadmin": "Network admin",
+    "operator": "Operator",
+    "readonly": "Read-only",
+    "customer_admin": "Customer admin",
+    "customer_user": "Customer user"
+  },
+  "scopes": {
+    "global": "Global",
+    "site": "Site",
+    "customer": "Customer"
+  }
+}

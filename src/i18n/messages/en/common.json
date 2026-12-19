@@ -1,0 +1,26 @@
+{
+  "appName": "Zorma IPAM",
+  "placeholder": {
+    "title": "Not implemented yet",
+    "description": "This page belongs to work package {owner} and is only a placeholder in the foundation."
+  },
+  "actions": {
+    "save": "Save",
+    "cancel": "Cancel",
+    "delete": "Delete",
+    "edit": "Edit",
+    "create": "Create",
+    "back": "Back",
+    "confirm": "Confirm",
+    "close": "Close",
+    "search": "Search",
+    "retry": "Try again"
+  },
+  "states": {
+    "loading": "Loading …",
+    "empty": "No entries",
+    "error": "An error occurred"
+  },
+  "yes": "Yes",
+  "no": "No"
+}
