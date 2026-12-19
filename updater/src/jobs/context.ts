@@ -156,7 +156,7 @@ export function exitCodeForJournal(events: readonly JournalEvent[]): IpamctlExit
 
   if (code && isManifestCode(code)) return IPAMCTL_EXIT.MANIFEST_REJECTED;
   if (code === 'busy') return IPAMCTL_EXIT.BUSY;
-  if (code === 'usage') return IPAMCTL_EXIT.USAGE;
+  if (code === 'usage' || code === 'rollback_unavailable') return IPAMCTL_EXIT.USAGE;
   if (code === 'noop') return IPAMCTL_EXIT.NOOP;
   if (!terminal.clean) return IPAMCTL_EXIT.FAILED_UNRECOVERED;
   if (failed?.type === 'step.failed' && failed.step === 'preflight') return IPAMCTL_EXIT.PREFLIGHT_FAILED;

@@ -107,8 +107,9 @@ export function verifyManifest(input: VerifyInput): VerifyOutcome {
   }
   const parsed = releaseManifestSchema.safeParse(json);
   if (!parsed.success) {
+    const unpinned = parsed.error.issues.some((i) => i.message === 'image_ref_must_be_pinned_by_digest');
     const registry = parsed.error.issues.find((i) => i.message === 'registry_not_allowed');
-    if (registry) return reject('registry_not_allowed', `Image aus nicht erlaubter Registry: ${registry.path.join('.')}`);
+    if (registry && !unpinned) return reject('registry_not_allowed', `Image aus nicht erlaubter Registry: ${registry.path.join('.')}`);
     const first = parsed.error.issues[0];
     return reject('invalid_manifest', `Manifest ungültig: ${first?.path.join('.') ?? ''} ${first?.message ?? ''}`.trim());
   }

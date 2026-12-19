@@ -325,6 +325,14 @@ export async function withBackupLock<T>(dir: string, owner: string, fn: () => Pr
       break;
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
+      // Derselbe Job nach einem Absturz: Lock übernehmen statt auf sich selbst zu warten.
+      const holder = await readFile(file, 'utf8')
+        .then((t) => (JSON.parse(t) as { owner?: string }).owner)
+        .catch(() => undefined);
+      if (holder === owner) {
+        await rm(file, { force: true });
+        continue;
+      }
       const info = await stat(file).catch(() => null);
       if (info && Date.now() - info.mtimeMs > BACKUP_LOCK_STALE_MS) {
         await rm(file, { force: true });
