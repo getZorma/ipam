@@ -1,5 +1,9 @@
-// Platzhalter aus AP-00 – Besitzer: AP-03 (siehe src/server/contracts/api-routes.ts).
-import { notImplementedRoute } from '@/server/http/stub';
+/** Verlauf eines Kunden (AP-03, Recht `history.read`; nicht sichtbar ⇒ 404). */
+import { idParamsSchema, pageQuerySchema } from '@/server/contracts/common';
+import { withApi } from '@/server/http';
+import { auditService } from '@/server/services';
 
-/** Verlauf eines Kunden */
-export const GET = notImplementedRoute('AP-03', 'history.read');
+export const GET = withApi(
+  { permission: 'history.read', params: idParamsSchema, query: pageQuerySchema },
+  ({ actor, params, query }) => auditService.history(actor, 'customer', params.id, query),
+);

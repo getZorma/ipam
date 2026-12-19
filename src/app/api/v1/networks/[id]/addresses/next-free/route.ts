@@ -1,5 +1,12 @@
-// Platzhalter aus AP-00 – Besitzer: AP-09 (siehe src/server/contracts/api-routes.ts).
-import { notImplementedRoute } from '@/server/http/stub';
+import { nextFreeAddressQuerySchema } from '@/server/contracts/addresses';
+import { idParamsSchema } from '@/server/contracts/common';
+import { withApi } from '@/server/http';
+import { addressService } from '@/server/services/address';
 
 /** Nächste freie IP (Vorschau) */
-export const GET = notImplementedRoute('AP-09', 'address.allocate');
+export const GET = withApi(
+  { permission: 'address.allocate', params: idParamsSchema, query: nextFreeAddressQuerySchema },
+  async ({ actor, params, query }) => ({
+    addresses: await addressService.nextFree(actor, params.id, query),
+  }),
+);

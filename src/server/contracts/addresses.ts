@@ -133,10 +133,16 @@ export const createAddressStaffInputSchema = z.strictObject({
 });
 export type CreateAddressStaffInput = z.infer<typeof createAddressStaffInputSchema>;
 
-export const updateAddressStaffInputSchema = createAddressStaffInputSchema
+// `.partial()` behält den Standardwert von `status` – deshalb explizit ohne Default,
+// sonst setzt jeder PATCH ohne `status` die Adresse stillschweigend auf „vergeben“.
+const addressPatchStaffSchema = createAddressStaffInputSchema
   .omit({ address: true })
   .partial()
-  .extend({ version: versionSchema });
+  .extend({ status: z.enum(STAFF_WRITABLE_ADDRESS_STATUSES).optional() });
+
+export const updateAddressStaffInputSchema = addressPatchStaffSchema.extend({
+  version: versionSchema,
+});
 export type UpdateAddressStaffInput = z.infer<typeof updateAddressStaffInputSchema>;
 
 // --- Eingaben: Kunde --------------------------------------------------------------------
@@ -150,10 +156,14 @@ export const createAddressCustomerInputSchema = z.strictObject({
 });
 export type CreateAddressCustomerInput = z.infer<typeof createAddressCustomerInputSchema>;
 
-export const updateAddressCustomerInputSchema = createAddressCustomerInputSchema
+const addressPatchCustomerSchema = createAddressCustomerInputSchema
   .omit({ address: true })
   .partial()
-  .extend({ version: versionSchema });
+  .extend({ status: z.enum(CUSTOMER_WRITABLE_ADDRESS_STATUSES).optional() });
+
+export const updateAddressCustomerInputSchema = addressPatchCustomerSchema.extend({
+  version: versionSchema,
+});
 export type UpdateAddressCustomerInput = z.infer<typeof updateAddressCustomerInputSchema>;
 
 export type CreateAddressInput = CreateAddressStaffInput | CreateAddressCustomerInput;
@@ -189,7 +199,7 @@ export const bulkAddressStaffInputSchema = z.discriminatedUnion('action', [
   z.strictObject({
     action: z.literal('update'),
     ids: bulkIds,
-    patch: createAddressStaffInputSchema.omit({ address: true }).partial(),
+    patch: addressPatchStaffSchema,
   }),
   z.strictObject({ action: z.literal('release'), ids: bulkIds }),
 ]);
@@ -199,7 +209,7 @@ export const bulkAddressCustomerInputSchema = z.discriminatedUnion('action', [
   z.strictObject({
     action: z.literal('update'),
     ids: bulkIds,
-    patch: createAddressCustomerInputSchema.omit({ address: true }).partial(),
+    patch: addressPatchCustomerSchema,
   }),
   z.strictObject({ action: z.literal('release'), ids: bulkIds }),
 ]);
