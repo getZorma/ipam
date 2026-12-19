@@ -1,0 +1,75 @@
+# CI-Grundgerüst (AP-00): Lint, Typecheck, Tests, Build.
+# AP-B9 ergänzt: Migrations-Lint (Expand/Contract), Playwright, shellcheck/bats, hadolint,
+# Abhängigkeits-Audit, Secret-Scan, SAST sowie die Release-Workflows.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  NEXT_TELEMETRY_DISABLED: '1'
+
+jobs:
+  check:
+    name: Lint, Typecheck, Unit-Tests, Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm format:check
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build
+      - run: pnpm --filter @zorma-ipam/updater build
+
+  integration:
+    name: Integrationstests (MariaDB ${{ matrix.mariadb }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        mariadb: ['10.11', '11.8']
+    services:
+      mariadb:
+        image: mariadb:${{ matrix.mariadb }}
+        env:
+          MARIADB_ROOT_PASSWORD: root
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s --health-timeout=5s --health-retries=20
+    env:
+      TEST_DATABASE_URL: mysql://root:root@127.0.0.1:3306/
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Migration leer → aktuell
+        run: |
+          mariadb -h127.0.0.1 -uroot -proot -e "CREATE DATABASE ipam_ci CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci" \
+            || docker exec "$(docker ps -q --filter ancestor=mariadb:${{ matrix.mariadb }})" mariadb -uroot -proot -e "CREATE DATABASE ipam_ci CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
+          DATABASE_URL=mysql://root:root@127.0.0.1:3306/ipam_ci node scripts/migrate.mjs
+          DATABASE_URL=mysql://root:root@127.0.0.1:3306/ipam_ci node scripts/migrate.mjs --status
+      - run: pnpm test:integration
