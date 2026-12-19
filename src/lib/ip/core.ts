@@ -2,9 +2,8 @@
  * Grundfunktionen der IP-Bibliothek: Parsen, Formatieren, bigint ↔ BINARY(16), Masken,
  * Enthaltensein, Kandidaten-Vorfahren.
  *
- * Diese Datei ist in AP-00 bereits funktionsfähig, weil Schema-Tests und Test-Factories
- * sie brauchen. AP-01 übernimmt sie, härtet sie und sichert sie mit Property-Tests ab;
- * die Signaturen bleiben stabil.
+ * Grundfassung aus AP-00, von AP-01 gehärtet (eigener IPv6-Parser, strikte Eingaben) und mit
+ * Property-Tests abgesichert (`core.property.test.ts`). Die Signaturen bleiben stabil.
  */
 import ipaddr from 'ipaddr.js';
 import { type IpAddress, type IpFamily, IpParseError, type IpPrefix, type IpRange } from './types';
@@ -25,23 +24,73 @@ export function maxValue(family: IpFamily): bigint {
 
 // --- Parsen ---------------------------------------------------------------------------
 
+/** Längste gültige Textform: IPv6 mit eingebetteter IPv4-Adresse (45 Zeichen). */
+const MAX_ADDRESS_TEXT = 45;
+const HEX_GROUP = /^[0-9a-f]{1,4}$/i;
+
 /**
  * Strikt (A §1.1): keine IPv4-Kurz-/Oktalformen, keine Zone-IDs, keine IPv4-mapped-IPv6-Adressen.
+ * Führende und folgende Leerzeichen werden ignoriert, innere nicht.
  * @throws IpParseError
  */
 export function parseAddress(text: string): IpAddress {
   const input = text.trim();
   if (input === '') throw new IpParseError('empty', text);
   if (input.includes('%')) throw new IpParseError('zone_id_not_allowed', text);
+  if (input.length > MAX_ADDRESS_TEXT) throw new IpParseError('invalid_address', text);
 
   if (!input.includes(':')) {
-    if (!ipaddr.IPv4.isValidFourPartDecimal(input)) throw new IpParseError('invalid_address', text);
-    return { family: 4, value: bytesToBigInt(ipaddr.IPv4.parse(input).toByteArray()) };
+    const value = parseIpv4(input);
+    if (value === null) throw new IpParseError('invalid_address', text);
+    return { family: 4, value };
   }
-  if (!ipaddr.IPv6.isValid(input)) throw new IpParseError('invalid_address', text);
-  const parsed = ipaddr.IPv6.parse(input);
-  if (parsed.isIPv4MappedAddress()) throw new IpParseError('ipv4_mapped_not_allowed', text);
-  return { family: 6, value: bytesToBigInt(parsed.toByteArray()) };
+  const value = parseIpv6(input);
+  if (value === null) throw new IpParseError('invalid_address', text);
+  if (value >> 32n === 0xffffn) throw new IpParseError('ipv4_mapped_not_allowed', text);
+  return { family: 6, value };
+}
+
+/** Gepunktete Viererform, jede Zahl dezimal ohne führende Null (`010.1.2.3` ist ein Fehler). */
+function parseIpv4(input: string): bigint | null {
+  if (!ipaddr.IPv4.isValidFourPartDecimal(input)) return null;
+  return bytesToBigInt(ipaddr.IPv4.parse(input).toByteArray());
+}
+
+/**
+ * IPv6 nach RFC 4291 §2.2: 8 Gruppen à 1–4 Hex-Ziffern, höchstens ein `::` (eine oder mehrere
+ * Nullgruppen), optional eine eingebettete IPv4-Adresse als letzte 32 Bit.
+ * Eigener Parser statt `ipaddr.IPv6.parse`, weil ipaddr.js `::a.b.c.d` als IPv4-mapped liest
+ * und in eingebetteten IPv4-Adressen führende Nullen zulässt.
+ */
+function parseIpv6(input: string): bigint | null {
+  const compress = input.indexOf('::');
+  if (compress !== input.lastIndexOf('::')) return null;
+  const splitGroups = (part: string): string[] => (part === '' ? [] : part.split(':'));
+  const head = compress < 0 ? splitGroups(input) : splitGroups(input.slice(0, compress));
+  const tail = compress < 0 ? [] : splitGroups(input.slice(compress + 2));
+
+  // Eingebettete IPv4-Adresse nur als allerletztes Element.
+  const last = compress < 0 ? head : tail;
+  let embedded: bigint | null = null;
+  if (last.length > 0 && last[last.length - 1]!.includes('.')) {
+    embedded = parseIpv4(last.pop()!);
+    if (embedded === null) return null;
+  }
+  const groups = [...head, ...tail];
+  if (!groups.every((g) => HEX_GROUP.test(g))) return null;
+
+  const total = groups.length + (embedded === null ? 0 : 2);
+  if (compress < 0 ? total !== 8 : total > 7) return null;
+
+  const toValue = (parts: string[]): bigint =>
+    parts.reduce((acc, g) => (acc << 16n) | BigInt(Number.parseInt(g, 16)), 0n);
+  // Kopfgruppen stehen ganz links, Schwanzgruppen (und IPv4) ganz rechts; dazwischen Nullen.
+  const embeddedBits = embedded === null ? 0n : 32n;
+  return (
+    (toValue(head) << BigInt(128 - 16 * head.length)) |
+    (toValue(tail) << embeddedBits) |
+    (embedded ?? 0n)
+  );
 }
 
 export function tryParseAddress(text: string): IpAddress | null {
@@ -83,7 +132,8 @@ export function tryParsePrefix(text: string): IpPrefix | null {
  */
 export function parseInterface(text: string): { address: IpAddress; prefix: IpPrefix } {
   const input = text.trim();
-  const slash = input.lastIndexOf('/');
+  if (/\s/.test(input)) throw new IpParseError('invalid_address', text);
+  const slash = input.indexOf('/');
   if (slash < 0) throw new IpParseError('invalid_prefix_length', text);
   const address = parseAddress(input.slice(0, slash));
   const prefixLen = parsePrefixLength(input.slice(slash + 1), address.family, text);
