@@ -4,7 +4,7 @@
  * entfernt. Wiederherstellen prüft Überlappung neu und schlägt die Gateways vor.
  */
 import { sql } from 'drizzle-orm';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { getDb } from '@/server/db/client';
 import { prefixService } from '@/server/services/prefix';
 import {
@@ -27,10 +27,6 @@ import {
   prefixByCidr,
   prefixById,
 } from './support/helpers';
-
-vi.mock('@/lib/ip', async (importOriginal) =>
-  (await import('./support/ip-lib')).withAlgorithmFallback(await importOriginal<object>()),
-);
 
 const admin = staffActor('netadmin');
 const container = (cidr: string, extra: Record<string, unknown> = {}) =>

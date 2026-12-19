@@ -143,25 +143,26 @@ export async function adoptDescendants(
     placement.adopted.map((d) => d.id),
     container.id,
   );
-  await recordReparents(
-    tx,
-    actor,
-    placement.adopted,
-    placement.parent?.id ?? null,
-    container.id,
-    placement,
-  );
+  await recordReparents(tx, actor, placement.adopted, placement.parent?.id ?? null, container.id);
   return moved;
 }
 
-/** Audit-Einträge für umgehängte Prefixe (begrenzt auf {@link REPARENT_AUDIT_LIMIT}). */
+/**
+ * Audit-Einträge für umgehängte Prefixe (begrenzt auf {@link REPARENT_AUDIT_LIMIT}). Jeder
+ * Eintrag trägt Standort und Mandant des umgehängten Prefix selbst – Grundlage der gefilterten
+ * Verlaufsansichten.
+ */
 export async function recordReparents(
   tx: Tx,
   actor: Actor,
-  moved: readonly { id: number; cidr: string }[],
+  moved: readonly {
+    id: number;
+    cidr: string;
+    siteId: number | null;
+    effectiveCustomerId: number | null;
+  }[],
   fromParentId: number | null,
   toParentId: number | null,
-  context: { siteId: number | null; effectiveCustomerId: number | null },
 ): Promise<void> {
   for (const child of moved.slice(0, REPARENT_AUDIT_LIMIT)) {
     await audit.record(tx, actor, {
@@ -169,8 +170,8 @@ export async function recordReparents(
       entityType: 'prefix',
       entityId: child.id,
       entityLabel: child.cidr,
-      siteId: context.siteId,
-      customerId: context.effectiveCustomerId,
+      siteId: child.siteId,
+      customerId: child.effectiveCustomerId,
       diff: { parentId: [fromParentId, toParentId] },
     });
   }

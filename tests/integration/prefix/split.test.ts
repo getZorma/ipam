@@ -4,7 +4,7 @@
  * das sie enthält. Höchstens 1024 Kinder; `dryRun` listet Konflikte.
  */
 import { asc, eq, sql } from 'drizzle-orm';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { getDb } from '@/server/db/client';
 import { dhcpRanges, ipAddresses, networkDnsServers, networkSettings } from '@/server/db/schema';
 import { prefixService } from '@/server/services/prefix';
@@ -26,10 +26,6 @@ import {
   prefixByCidr,
   prefixById,
 } from './support/helpers';
-
-vi.mock('@/lib/ip', async (importOriginal) =>
-  (await import('./support/ip-lib')).withAlgorithmFallback(await importOriginal<object>()),
-);
 
 const admin = staffActor('netadmin');
 const container = (cidr: string, extra: Record<string, unknown> = {}) =>

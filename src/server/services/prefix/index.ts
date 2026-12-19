@@ -546,8 +546,6 @@ export const prefixService: PrefixService = {
           detail: `${row.cidr} ist einem Kunden zugewiesen.`,
         });
       }
-      const context = { siteId: row.siteId, effectiveCustomerId: row.effectiveCustomerId };
-
       if (row.kind === 'container') {
         const children = await childRows(tx, id);
         await setParent(
@@ -567,7 +565,7 @@ export const prefixService: PrefixService = {
           customerId: row.effectiveCustomerId,
           diff: audit.snapshot('snapshot', { ...auditFields(row), movedChildren: children.length }),
         });
-        await recordReparents(tx, actor, children, id, row.parentId, context);
+        await recordReparents(tx, actor, children, id, row.parentId);
         return;
       }
 

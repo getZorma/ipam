@@ -422,6 +422,7 @@ export interface DescendantRow {
   id: number;
   parentId: number | null;
   siteId: number | null;
+  effectiveCustomerId: number | null;
   kind: PrefixKind;
   cidr: string;
   prefixLen: number;
@@ -434,6 +435,7 @@ export async function findDescendants(tx: Tx, block: BlockRange): Promise<Descen
       id: prefixes.id,
       parentId: prefixes.parentId,
       siteId: prefixes.siteId,
+      effectiveCustomerId: prefixes.effectiveCustomerId,
       kind: prefixes.kind,
       cidr: prefixes.cidr,
       prefixLen: prefixes.prefixLen,

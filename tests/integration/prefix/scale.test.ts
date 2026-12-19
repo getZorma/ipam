@@ -3,7 +3,7 @@
  * laufen über die Indizes (EXPLAIN), nicht über Tabellenscans.
  */
 import { sql } from 'drizzle-orm';
-import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { candidateAncestors, parsePrefix } from '@/lib/ip';
 import { systemVisibility } from '@/server/authz/visibility';
 import { ipToBuffer } from '@/server/db/binary';
@@ -12,10 +12,6 @@ import { candidateLookupQuery, listPrefixRecords } from '@/server/repo/prefix-re
 import { prefixService } from '@/server/services/prefix';
 import { createContainer, staffActor } from '@tests/factories';
 import { parentMap, prefixByCidr } from './support/helpers';
-
-vi.mock('@/lib/ip', async (importOriginal) =>
-  (await import('./support/ip-lib')).withAlgorithmFallback(await importOriginal<object>()),
-);
 
 const admin = staffActor('netadmin');
 const TOTAL = 30_000;

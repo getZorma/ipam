@@ -2,7 +2,7 @@
  * AP-07 – freie Blöcke, nächstes freies Netz (Vorschau ohne Sperre, A §3.1) und Auslastung
  * (A §3.4) für IPv4 und IPv6.
  */
-import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { prefixService } from '@/server/services/prefix';
 import {
   createAddress,
@@ -15,10 +15,6 @@ import {
   staffActor,
 } from '@tests/factories';
 import { expectCode } from './support/helpers';
-
-vi.mock('@/lib/ip', async (importOriginal) =>
-  (await import('./support/ip-lib')).withAlgorithmFallback(await importOriginal<object>()),
-);
 
 const admin = staffActor('netadmin');
 let pool: Awaited<ReturnType<typeof createContainer>>;

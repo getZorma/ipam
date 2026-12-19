@@ -2,7 +2,7 @@
  * AP-07 – Rechte je Rolle (Matrix A §2.2, Zeilen 4, 5, 14), Standort-Scope, API-Token und
  * Mandantentrennung: Kunde B gegen Objekte von Kunde A ⇒ 404 (nie ein Hinweis auf die Existenz).
  */
-import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { type Permission, matrixRow } from '@/server/authz/permissions';
 import type { Actor } from '@/server/authz/types';
 import type { Role } from '@/server/contracts/enums';
@@ -20,10 +20,6 @@ import {
   staffActor,
 } from '@tests/factories';
 import { expectCode, prefixByCidr, prefixById } from './support/helpers';
-
-vi.mock('@/lib/ip', async (importOriginal) =>
-  (await import('./support/ip-lib')).withAlgorithmFallback(await importOriginal<object>()),
-);
 
 let f: TenantFixture;
 let actors: Record<Role, Actor>;

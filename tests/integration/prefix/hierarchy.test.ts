@@ -2,7 +2,7 @@
  * AP-07 – Hierarchie: Elternsuche, Überlappung, Umhängen, Standort- und Kundenvererbung,
  * Container ändern, Lesen (Liste, Kinder, Vorfahren) – IPv4 und IPv6.
  */
-import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { prefixCustomerDtoSchema, prefixStaffDtoSchema } from '@/server/contracts/prefixes';
 import { prefixService } from '@/server/services/prefix';
 import {
@@ -15,10 +15,6 @@ import {
   staffActor,
 } from '@tests/factories';
 import { auditFor, expectCode, parentMap, prefixByCidr, prefixById } from './support/helpers';
-
-vi.mock('@/lib/ip', async (importOriginal) =>
-  (await import('./support/ip-lib')).withAlgorithmFallback(await importOriginal<object>()),
-);
 
 const admin = staffActor('netadmin');
 
