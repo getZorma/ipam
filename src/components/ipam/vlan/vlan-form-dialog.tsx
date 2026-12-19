@@ -2,32 +2,23 @@
 
 import { useTranslations } from 'next-intl';
 import { type ReactNode, useState } from 'react';
-import {
-  type ActionFn,
-  type FieldErrors,
-  FormDialog,
-  SelectField,
-  TextField,
-  TextareaField,
-  useActionRunner,
-  validate,
-} from '@/components/ipam/site/form-kit';
+import { FormField, useActionForm } from '@/components/common/form';
+import { type ActionFn, FormDialog } from '@/components/ipam/site/dialog-shell';
+import { Input } from '@/components/ui/input';
+import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
+import { Textarea } from '@/components/ui/textarea';
 import { createVlanInputSchema } from '@/server/contracts/sites';
 import type { SiteRef, VlanDto } from '@/server/contracts/sites';
 
-interface Values {
-  siteId: string;
-  vid: string;
-  name: string;
-  description: string;
-}
-
-const valuesOf = (vlan: VlanDto | undefined, siteId: number | undefined): Values => ({
-  siteId: String(vlan?.site.id ?? siteId ?? ''),
+const defaults = (vlan: VlanDto | undefined, siteId: number | undefined) => ({
+  siteId: vlan?.site.id ?? siteId ?? '',
   vid: vlan ? String(vlan.vid) : '',
   name: vlan?.name ?? '',
   description: vlan?.description ?? '',
 });
+
+const text = (value: unknown) =>
+  typeof value === 'string' || typeof value === 'number' ? String(value) : '';
 
 /**
  * VLAN anlegen (ohne `vlan`) oder bearbeiten. Beim Anlegen wählt man den Standort aus `sites`
@@ -49,101 +40,88 @@ export function VlanFormDialog({
 }) {
   const t = useTranslations('vlans');
   const [open, setOpen] = useState(false);
-  const [values, setValues] = useState<Values>(() => valuesOf(vlan, siteId));
-  const [errors, setErrors] = useState<FieldErrors>({});
-  const runner = useActionRunner();
   const editing = Boolean(vlan);
-
-  const set = (key: keyof Values) => (value: string) => setValues((v) => ({ ...v, [key]: value }));
-  const error = (key: keyof Values) => errors[key] ?? runner.serverFieldErrors[key];
-
-  function onOpenChange(next: boolean) {
-    setOpen(next);
-    if (next) {
-      setValues(valuesOf(vlan, siteId));
-      setErrors({});
-      runner.reset();
-    }
-  }
-
-  async function submit() {
-    // Beim Bearbeiten steht der Standort nicht zur Wahl; das Schema verlangt ihn trotzdem.
-    const checked = validate(createVlanInputSchema, {
-      ...values,
-      siteId: editing ? vlan!.site.id : values.siteId,
-    });
-    if (!checked.ok) {
-      setErrors(checked.errors);
-      return;
-    }
-    setErrors({});
-    const { siteId: _siteId, ...data } = checked.data;
-    const result = await runner.run(
-      action,
-      editing ? { id: vlan!.id, data } : checked.data,
-      editing ? t('toasts.updated') : t('toasts.created'),
-    );
-    if (result.ok) setOpen(false);
-  }
+  const { form, submit, pending, rootError, clearRootError } = useActionForm({
+    schema: createVlanInputSchema,
+    action,
+    defaultValues: defaults(vlan, siteId),
+    // Beim Bearbeiten ist der Standort unveränderlich und gehört nicht in `data`.
+    mapInput: ({ siteId: _siteId, ...data }) =>
+      vlan ? { id: vlan.id, data } : { siteId: _siteId, ...data },
+    actionOptions: {
+      successMessage: editing ? t('toasts.updated') : t('toasts.created'),
+      refreshOnSuccess: true,
+      onSuccess: () => setOpen(false),
+    },
+  });
+  const options = editing ? [vlan!.site] : sites;
 
   return (
-    <>
-      <FormDialog
-        trigger={trigger}
-        open={open}
-        onOpenChange={onOpenChange}
-        title={editing ? t('dialog.editTitle') : t('dialog.createTitle')}
-        description={editing ? t('dialog.editDescription') : undefined}
-        submitLabel={editing ? t('actions.edit') : t('actions.create')}
-        pending={runner.pending}
-        problem={runner.problem}
-        onSubmit={submit}
-      >
-        <SelectField
-          name="siteId"
-          label={t('fields.site')}
+    <FormDialog
+      trigger={trigger}
+      open={open}
+      onOpenChange={(next) => {
+        if (next) {
+          form.reset(defaults(vlan, siteId));
+          clearRootError();
+        }
+        setOpen(next);
+      }}
+      title={editing ? t('dialog.editTitle') : t('dialog.createTitle')}
+      description={editing ? t('dialog.editDescription') : undefined}
+      submitLabel={editing ? t('actions.edit') : t('actions.create')}
+      pending={pending}
+      rootError={rootError}
+      onSubmit={submit}
+    >
+      <FormField control={form.control} name="siteId" label={t('fields.site')} required>
+        {({ field, inputProps }) => (
+          <NativeSelect
+            {...field}
+            {...inputProps}
+            value={text(field.value)}
+            disabled={editing || siteId !== undefined}
+            className="w-full"
+          >
+            {editing ? null : <NativeSelectOption value="" />}
+            {options.map((s) => (
+              <NativeSelectOption key={s.id} value={String(s.id)}>
+                {s.code} – {s.name}
+              </NativeSelectOption>
+            ))}
+          </NativeSelect>
+        )}
+      </FormField>
+      <div className="grid gap-4 sm:grid-cols-[1fr_2fr]">
+        <FormField
+          control={form.control}
+          name="vid"
+          label={t('fields.vid')}
+          description={t('fields.vidHint')}
           required
-          disabled={editing || siteId !== undefined}
-          value={values.siteId}
-          onChange={set('siteId')}
-          error={error('siteId')}
-          placeholder={editing ? undefined : ''}
-          options={
-            editing
-              ? [{ value: String(vlan!.site.id), label: `${vlan!.site.code} – ${vlan!.site.name}` }]
-              : sites.map((s) => ({ value: String(s.id), label: `${s.code} – ${s.name}` }))
-          }
-        />
-        <div className="grid gap-4 sm:grid-cols-[1fr_2fr]">
-          <TextField
-            name="vid"
-            label={t('fields.vid')}
-            hint={t('fields.vidHint')}
-            required
-            type="number"
-            inputMode="numeric"
-            value={values.vid}
-            onChange={set('vid')}
-            error={error('vid')}
-          />
-          <TextField
-            name="name"
-            label={t('fields.name')}
-            required
-            maxLength={100}
-            value={values.name}
-            onChange={set('name')}
-            error={error('name')}
-          />
-        </div>
-        <TextareaField
-          name="description"
-          label={t('fields.description')}
-          value={values.description}
-          onChange={set('description')}
-          error={error('description')}
-        />
-      </FormDialog>
-    </>
+        >
+          {({ field, inputProps }) => (
+            <Input
+              {...field}
+              {...inputProps}
+              value={text(field.value)}
+              inputMode="numeric"
+              autoComplete="off"
+              className="ip-text"
+            />
+          )}
+        </FormField>
+        <FormField control={form.control} name="name" label={t('fields.name')} required>
+          {({ field, inputProps }) => (
+            <Input {...field} {...inputProps} value={text(field.value)} maxLength={100} />
+          )}
+        </FormField>
+      </div>
+      <FormField control={form.control} name="description" label={t('fields.description')} optional>
+        {({ field, inputProps }) => (
+          <Textarea {...field} {...inputProps} value={text(field.value)} rows={3} />
+        )}
+      </FormField>
+    </FormDialog>
   );
 }

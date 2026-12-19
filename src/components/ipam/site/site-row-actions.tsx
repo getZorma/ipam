@@ -6,7 +6,7 @@ import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import type { SiteDto } from '@/server/contracts/sites';
-import { type ActionFn, ConfirmActionDialog, useActionRunner } from './form-kit';
+import { type ActionFn, ActionConfirmDialog } from './dialog-shell';
 import { SiteFormDialog } from './site-form-dialog';
 
 export interface SiteActions {
@@ -27,22 +27,9 @@ export function SiteRowActions({
   redirectAfterDelete?: string;
 }) {
   const t = useTranslations('sites');
-  const [confirm, setConfirm] = useState<'delete' | 'restore' | null>(null);
-  const runner = useActionRunner();
   const router = useRouter();
-
-  async function onConfirm() {
-    const deleting = confirm === 'delete';
-    const result = await runner.run(
-      deleting ? actions.remove : actions.restore,
-      { id: site.id },
-      deleting ? t('toasts.deleted') : t('toasts.restored'),
-    );
-    if (result.ok) {
-      setConfirm(null);
-      if (deleting && redirectAfterDelete) router.push(redirectAfterDelete);
-    }
-  }
+  const [confirm, setConfirm] = useState<'delete' | 'restore' | null>(null);
+  const deleting = confirm === 'delete';
 
   return (
     <div className="flex items-center gap-1">
@@ -63,39 +50,30 @@ export function SiteRowActions({
               </Button>
             }
           />
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              runner.reset();
-              setConfirm('delete');
-            }}
-          >
+          <Button variant="outline" size="sm" onClick={() => setConfirm('delete')}>
             <Trash2 aria-hidden />
             {t('actions.delete')}
           </Button>
         </>
       )}
-      <ConfirmActionDialog
+      <ActionConfirmDialog
         open={confirm !== null}
-        onOpenChange={(open) => {
-          if (!open) {
-            setConfirm(null);
-            runner.reset();
-          }
-        }}
-        title={confirm === 'delete' ? t('dialog.deleteTitle') : t('dialog.restoreTitle')}
+        onOpenChange={(open) => !open && setConfirm(null)}
+        title={deleting ? t('dialog.deleteTitle') : t('dialog.restoreTitle')}
         description={
-          confirm === 'delete'
+          deleting
             ? t('dialog.deleteDescription', { name: site.name })
             : t('dialog.restoreDescription', { name: site.name })
         }
-        confirmLabel={confirm === 'delete' ? t('actions.delete') : t('actions.restore')}
-        destructive={confirm === 'delete'}
-        pending={runner.pending}
-        problem={runner.problem}
-        onConfirm={onConfirm}
-        blockers={{
+        confirmLabel={deleting ? t('actions.delete') : t('actions.restore')}
+        destructive={deleting}
+        action={deleting ? actions.remove : actions.restore}
+        input={{ id: site.id }}
+        successMessage={deleting ? t('toasts.deleted') : t('toasts.restored')}
+        onDone={() => {
+          if (deleting && redirectAfterDelete) router.push(redirectAfterDelete);
+        }}
+        blocked={{
           intro: t('blocked.intro'),
           outro: t('blocked.outro'),
           format: (key, count) =>

@@ -2,6 +2,7 @@ import { Plus } from 'lucide-react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
+import { PageHeader } from '@/components/common/page-header';
 import { LinkTabs } from '@/components/ipam/site/link-tabs';
 import { SiteNetworksTable } from '@/components/ipam/site/site-networks-table';
 import { SiteOverview } from '@/components/ipam/site/site-overview';
@@ -34,6 +35,7 @@ const first = (value: string | string[] | undefined) => (Array.isArray(value) ? 
 export default async function SitePage({ params, searchParams }: PageProps<'/sites/[id]'>) {
   const actor = await requireStaffPage();
   const t = await getTranslations('sites');
+  const tCommon = await getTranslations('common');
   const { id: rawId } = await params;
   const id = Number(rawId);
   if (!Number.isSafeInteger(id) || id <= 0) notFound();
@@ -63,34 +65,29 @@ export default async function SitePage({ params, searchParams }: PageProps<'/sit
 
   return (
     <section className="flex flex-col gap-4">
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <p className="text-sm">
-            <Link
-              href="/sites"
-              className="text-muted-foreground underline-offset-4 hover:underline"
-            >
-              {t('title')}
-            </Link>
-          </p>
-          <h1 className="flex items-center gap-2 text-2xl font-semibold tracking-tight">
-            <span className="font-mono">{site.code}</span>
-            <span>{site.name}</span>
-            {site.deletedAt ? <Badge variant="secondary">{t('deletedBadge')}</Badge> : null}
-          </h1>
-        </div>
-        {canWrite ? (
-          <SiteRowActions
-            site={site}
-            redirectAfterDelete="/sites"
-            actions={{
-              update: updateSiteAction,
-              remove: deleteSiteAction,
-              restore: restoreSiteAction,
-            }}
-          />
-        ) : null}
-      </header>
+      <PageHeader
+        breadcrumbLabel={tCommon('layout.breadcrumb')}
+        breadcrumbs={[{ label: t('title'), href: '/sites' }, { label: site.code }]}
+        title={
+          <>
+            <span className="ip-text">{site.code}</span> {site.name}
+          </>
+        }
+        meta={site.deletedAt ? <Badge variant="secondary">{t('deletedBadge')}</Badge> : null}
+        actions={
+          canWrite ? (
+            <SiteRowActions
+              site={site}
+              redirectAfterDelete="/sites"
+              actions={{
+                update: updateSiteAction,
+                remove: deleteSiteAction,
+                restore: restoreSiteAction,
+              }}
+            />
+          ) : null
+        }
+      />
 
       <LinkTabs tabs={tabs} active={tab} label={t('title')} />
 

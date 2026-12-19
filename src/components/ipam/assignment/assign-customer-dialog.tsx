@@ -1,15 +1,19 @@
 'use client';
 
+import { Unlink } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { type ReactNode, useState } from 'react';
+import { z } from 'zod';
+import { FormField, useActionForm } from '@/components/common/form';
 import {
   type ActionFn,
-  ConfirmActionDialog,
+  ActionConfirmDialog,
   FormDialog,
-  SelectField,
-  TextareaField,
-  useActionRunner,
-} from '@/components/ipam/site/form-kit';
+} from '@/components/ipam/site/dialog-shell';
+import { Button } from '@/components/ui/button';
+import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
+import { Textarea } from '@/components/ui/textarea';
+import { idSchema, optionalText } from '@/server/contracts/common';
 import type { CustomerCustomerDto } from '@/server/contracts/customers';
 
 /** Ziel einer Zuweisung: ein Netz (inkl. Teilbaum) oder eine Einzel-IP. */
@@ -20,11 +24,19 @@ export interface AssignmentTarget {
   label: string;
 }
 
+const formSchema = z.strictObject({
+  customerId: idSchema,
+  note: optionalText(500).optional(),
+});
+
+const text = (value: unknown) =>
+  typeof value === 'string' || typeof value === 'number' ? String(value) : '';
+
 /**
  * Weist ein Netz oder eine Einzel-IP einem Kunden zu. Wird von der Kundenseite (AP-13) sowie
- * den Prefix- und Netzseiten (AP-11/AP-12) eingebunden; `action` ist die Server Action
- * `assignCustomerAction` (`/customers/assignment-actions`) und erhält
- * `{ targetType, id, customerId, note }`.
+ * den Prefix- und Netzseiten (AP-11/AP-12) eingebunden; `action` ist
+ * `assignCustomerAction` aus `@/app/(staff)/customers/assignment-actions` und erhält
+ * `{ targetType, id, customerId, note }`. `customers` liefert `customerService.listAll()`.
  */
 export function AssignCustomerDialog({
   target,
@@ -39,137 +51,118 @@ export function AssignCustomerDialog({
 }) {
   const t = useTranslations('assignments');
   const [open, setOpen] = useState(false);
-  const [customerId, setCustomerId] = useState('');
-  const [note, setNote] = useState('');
-  const [missing, setMissing] = useState(false);
-  const runner = useActionRunner();
-
-  function onOpenChange(next: boolean) {
-    setOpen(next);
-    if (next) {
-      setCustomerId('');
-      setNote('');
-      setMissing(false);
-      runner.reset();
-    }
-  }
-
-  async function submit() {
-    if (!customerId) {
-      setMissing(true);
-      return;
-    }
-    const result = await runner.run(
-      action,
-      { targetType: target.type, id: target.id, customerId: Number(customerId), note },
-      t('toasts.assigned'),
-    );
-    if (result.ok) setOpen(false);
-  }
+  const { form, submit, pending, rootError, clearRootError } = useActionForm({
+    schema: formSchema,
+    action,
+    defaultValues: { customerId: '', note: '' },
+    mapInput: (values) => ({ targetType: target.type, id: target.id, ...values }),
+    actionOptions: {
+      successMessage: t('toasts.assigned'),
+      refreshOnSuccess: true,
+      onSuccess: () => setOpen(false),
+    },
+  });
 
   return (
-    <>
-      <FormDialog
-        trigger={trigger}
-        open={open}
-        onOpenChange={onOpenChange}
-        title={t('dialog.assignTitle')}
-        description={t(
-          target.type === 'prefix'
-            ? 'dialog.assignPrefixDescription'
-            : 'dialog.assignAddressDescription',
-          { target: target.label },
-        )}
-        submitLabel={t('actions.assign')}
-        pending={runner.pending}
-        problem={runner.problem}
-        onSubmit={submit}
+    <FormDialog
+      trigger={trigger}
+      open={open}
+      onOpenChange={(next) => {
+        if (next) {
+          form.reset({ customerId: '', note: '' });
+          clearRootError();
+        }
+        setOpen(next);
+      }}
+      title={t('dialog.assignTitle')}
+      description={t(
+        target.type === 'prefix'
+          ? 'dialog.assignPrefixDescription'
+          : 'dialog.assignAddressDescription',
+        { target: target.label },
+      )}
+      submitLabel={t('actions.assign')}
+      pending={pending}
+      rootError={rootError}
+      onSubmit={submit}
+    >
+      {customers.length === 0 ? (
+        <p className="text-sm text-muted-foreground">{t('dialog.noCustomers')}</p>
+      ) : (
+        <FormField control={form.control} name="customerId" label={t('dialog.customer')} required>
+          {({ field, inputProps }) => (
+            <NativeSelect {...field} {...inputProps} value={text(field.value)} className="w-full">
+              <NativeSelectOption value="">{t('dialog.customerPlaceholder')}</NativeSelectOption>
+              {customers.map((c) => (
+                <NativeSelectOption key={c.id} value={String(c.id)}>
+                  {c.customerNo} – {c.name}
+                </NativeSelectOption>
+              ))}
+            </NativeSelect>
+          )}
+        </FormField>
+      )}
+      <FormField
+        control={form.control}
+        name="note"
+        label={t('dialog.note')}
+        description={t('dialog.noteHint')}
+        optional
       >
-        {customers.length === 0 ? (
-          <p className="text-sm text-muted-foreground">{t('dialog.noCustomers')}</p>
-        ) : (
-          <SelectField
-            name="customerId"
-            label={t('dialog.customer')}
-            required
-            value={customerId}
-            onChange={(value) => {
-              setCustomerId(value);
-              setMissing(false);
-            }}
-            error={missing ? 'required' : runner.serverFieldErrors.customerId}
-            placeholder={t('dialog.customerPlaceholder')}
-            options={customers.map((c) => ({
-              value: String(c.id),
-              label: `${c.customerNo} – ${c.name}`,
-            }))}
-          />
+        {({ field, inputProps }) => (
+          <Textarea {...field} {...inputProps} value={text(field.value)} rows={3} />
         )}
-        <TextareaField
-          name="note"
-          label={t('dialog.note')}
-          hint={t('dialog.noteHint')}
-          value={note}
-          onChange={setNote}
-          error={runner.serverFieldErrors.note}
-        />
-      </FormDialog>
-    </>
+      </FormField>
+    </FormDialog>
   );
 }
 
-/** Beendet die Zuweisung eines Netzes oder einer Einzel-IP (mit Bestätigung). */
-export function ReleaseAssignmentDialog({
+/**
+ * Schaltfläche „Zuweisung beenden“ mit Bestätigung. `action` ist `releaseCustomerAction`;
+ * sie erhält `{ targetType, id }`.
+ */
+export function ReleaseAssignmentButton({
   target,
   customerName,
   action,
-  trigger,
+  variant = 'outline',
+  size = 'sm',
 }: {
   target: AssignmentTarget;
   customerName?: string;
-  /** Server Action `releaseCustomerAction`; erhält `{ targetType, id }`. */
   action: ActionFn;
-  trigger: ReactNode;
+  variant?: 'outline' | 'ghost' | 'destructive';
+  size?: 'sm' | 'default';
 }) {
   const t = useTranslations('assignments');
   const [open, setOpen] = useState(false);
-  const runner = useActionRunner();
-
-  async function confirm() {
-    const result = await runner.run(
-      action,
-      { targetType: target.type, id: target.id },
-      t('toasts.released'),
-    );
-    if (result.ok) setOpen(false);
-  }
-
   const description = t(
     target.type === 'prefix'
       ? 'dialog.releasePrefixDescription'
       : 'dialog.releaseAddressDescription',
     { target: target.label },
   );
-
   return (
-    <ConfirmActionDialog
-      trigger={trigger}
-      open={open}
-      onOpenChange={(next) => {
-        if (next) runner.reset();
-        setOpen(next);
-      }}
-      title={t('dialog.releaseTitle')}
-      description={
-        customerName
-          ? `${description} ${t('dialog.currentCustomer', { customer: customerName })}`
-          : description
-      }
-      confirmLabel={t('actions.release')}
-      destructive
-      pending={runner.pending}
-      problem={runner.problem}
-      onConfirm={confirm}
-    />
+    <>
+      <Button variant={variant} size={size} onClick={() => setOpen(true)}>
+        <Unlink aria-hidden />
+        {t('actions.release')}
+      </Button>
+      <ActionConfirmDialog
+        open={open}
+        onOpenChange={setOpen}
+        title={t('dialog.releaseTitle')}
+        description={
+          customerName
+            ? `${description} ${t('dialog.currentCustomer', { customer: customerName })}`
+            : description
+        }
+        confirmLabel={t('actions.release')}
+        destructive
+        action={action}
+        input={{ targetType: target.type, id: target.id }}
+        successMessage={t('toasts.released')}
+      />
+    </>
   );
 }

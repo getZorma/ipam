@@ -1,15 +1,18 @@
+'use client';
+
 import Link from 'next/link';
 import { useFormatter, useTranslations } from 'next-intl';
-import { Badge } from '@/components/ui/badge';
+import { useMemo } from 'react';
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
+  DataTable,
+  type DataTableColumn,
+  createDataTableColumns,
+} from '@/components/common/data-table';
+import { EmptyState } from '@/components/common/states';
+import { Badge } from '@/components/ui/badge';
 import type { UserStaffDto } from '@/server/contracts/users';
+
+const col = createDataTableColumns<UserStaffDto>();
 
 /** Benutzer eines Kunden (Reiter „Benutzer“); die Verwaltung liegt unter `/admin/users` (AP-06). */
 export function CustomerUsersTable({
@@ -26,6 +29,43 @@ export function CustomerUsersTable({
   const t = useTranslations('customers.users');
   const tRoles = useTranslations('users.roles');
   const format = useFormatter();
+
+  const columns = useMemo<DataTableColumn<UserStaffDto>[]>(
+    () =>
+      col.columns([
+        col.accessor('displayName', {
+          header: t('name'),
+          cell: (c) => <span className="font-medium">{c.getValue()}</span>,
+        }),
+        col.accessor('email', { header: t('email') }),
+        col.accessor(
+          (user) =>
+            user.roles
+              .filter((r) => r.scope.type === 'customer' && r.scope.customerId === customerId)
+              .map((r) => tRoles(r.role))
+              .join(', '),
+          { id: 'role', header: t('role'), cell: (c) => c.getValue() || '–' },
+        ),
+        col.accessor('status', {
+          header: t('status'),
+          cell: (c) => (
+            <Badge variant={c.getValue() === 'active' ? 'outline' : 'secondary'}>
+              {c.getValue()}
+            </Badge>
+          ),
+        }),
+        col.accessor((user) => user.lastLoginAt ?? '', {
+          id: 'lastLogin',
+          header: t('lastLogin'),
+          cell: (c) =>
+            c.getValue()
+              ? format.dateTime(new Date(c.getValue()), { dateStyle: 'medium', timeStyle: 'short' })
+              : t('never'),
+        }),
+      ]),
+    [t, tRoles, format, customerId],
+  );
+
   return (
     <div className="grid gap-3">
       {canManage ? (
@@ -38,50 +78,13 @@ export function CustomerUsersTable({
           </Link>
         </p>
       ) : null}
-      {users.length === 0 ? (
-        <p className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
-          {emptyText}
-        </p>
-      ) : (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>{t('name')}</TableHead>
-              <TableHead>{t('email')}</TableHead>
-              <TableHead>{t('role')}</TableHead>
-              <TableHead>{t('status')}</TableHead>
-              <TableHead>{t('lastLogin')}</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {users.map((user) => (
-              <TableRow key={user.id}>
-                <TableCell className="font-medium">{user.displayName}</TableCell>
-                <TableCell>{user.email}</TableCell>
-                <TableCell>
-                  {user.roles
-                    .filter((r) => r.scope.type === 'customer' && r.scope.customerId === customerId)
-                    .map((r) => tRoles(r.role))
-                    .join(', ') || '–'}
-                </TableCell>
-                <TableCell>
-                  <Badge variant={user.status === 'active' ? 'outline' : 'secondary'}>
-                    {user.status}
-                  </Badge>
-                </TableCell>
-                <TableCell>
-                  {user.lastLoginAt
-                    ? format.dateTime(new Date(user.lastLoginAt), {
-                        dateStyle: 'medium',
-                        timeStyle: 'short',
-                      })
-                    : t('never')}
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      )}
+      <DataTable
+        data={users}
+        columns={columns}
+        getRowId={(user) => String(user.id)}
+        caption={t('manage')}
+        emptyState={<EmptyState title={emptyText} className="border-0" />}
+      />
     </div>
   );
 }

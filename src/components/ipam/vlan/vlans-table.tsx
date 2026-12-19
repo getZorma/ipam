@@ -1,16 +1,19 @@
+'use client';
+
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import { Badge } from '@/components/ui/badge';
+import { useMemo } from 'react';
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
+  DataTable,
+  type DataTableColumn,
+  createDataTableColumns,
+} from '@/components/common/data-table';
+import { EmptyState } from '@/components/common/states';
+import { Badge } from '@/components/ui/badge';
 import type { SiteRef, VlanDto } from '@/server/contracts/sites';
 import { type VlanActions, VlanRowActions } from './vlan-row-actions';
+
+const col = createDataTableColumns<VlanDto>();
 
 export function VlansTable({
   vlans,
@@ -27,57 +30,75 @@ export function VlansTable({
   emptyText: string;
 }) {
   const t = useTranslations('vlans');
-  if (vlans.length === 0) {
-    return (
-      <p className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
-        {emptyText}
-      </p>
-    );
-  }
-  return (
-    <Table>
-      <TableHeader>
-        <TableRow>
-          {showSite ? <TableHead>{t('columns.site')}</TableHead> : null}
-          <TableHead>{t('columns.vid')}</TableHead>
-          <TableHead>{t('columns.name')}</TableHead>
-          <TableHead>{t('columns.description')}</TableHead>
-          <TableHead className="text-right">{t('columns.networks')}</TableHead>
-          {actions ? <TableHead className="w-0" /> : null}
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {vlans.map((vlan) => (
-          <TableRow key={vlan.id} data-testid={`vlan-row-${vlan.site.code}-${vlan.vid}`}>
-            {showSite ? (
-              <TableCell className="font-mono">
-                <Link
-                  href={`/sites/${vlan.site.id}`}
-                  className="underline-offset-4 hover:underline"
-                >
-                  {vlan.site.code}
-                </Link>
-              </TableCell>
-            ) : null}
-            <TableCell className="font-mono">{vlan.vid}</TableCell>
-            <TableCell>
-              {vlan.name}
-              {vlan.deletedAt ? (
+  const columns = useMemo<DataTableColumn<VlanDto>[]>(
+    () =>
+      col.columns([
+        ...(showSite
+          ? [
+              col.accessor((vlan) => vlan.site.code, {
+                id: 'site',
+                header: t('columns.site'),
+                cell: (c) => (
+                  <Link
+                    href={`/sites/${c.row.original.site.id}`}
+                    className="ip-text underline-offset-4 hover:underline"
+                  >
+                    {c.getValue()}
+                  </Link>
+                ),
+              }),
+            ]
+          : []),
+        col.accessor('vid', {
+          header: t('columns.vid'),
+          cell: (c) => <span className="ip-text">{c.getValue()}</span>,
+        }),
+        col.accessor('name', {
+          header: t('columns.name'),
+          cell: (c) => (
+            <>
+              {c.getValue()}
+              {c.row.original.deletedAt ? (
                 <Badge variant="secondary" className="ml-2">
                   {t('deletedBadge')}
                 </Badge>
               ) : null}
-            </TableCell>
-            <TableCell className="text-muted-foreground">{vlan.description ?? '–'}</TableCell>
-            <TableCell className="text-right tabular-nums">{vlan.networkCount ?? 0}</TableCell>
-            {actions ? (
-              <TableCell>
-                <VlanRowActions vlan={vlan} sites={sites} actions={actions} />
-              </TableCell>
-            ) : null}
-          </TableRow>
-        ))}
-      </TableBody>
-    </Table>
+            </>
+          ),
+        }),
+        col.accessor((vlan) => vlan.description ?? '', {
+          id: 'description',
+          header: t('columns.description'),
+          cell: (c) => <span className="text-muted-foreground">{c.getValue() || '–'}</span>,
+        }),
+        col.accessor((vlan) => vlan.networkCount ?? 0, {
+          id: 'networks',
+          header: t('columns.networks'),
+          meta: { align: 'end' },
+        }),
+        ...(actions
+          ? [
+              col.display({
+                id: 'actions',
+                header: () => <span className="sr-only">{t('actions.edit')}</span>,
+                enableSorting: false,
+                meta: { align: 'end' },
+                cell: (c) => (
+                  <VlanRowActions vlan={c.row.original} sites={sites} actions={actions} />
+                ),
+              }),
+            ]
+          : []),
+      ]),
+    [t, showSite, actions, sites],
+  );
+  return (
+    <DataTable
+      data={vlans}
+      columns={columns}
+      getRowId={(vlan) => String(vlan.id)}
+      caption={t('title')}
+      emptyState={<EmptyState title={emptyText} className="border-0" />}
+    />
   );
 }

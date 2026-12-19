@@ -1,70 +1,78 @@
+'use client';
+
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import { Badge } from '@/components/ui/badge';
+import { useMemo } from 'react';
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
+  DataTable,
+  type DataTableColumn,
+  createDataTableColumns,
+} from '@/components/common/data-table';
+import { EmptyState } from '@/components/common/states';
+import { Badge } from '@/components/ui/badge';
 import type { PrefixStaffDto } from '@/server/contracts/prefixes';
+
+const col = createDataTableColumns<PrefixStaffDto>();
 
 /** Prefixe und Netze eines Standorts (Reiter „Netze“). Container führen in die Prefix-Verwaltung. */
 export function SiteNetworksTable({ prefixes }: { prefixes: readonly PrefixStaffDto[] }) {
   const t = useTranslations('sites.networks');
-  if (prefixes.length === 0) {
-    return (
-      <p className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
-        {t('empty')}
-      </p>
-    );
-  }
-  return (
-    <Table>
-      <TableHeader>
-        <TableRow>
-          <TableHead>{t('cidr')}</TableHead>
-          <TableHead>{t('name')}</TableHead>
-          <TableHead>{t('kind')}</TableHead>
-          <TableHead>{t('customer')}</TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {prefixes.map((prefix) => (
-          <TableRow key={prefix.id}>
-            <TableCell className="font-mono">
+  const columns = useMemo<DataTableColumn<PrefixStaffDto>[]>(
+    () =>
+      col.columns([
+        col.accessor('cidr', {
+          header: t('cidr'),
+          cell: (c) => (
+            <Link
+              href={
+                c.row.original.kind === 'network'
+                  ? `/networks/${c.row.original.id}`
+                  : `/prefixes/${c.row.original.id}`
+              }
+              className="ip-text underline-offset-4 hover:underline"
+            >
+              {c.getValue()}
+            </Link>
+          ),
+        }),
+        col.accessor((prefix) => prefix.name ?? '', {
+          id: 'name',
+          header: t('name'),
+          cell: (c) => c.getValue() || '–',
+        }),
+        col.accessor('kind', {
+          header: t('kind'),
+          cell: (c) => (
+            <Badge variant="outline">
+              {c.getValue() === 'network' ? t('network') : t('container')}
+            </Badge>
+          ),
+        }),
+        col.accessor((prefix) => prefix.effectiveCustomer?.label ?? '', {
+          id: 'customer',
+          header: t('customer'),
+          cell: (c) =>
+            c.row.original.effectiveCustomer ? (
               <Link
-                href={
-                  prefix.kind === 'network' ? `/networks/${prefix.id}` : `/prefixes/${prefix.id}`
-                }
+                href={`/customers/${c.row.original.effectiveCustomer.id}`}
                 className="underline-offset-4 hover:underline"
               >
-                {prefix.cidr}
+                {c.getValue()}
               </Link>
-            </TableCell>
-            <TableCell>{prefix.name ?? '–'}</TableCell>
-            <TableCell>
-              <Badge variant="outline">
-                {prefix.kind === 'network' ? t('network') : t('container')}
-              </Badge>
-            </TableCell>
-            <TableCell>
-              {prefix.effectiveCustomer ? (
-                <Link
-                  href={`/customers/${prefix.effectiveCustomer.id}`}
-                  className="underline-offset-4 hover:underline"
-                >
-                  {prefix.effectiveCustomer.label}
-                </Link>
-              ) : (
-                '–'
-              )}
-            </TableCell>
-          </TableRow>
-        ))}
-      </TableBody>
-    </Table>
+            ) : (
+              '–'
+            ),
+        }),
+      ]),
+    [t],
+  );
+  return (
+    <DataTable
+      data={prefixes}
+      columns={columns}
+      getRowId={(prefix) => String(prefix.id)}
+      caption={t('cidr')}
+      emptyState={<EmptyState title={t('empty')} className="border-0" />}
+    />
   );
 }

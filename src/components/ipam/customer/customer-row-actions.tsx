@@ -4,11 +4,7 @@ import { Pencil, RotateCcw, Trash2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
-import {
-  type ActionFn,
-  ConfirmActionDialog,
-  useActionRunner,
-} from '@/components/ipam/site/form-kit';
+import { type ActionFn, ActionConfirmDialog } from '@/components/ipam/site/dialog-shell';
 import { Button } from '@/components/ui/button';
 import type { CustomerStaffDto } from '@/server/contracts/customers';
 import { CustomerFormDialog } from './customer-form-dialog';
@@ -32,22 +28,9 @@ export function CustomerRowActions({
   redirectAfterDelete?: string;
 }) {
   const t = useTranslations('customers');
-  const [confirm, setConfirm] = useState<'delete' | 'restore' | null>(null);
-  const runner = useActionRunner();
   const router = useRouter();
-
-  async function onConfirm() {
-    const deleting = confirm === 'delete';
-    const result = await runner.run(
-      deleting ? actions.remove : actions.restore,
-      { id: customer.id },
-      deleting ? t('toasts.deleted') : t('toasts.restored'),
-    );
-    if (result.ok) {
-      setConfirm(null);
-      if (deleting && redirectAfterDelete) router.push(redirectAfterDelete);
-    }
-  }
+  const [confirm, setConfirm] = useState<'delete' | 'restore' | null>(null);
+  const deleting = confirm === 'delete';
 
   return (
     <div className="flex items-center gap-1">
@@ -73,40 +56,31 @@ export function CustomerRowActions({
             />
           ) : null}
           {can.delete ? (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                runner.reset();
-                setConfirm('delete');
-              }}
-            >
+            <Button variant="outline" size="sm" onClick={() => setConfirm('delete')}>
               <Trash2 aria-hidden />
               {t('actions.delete')}
             </Button>
           ) : null}
         </>
       )}
-      <ConfirmActionDialog
+      <ActionConfirmDialog
         open={confirm !== null}
-        onOpenChange={(open) => {
-          if (!open) {
-            setConfirm(null);
-            runner.reset();
-          }
-        }}
-        title={confirm === 'delete' ? t('dialog.deleteTitle') : t('dialog.restoreTitle')}
+        onOpenChange={(open) => !open && setConfirm(null)}
+        title={deleting ? t('dialog.deleteTitle') : t('dialog.restoreTitle')}
         description={
-          confirm === 'delete'
+          deleting
             ? t('dialog.deleteDescription', { name: customer.name })
             : t('dialog.restoreDescription', { name: customer.name })
         }
-        confirmLabel={confirm === 'delete' ? t('actions.delete') : t('actions.restore')}
-        destructive={confirm === 'delete'}
-        pending={runner.pending}
-        problem={runner.problem}
-        onConfirm={onConfirm}
-        blockers={{
+        confirmLabel={deleting ? t('actions.delete') : t('actions.restore')}
+        destructive={deleting}
+        action={deleting ? actions.remove : actions.restore}
+        input={{ id: customer.id }}
+        successMessage={deleting ? t('toasts.deleted') : t('toasts.restored')}
+        onDone={() => {
+          if (deleting && redirectAfterDelete) router.push(redirectAfterDelete);
+        }}
+        blocked={{
           intro: t('blocked.intro'),
           outro: t('blocked.outro'),
           format: (key, count) =>

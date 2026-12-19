@@ -4,6 +4,7 @@ import { CustomerFormDialog } from '@/components/ipam/customer/customer-form-dia
 import { CustomersTable } from '@/components/ipam/customer/customers-table';
 import { ListFilter } from '@/components/ipam/site/list-filter';
 import { PageNav } from '@/components/ipam/site/page-nav';
+import { PageHeader } from '@/components/common/page-header';
 import { Button } from '@/components/ui/button';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 import { requireStaffPage } from '@/server/authz/actor';
@@ -44,23 +45,23 @@ export default async function CustomersPage({ searchParams }: PageProps<'/custom
 
   return (
     <section className="flex flex-col gap-4">
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">{t('title')}</h1>
-          <p className="text-sm text-muted-foreground">{t('description')}</p>
-        </div>
-        {canCreate ? (
-          <CustomerFormDialog
-            action={createCustomerAction}
-            trigger={
-              <Button>
-                <Plus aria-hidden />
-                {t('actions.create')}
-              </Button>
-            }
-          />
-        ) : null}
-      </header>
+      <PageHeader
+        title={t('title')}
+        description={t('description')}
+        actions={
+          canCreate ? (
+            <CustomerFormDialog
+              action={createCustomerAction}
+              trigger={
+                <Button>
+                  <Plus aria-hidden />
+                  {t('actions.create')}
+                </Button>
+              }
+            />
+          ) : null
+        }
+      />
 
       <ListFilter
         action="/customers"

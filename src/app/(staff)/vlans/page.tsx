@@ -4,6 +4,7 @@ import { ListFilter } from '@/components/ipam/site/list-filter';
 import { PageNav } from '@/components/ipam/site/page-nav';
 import { VlanFormDialog } from '@/components/ipam/vlan/vlan-form-dialog';
 import { VlansTable } from '@/components/ipam/vlan/vlans-table';
+import { PageHeader } from '@/components/common/page-header';
 import { Button } from '@/components/ui/button';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 import { requireStaffPage } from '@/server/authz/actor';
@@ -47,25 +48,25 @@ export default async function VlansPage({ searchParams }: PageProps<'/vlans'>) {
 
   return (
     <section className="flex flex-col gap-4">
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">{t('title')}</h1>
-          <p className="text-sm text-muted-foreground">{t('description')}</p>
-        </div>
-        {canWrite ? (
-          <VlanFormDialog
-            sites={sites}
-            siteId={siteId}
-            action={createVlanAction}
-            trigger={
-              <Button>
-                <Plus aria-hidden />
-                {t('actions.create')}
-              </Button>
-            }
-          />
-        ) : null}
-      </header>
+      <PageHeader
+        title={t('title')}
+        description={t('description')}
+        actions={
+          canWrite ? (
+            <VlanFormDialog
+              sites={sites}
+              siteId={siteId}
+              action={createVlanAction}
+              trigger={
+                <Button>
+                  <Plus aria-hidden />
+                  {t('actions.create')}
+                </Button>
+              }
+            />
+          ) : null
+        }
+      />
 
       <ListFilter
         action="/vlans"

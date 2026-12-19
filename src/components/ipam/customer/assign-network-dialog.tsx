@@ -2,16 +2,19 @@
 
 import { useTranslations } from 'next-intl';
 import { type ReactNode, useState } from 'react';
-import {
-  type ActionFn,
-  type FieldErrors,
-  FormDialog,
-  TextField,
-  TextareaField,
-  useActionRunner,
-  validate,
-} from '@/components/ipam/site/form-kit';
-import { cidrStringSchema } from '@/server/contracts/common';
+import { z } from 'zod';
+import { FormField, useActionForm } from '@/components/common/form';
+import { CidrInput } from '@/components/common/ip-input';
+import { type ActionFn, FormDialog } from '@/components/ipam/site/dialog-shell';
+import { Textarea } from '@/components/ui/textarea';
+import { cidrStringSchema, optionalText } from '@/server/contracts/common';
+
+const formSchema = z.strictObject({
+  cidr: cidrStringSchema,
+  note: optionalText(500).optional(),
+});
+
+const text = (value: unknown) => (typeof value === 'string' ? value : '');
 
 /**
  * „Netz zuweisen“ auf der Kundenseite: Das Netz wird per CIDR benannt (die Aktion sucht das
@@ -24,74 +27,59 @@ export function AssignNetworkDialog({
   trigger,
 }: {
   customerId: number;
-  /** Server Action `assignNetworkByCidrAction`; erhält `{ customerId, cidr, note }`. */
+  /** `assignNetworkByCidrAction`; erhält `{ customerId, cidr, note }`. */
   action: ActionFn;
   trigger: ReactNode;
 }) {
   const t = useTranslations('customers');
   const tAssign = useTranslations('assignments');
   const [open, setOpen] = useState(false);
-  const [cidr, setCidr] = useState('');
-  const [note, setNote] = useState('');
-  const [errors, setErrors] = useState<FieldErrors>({});
-  const runner = useActionRunner();
-
-  function onOpenChange(next: boolean) {
-    setOpen(next);
-    if (next) {
-      setCidr('');
-      setNote('');
-      setErrors({});
-      runner.reset();
-    }
-  }
-
-  async function submit() {
-    const checked = validate(cidrStringSchema, cidr);
-    if (!checked.ok) {
-      setErrors({ cidr: checked.errors[''] ?? 'invalid_cidr' });
-      return;
-    }
-    setErrors({});
-    const result = await runner.run(
-      action,
-      { customerId, cidr: checked.data, note },
-      tAssign('toasts.assigned'),
-    );
-    if (result.ok) setOpen(false);
-  }
+  const { form, submit, pending, rootError, clearRootError } = useActionForm({
+    schema: formSchema,
+    action,
+    defaultValues: { cidr: '', note: '' },
+    mapInput: (values) => ({ customerId, ...values }),
+    actionOptions: {
+      successMessage: tAssign('toasts.assigned'),
+      refreshOnSuccess: true,
+      onSuccess: () => setOpen(false),
+    },
+  });
 
   return (
-    <>
-      <FormDialog
-        trigger={trigger}
-        open={open}
-        onOpenChange={onOpenChange}
-        title={t('assignNetwork.title')}
-        description={t('assignNetwork.description')}
-        submitLabel={tAssign('actions.assign')}
-        pending={runner.pending}
-        problem={runner.problem}
-        onSubmit={submit}
+    <FormDialog
+      trigger={trigger}
+      open={open}
+      onOpenChange={(next) => {
+        if (next) {
+          form.reset({ cidr: '', note: '' });
+          clearRootError();
+        }
+        setOpen(next);
+      }}
+      title={t('assignNetwork.title')}
+      description={t('assignNetwork.description')}
+      submitLabel={tAssign('actions.assign')}
+      pending={pending}
+      rootError={rootError}
+      onSubmit={submit}
+    >
+      <FormField control={form.control} name="cidr" label={t('assignNetwork.cidr')} required>
+        {({ field, inputProps }) => (
+          <CidrInput {...field} {...inputProps} value={text(field.value)} showError={false} />
+        )}
+      </FormField>
+      <FormField
+        control={form.control}
+        name="note"
+        label={tAssign('dialog.note')}
+        description={tAssign('dialog.noteHint')}
+        optional
       >
-        <TextField
-          name="cidr"
-          label={t('assignNetwork.cidr')}
-          required
-          mono
-          value={cidr}
-          onChange={setCidr}
-          error={errors.cidr ?? runner.serverFieldErrors.cidr}
-        />
-        <TextareaField
-          name="note"
-          label={tAssign('dialog.note')}
-          hint={tAssign('dialog.noteHint')}
-          value={note}
-          onChange={setNote}
-          error={runner.serverFieldErrors.note}
-        />
-      </FormDialog>
-    </>
+        {({ field, inputProps }) => (
+          <Textarea {...field} {...inputProps} value={text(field.value)} rows={3} />
+        )}
+      </FormField>
+    </FormDialog>
   );
 }
