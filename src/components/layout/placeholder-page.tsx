@@ -8,7 +8,7 @@ import { PageHeader } from '@/components/common/page-header';
 export async function PlaceholderPage({ title, owner }: { title: string; owner: string }) {
   const t = await getTranslations('common.placeholder');
   return (
-    <section className="flex flex-col" data-testid="placeholder-page" data-owner={owner}>
+    <section className="flex flex-col gap-4" data-testid="placeholder-page" data-owner={owner}>
       <PageHeader title={title} />
       <div className="flex items-start gap-3 rounded-lg border border-dashed p-6 text-sm text-muted-foreground">
         <Construction className="mt-0.5 size-5 shrink-0" aria-hidden />
