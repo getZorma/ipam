@@ -133,9 +133,12 @@ export function createUpdaterClient(options: UpdaterClientOptions): UpdaterApi {
       request('POST', UPDATER_ROUTES.startUpdate.path, jobAcceptedResponseSchema, req),
     listJobs: (): Promise<ListJobsResponse> =>
       request('GET', UPDATER_ROUTES.listJobs.path, listJobsResponseSchema),
-    getJob: (jobId: string): Promise<JobDetail> =>
+    getJob: async (jobId: string): Promise<JobDetail> =>
       request('GET', `/v1/jobs/${assertJobId(jobId)}`, jobDetailSchema),
-    jobEvents: (jobId: string, query: Partial<JobEventsQuery> = {}): Promise<JobEventsResponse> => {
+    jobEvents: async (
+      jobId: string,
+      query: Partial<JobEventsQuery> = {},
+    ): Promise<JobEventsResponse> => {
       const search = new URLSearchParams();
       if (query.since !== undefined) search.set('since', String(query.since));
       if (query.wait) search.set('wait', String(query.wait));

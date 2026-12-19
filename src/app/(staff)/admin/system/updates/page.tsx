@@ -1,8 +1,42 @@
-import { PlaceholderPage } from '@/components/layout/placeholder-page';
+import { getTranslations } from 'next-intl/server';
+import { PageHeader } from '@/components/common/page-header';
+import { requireStaffPage } from '@/server/authz/actor';
+import { requirePermission } from '@/server/authz/can';
+import { updateService } from '@/server/services/update';
+import { UpdatesView } from './updates-view';
 
-// Platzhalter aus AP-00 – Besitzer: AP-B8.
-export const metadata = { title: 'Updates und Backups' };
+/** Updates und Backups – nur Superadmin (`system.update`). Datenseite: nie gecacht. */
+export const dynamic = 'force-dynamic';
 
-export default function Page() {
-  return <PlaceholderPage title="Updates und Backups" owner="AP-B8" />;
+export async function generateMetadata() {
+  const t = await getTranslations('system.updates');
+  return { title: t('title') };
+}
+
+export default async function UpdatesPage() {
+  const actor = await requireStaffPage();
+  requirePermission(actor, 'system.update');
+  const t = await getTranslations('system.updates');
+
+  const overview = await updateService.overview(actor);
+  // Ein nicht erreichbarer Updater darf die Seite nicht verhindern: Listen bleiben dann leer.
+  const [jobs, backups] = overview.updaterReachable
+    ? await Promise.all([
+        updateService.listJobs(actor).catch(() => []),
+        updateService.listBackups(actor).catch(() => []),
+      ])
+    : [[], []];
+  const running = jobs.find((job) => job.status === 'running');
+
+  return (
+    <>
+      <PageHeader title={t('title')} description={t('description')} />
+      <UpdatesView
+        overview={overview}
+        jobs={jobs}
+        backups={backups}
+        runningJobId={running?.id ?? null}
+      />
+    </>
+  );
 }

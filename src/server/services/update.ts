@@ -74,7 +74,8 @@ const requestedBy = (actor: Actor): RequestedBy => ({
 });
 
 function authorize(actor: Actor, write: boolean): void {
-  requirePermission(actor, 'system.update');
+  // Systemweite Aktion: nur mit globalem Scope (kein Standort, kein Kunde).
+  requirePermission(actor, 'system.update', { siteId: null });
   if (write) requireRecentAuth(actor, UPDATE_REAUTH_MINUTES);
 }
 

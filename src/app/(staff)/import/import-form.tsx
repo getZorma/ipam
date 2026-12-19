@@ -2,6 +2,8 @@
 
 import { useFormatter, useTranslations } from 'next-intl';
 import { type FormEvent, useState } from 'react';
+import { useProblemMessage } from '@/components/common/problem-message';
+import { hasReauthHandler, requestReauth } from '@/lib/client/reauth';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -24,16 +26,24 @@ import type { ErrorCode, ProblemDetails } from '@/server/contracts/problem';
 const MAX_ROWS_SHOWN = 500;
 
 async function call(url: string, init: RequestInit): Promise<ImportJobDto> {
-  const response = await fetch(url, { ...init, credentials: 'same-origin' });
-  if (response.ok) return (await response.json()) as ImportJobDto;
-  const problem = (await response.json().catch(() => null)) as ProblemDetails | null;
-  throw problem ?? new Error(`HTTP ${response.status}`);
+  for (let attempt = 0; ; attempt++) {
+    const response = await fetch(url, { ...init, credentials: 'same-origin' });
+    if (response.ok) return (await response.json()) as ImportJobDto;
+    const problem = (await response.json().catch(() => null)) as ProblemDetails | null;
+    // Gateway-Import braucht eine frische Anmeldung: Step-up-Dialog, dann genau eine Wiederholung.
+    if (problem?.code === 'reauth_required' && attempt === 0 && hasReauthHandler()) {
+      const maxAge = Number(problem.details?.maxAgeMinutes);
+      if (await requestReauth(Number.isFinite(maxAge) ? { maxAgeMinutes: maxAge } : {})) continue;
+    }
+    throw problem ?? new Error(`HTTP ${response.status}`);
+  }
 }
 
 /** Zweistufiger Import über die REST-Endpunkte: Probelauf → Bericht → Übernehmen. */
 export function ImportForm({ types }: { types: readonly ImportType[] }) {
   const t = useTranslations('importExport.import');
   const te = useTranslations('errors');
+  const problemText = useProblemMessage();
   const format = useFormatter();
   const [type, setType] = useState<ImportType>(types[0] ?? 'addresses');
   const [job, setJob] = useState<ImportJobDto | null>(null);
@@ -43,9 +53,14 @@ export function ImportForm({ types }: { types: readonly ImportType[] }) {
   const [skipInvalid, setSkipInvalid] = useState(false);
 
   const fail = (cause: unknown) => {
-    const code = (cause as Partial<ProblemDetails> | null)?.code;
-    setError(code && te.has(code) ? te(code) : te('internal'));
-    if (code === 'reauth_required') setError(t('reauth'));
+    const problem = cause as Partial<ProblemDetails> | null;
+    setError(
+      problem?.code
+        ? problem.code === 'reauth_required'
+          ? t('reauth')
+          : problemText(problem as ProblemDetails)
+        : te('internal'),
+    );
   };
 
   async function validate(event: FormEvent<HTMLFormElement>) {

@@ -1,1 +1,152 @@
-{}
+{
+  "updates": {
+    "title": "Updates und Backups",
+    "description": "Installierte Version, verfügbare Releases, Fortschritt laufender Jobs und Backups. Nur für Superadmins.",
+    "installed": "Installierte Version",
+    "unknownVersion": "unbekannt",
+    "channel": "Kanal",
+    "lastCheck": "Letzte Prüfung",
+    "neverChecked": "noch nie",
+    "checkDisabled": "Die automatische Prüfung ist abgeschaltet (UPDATE_CHECK_ENABLED).",
+    "checkError": "Die letzte Prüfung ist fehlgeschlagen: {error}",
+    "updaterUnreachable": "Der Updater-Dienst ist nicht erreichbar. Updates und Backups sind derzeit nicht möglich; auf dem Server hilft setup.sh.",
+    "busy": "Es läuft gerade ein Job. Bis zu seinem Ende sind keine weiteren Aktionen möglich.",
+    "checkNow": "Jetzt prüfen",
+    "available": "Verfügbare Versionen",
+    "noneAvailable": "Es ist keine neuere Version verfügbar.",
+    "published": "Veröffentlicht am {date}",
+    "badges": {
+      "security": "Sicherheitsupdate",
+      "contract": "Nicht ohne Restore rückrollbar",
+      "intermediate": "Zwischenversion nötig"
+    },
+    "intermediatePath": "Erst über {path} aktualisieren.",
+    "contractHint": "Dieses Update ändert das Datenbankschema unumkehrbar. Ein Rollback ist nur über das Backup möglich, das vor dem Update angelegt wird.",
+    "changelog": "Änderungen",
+    "changelogUnavailable": "Für diese Version liegen keine Änderungen vor.",
+    "start": "Aktualisieren auf {version}",
+    "confirmTitle": "Auf Version {version} aktualisieren?",
+    "confirmDescription": "Die Anwendung ist während des Updates für etwa 1–2 Minuten schreibgeschützt. Vorher wird automatisch ein Backup angelegt. Zur Bestätigung geben Sie die Zielversion ein.",
+    "confirmLabel": "Zielversion",
+    "confirmAction": "Update starten",
+    "reauthNote": "Sie werden zur Bestätigung erneut nach Ihrem Passwort gefragt.",
+    "started": "Update gestartet.",
+    "progress": {
+      "title": "Fortschritt",
+      "job": "Job {id}",
+      "connecting": "Verbinde …",
+      "reconnecting": "Verbindung unterbrochen – verbinde neu …",
+      "step": {
+        "pending": "Ausstehend",
+        "running": "Läuft",
+        "succeeded": "Erledigt",
+        "failed": "Fehlgeschlagen",
+        "skipped": "Übersprungen"
+      },
+      "done": "Der Job ist beendet.",
+      "reload": "Seite neu laden",
+      "reloadHint": "Nach einem Update läuft möglicherweise eine neue Version – bitte laden Sie die Seite neu.",
+      "log": "Protokoll"
+    },
+    "steps": {
+      "preflight": "Vorprüfung",
+      "pull_images": "Images laden",
+      "maintenance_on": "Wartungsmodus an",
+      "backup": "Backup",
+      "migrate": "Datenbank migrieren",
+      "deploy": "Neue Version starten",
+      "verify": "Prüfen",
+      "finalize": "Abschluss",
+      "restore_db": "Datenbank wiederherstellen",
+      "redeploy_previous": "Vorversion starten",
+      "maintenance_off": "Wartungsmodus aus",
+      "start_db": "Datenbank starten",
+      "scale_down": "Anwendung anhalten",
+      "safety_backup": "Sicherheits-Backup"
+    },
+    "jobStatus": {
+      "running": "Läuft",
+      "succeeded": "Erfolgreich",
+      "failed": "Fehlgeschlagen",
+      "rolled_back": "Zurückgerollt"
+    },
+    "jobKind": {
+      "install": "Installation",
+      "update": "Update",
+      "backup": "Backup",
+      "rollback": "Rollback",
+      "restore": "Wiederherstellung"
+    },
+    "history": "Job-Verlauf",
+    "noJobs": "Noch keine Jobs.",
+    "colJob": "Job",
+    "colStatus": "Status",
+    "colVersion": "Version",
+    "colStarted": "Gestartet",
+    "colBy": "Von",
+    "backups": {
+      "title": "Backups",
+      "empty": "Noch keine Backups vorhanden.",
+      "create": "Backup jetzt erstellen",
+      "created": "Backup gestartet.",
+      "lastBackup": "Letztes Backup: {date}",
+      "colFile": "Datei",
+      "colKind": "Art",
+      "colCreated": "Erstellt",
+      "colVersion": "Version",
+      "colSize": "Größe",
+      "encrypted": "verschlüsselt",
+      "kind": {
+        "scheduled": "Geplant",
+        "pre_update": "Vor Update",
+        "manual": "Manuell",
+        "safety": "Sicherheit"
+      },
+      "restoreHint": "Wiederherstellen ist aus Sicherheitsgründen nur mit setup.sh auf dem Server möglich."
+    },
+    "rollback": {
+      "title": "Auf Vorversion zurück",
+      "description": "Stellt Version {version} wieder her.",
+      "methodImages": "Nur die Images werden zurückgesetzt, das Datenbankschema bleibt.",
+      "methodRestore": "Die Datenbank wird aus dem Backup vor dem letzten Update wiederhergestellt – Änderungen seitdem gehen verloren.",
+      "action": "Zurückrollen",
+      "confirmTitle": "Auf Version {version} zurückrollen?",
+      "confirmLabel": "Vorversion",
+      "started": "Rollback gestartet."
+    }
+  },
+  "banner": {
+    "available": "Version {version} ist verfügbar.",
+    "link": "Zu den Updates"
+  },
+  "settings": {
+    "title": "Einstellungen",
+    "description": "Systemweite Einstellungen. Adresse, SMTP und Aufbewahrung kommen aus der Umgebung und sind hier nur lesbar.",
+    "general": "Allgemein",
+    "baseUrl": "Öffentliche URL",
+    "version": "Version",
+    "schemaVersion": "Schemaversion",
+    "retention": "Aufbewahrung des Audit-Logs",
+    "retentionDays": "{days} Tage",
+    "retentionForever": "unbegrenzt",
+    "smtp": "E-Mail-Versand (SMTP)",
+    "smtpNotConfigured": "SMTP ist nicht eingerichtet. Einladungs- und Reset-Links werden dem Einladenden angezeigt.",
+    "smtpHost": "Server",
+    "smtpSecurity": "Verschlüsselung",
+    "smtpFrom": "Absender",
+    "security": {
+      "none": "Keine",
+      "starttls": "STARTTLS",
+      "tls": "TLS"
+    },
+    "testMail": "Test-E-Mail",
+    "testMailTo": "Empfänger",
+    "testMailSend": "Senden",
+    "testMailOk": "Test-E-Mail wurde versendet.",
+    "testMailFailed": "Versand fehlgeschlagen: {error}",
+    "policy": "Anmeldung",
+    "require2fa": "2FA für Betreiber-Konten erzwingen",
+    "require2faHint": "Standard: aus. Betreiber richten den zweiten Faktor beim nächsten Login ein und können ihn nicht mehr deaktivieren.",
+    "saved": "Einstellungen gespeichert."
+  }
+}

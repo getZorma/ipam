@@ -41,12 +41,12 @@ async function read(): Promise<SystemSettingsDto> {
 
 export const systemSettingsService: SystemSettingsService = {
   async get(actor) {
-    requirePermission(actor, 'system.settings');
+    requirePermission(actor, 'system.settings', { siteId: null });
     return read();
   },
 
   async update(actor, rawInput) {
-    requirePermission(actor, 'system.settings');
+    requirePermission(actor, 'system.settings', { siteId: null });
     const input = updateSystemSettingsInputSchema.parse(rawInput);
     if (input.authPolicy) {
       const before = (await systemStateService.get('auth_policy')) ?? DEFAULT_POLICY;
@@ -68,7 +68,7 @@ export const systemSettingsService: SystemSettingsService = {
   },
 
   async sendTestMail(actor, to) {
-    requirePermission(actor, 'system.settings');
+    requirePermission(actor, 'system.settings', { siteId: null });
     if (!mailer.isConfigured()) return { ok: false, error: 'smtp_not_configured' };
     const connection = await mailer.verify();
     if (!connection.ok) return connection;

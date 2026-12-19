@@ -1,4 +1,5 @@
 import { getTranslations } from 'next-intl/server';
+import { PageHeader } from '@/components/common/page-header';
 import { requireStaffPage } from '@/server/authz/actor';
 import { can } from '@/server/authz/can';
 import { ForbiddenError } from '@/server/errors';
@@ -19,8 +20,7 @@ export default async function ImportPage() {
   const t = await getTranslations('importExport.import');
   return (
     <section className="flex max-w-4xl flex-col gap-4">
-      <h1 className="text-2xl font-semibold tracking-tight">{t('title')}</h1>
-      <p className="text-sm text-muted-foreground">{t('description')}</p>
+      <PageHeader title={t('title')} description={t('description')} />
       <ImportForm types={types} />
     </section>
   );
