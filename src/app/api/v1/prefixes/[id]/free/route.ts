@@ -1,5 +1,10 @@
-// Platzhalter aus AP-00 – Besitzer: AP-07 (siehe src/server/contracts/api-routes.ts).
-import { notImplementedRoute } from '@/server/http/stub';
+// AP-07 – freie Blöcke eines Containers (Belegungsansicht).
+import { idParamsSchema } from '@/server/contracts/common';
+import { withApi } from '@/server/http/wrappers';
+import { prefixService } from '@/server/services/prefix';
 
 /** Freie Blöcke eines Containers */
-export const GET = notImplementedRoute('AP-07', 'prefix.next_free');
+export const GET = withApi(
+  { permission: 'prefix.next_free', audience: 'staff', params: idParamsSchema },
+  ({ actor, params }) => prefixService.freeBlocks(actor, params.id),
+);

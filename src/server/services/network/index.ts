@@ -1,6 +1,6 @@
 import 'server-only';
-import type { NetworkService } from '../contracts/networks';
-import { notImplementedService } from '../errors';
+import type { NetworkService } from '../../contracts/networks';
+import { notImplementedService } from '../../errors';
 
 /**
  * Vertrags-Stub aus AP-00: jede Methode wirft `not implemented: AP-08`.
