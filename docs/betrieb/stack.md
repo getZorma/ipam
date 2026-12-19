@@ -94,11 +94,11 @@ Alle Modi außer `off` setzen HSTS und leiten HTTP auf HTTPS um. `/api/health/*`
 - Konfiguration `deploy/mariadb/ipam.cnf` (utf8mb4, UTC, strikter `sql_mode`, `skip-name-resolve`, kein Binlog).
 - **Beim ersten Start** legt `deploy/mariadb/init/10-ipam-users.sh` die Datenbank und die Benutzer an:
   `ipam_migrate` mit allen Rechten auf `ipam.*` (`WITH GRANT OPTION`), `ipam_app` zunächst **ohne** Rechte.
-- **Tabellenrechte von `ipam_app`** setzt `deploy/mariadb/sync-grants.sh` (im Updater-Image: `/bundle/mariadb/sync-grants.sh`):
+- **Tabellenrechte von `ipam_app`** setzt `deploy/mariadb/sync-grants.sh` (im Updater-Image: `/bundle/mariadb/sync-grants.sh`, ausgeführt vom Stack-Job `dbgrants`):
   `SELECT, INSERT, UPDATE, DELETE` je Tabelle, auf `audit_log` nur `SELECT, INSERT`, auf
   `__drizzle_migrations` nur `SELECT`. MariaDB kennt keine Teil-Rücknahme eines Datenbankrechts,
-  deshalb gibt es je Tabelle ein Recht – das Skript muss **nach jeder Migration** laufen und ist idempotent.
-  Umgebung: `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_APP_USER`, `DB_ADMIN_USER` (Standard `root`), `DB_ADMIN_PASSWORD_FILE`.
+  deshalb gibt es je Tabelle ein Recht – das Skript muss **nach jeder Migration** laufen, ist idempotent und räumt zu weit gefasste Rechte wieder ab.
+  Umgebung: `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_APP_USER`, `DB_ADMIN_USER` (Standard `root`; im Stack-Job `ipam_migrate`), `DB_ADMIN_PASSWORD_FILE`.
 - Der Audit-Löschlauf (`ipamctl audit-purge`) nutzt `ipam_migrate` (`DELETE` + `@ipam_audit_purge = 1`).
 
 ## Schnittstelle zu `ipamctl` (AP-B6)
@@ -110,8 +110,12 @@ Damit Installation, Update und Rollback mit diesem Stack funktionieren, muss `ip
    verweist relativ auf `./caddy/Caddyfile`, `./mariadb/ipam.cnf` und `./mariadb/init/10-ipam-users.sh`.
 2. **Das ganze Bundle** (nicht nur `stack.yml`) nach `state/releases/<version>/bundle/` kopieren, sonst fehlen
    beim `redeploy_previous` die Config-Dateien.
-3. Nach dem Schritt **`migrate`** `sh /bundle/mariadb/sync-grants.sh` ausführen (Job im Netz `ipam_db_net`,
-   Secret `db_root_password`), **bevor** die App deployt wird – sonst fehlen `ipam_app` die Tabellenrechte.
+3. **Tabellenrechte:** Der Stack enthält den einmaligen Job `dbgrants` (`deploy.mode: replicated-job`, Updater-Image,
+   Benutzer `ipam_migrate`), der `sync-grants.sh` bei jedem Deploy mit geändertem Updater-Image ausführt – also bei jedem
+   Release. `ipamctl` muss die Migration deshalb **vor** dem `stack deploy` ausführen (Schritt `migrate` vor `deploy`);
+   dann stehen die neuen Tabellen beim Start der neuen App schon unter den richtigen Rechten. Zusätzlich darf `ipamctl`
+   `sh /bundle/mariadb/sync-grants.sh` direkt nach der Migration aufrufen (Job im Netz `ipam_db_net`, Variablen wie im
+   `dbgrants`-Dienst) – das schließt das kurze Fenster beim Rolling Update.
 4. Beim **`install`** zuerst nur `mariadb` starten (`start_db`): `docker stack deploy` legt alle Dienste an;
    die App meldet sich erst nach Migration + Rechten gesund (`/api/health/ready`). Der Rolling-Update-Monitor
    (`monitor: 30s`, `failure_action: rollback`) gilt erst für Updates, nicht für die Erstinstallation.

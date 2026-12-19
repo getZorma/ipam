@@ -297,6 +297,33 @@ services:
       rollback_config: { order: stop-first }
       restart_policy: { condition: any, delay: 5s }
 
+  # Einmaliger Job (läuft bei jedem Deploy, dessen Updater-Image sich ändert, also bei jedem Release):
+  # setzt die Tabellenrechte von ipam_app (audit_log nur SELECT, INSERT). Läuft als ipam_migrate
+  # (GRANT OPTION auf ipam.*), braucht also kein Root-Passwort. Wiederholt sich, bis die DB bereit ist.
+  dbgrants:
+    image: ${IPAM_IMAGE_UPDATER:?IPAM_IMAGE_UPDATER fehlt}
+    entrypoint: ['sh', '/bundle/mariadb/sync-grants.sh']
+    networks: [db_net]
+    environment:
+      DB_HOST: mariadb
+      DB_PORT: '3306'
+      DB_NAME: ${DB_NAME:-ipam}
+      DB_APP_USER: ${DB_USER:-ipam_app}
+      DB_ADMIN_USER: ${DB_MIGRATE_USER:-ipam_migrate}
+      DB_ADMIN_PASSWORD_FILE: /run/secrets/db_migrate_password
+    secrets:
+      - source: db_migrate_password
+        target: db_migrate_password
+        <<: *secret-defaults
+    volumes:
+      - { type: tmpfs, target: /tmp, tmpfs: { size: 16777216 } }
+    read_only: true
+    cap_drop: [ALL]
+    logging: *logging
+    deploy:
+      mode: replicated-job
+      restart_policy: { condition: on-failure, delay: 5s }
+
   backup:
     image: ${IPAM_IMAGE_UPDATER:?IPAM_IMAGE_UPDATER fehlt}
     command: ['backup-scheduler']

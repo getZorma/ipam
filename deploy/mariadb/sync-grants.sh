@@ -58,19 +58,29 @@ run_sql() {
 
 grantee="'${APP_USER}'@'%'"
 
+# REVOKE schlägt fehl, wenn es das Recht nicht gibt (1141 Datenbank/Tabelle: 1147). Das ist der
+# Normalfall und kein Fehler; jede andere Meldung bricht ab. (information_schema zeigt dem
+# Migrationsbenutzer die Rechte anderer Konten nicht, deshalb wird nicht vorab gesucht.)
+revoke_if_granted() {
+	revoke_statement=$1
+	shift
+	if ! output=$(run_sql "$revoke_statement" "$@" 2>&1); then
+		case "$output" in
+		*"ERROR 1141"* | *"ERROR 1147"*) ;;
+		*)
+			echo "sync-grants: $output" >&2
+			exit 1
+			;;
+		esac
+	fi
+}
+
+# Rechte auf Datenbankebene würden die Tabellenregeln aushebeln; auf audit_log zählt nur das,
+# was unten gewährt wird.
+revoke_if_granted "REVOKE ALL PRIVILEGES ON \`${DB_NAME}\`.* FROM ${grantee}" "$@"
+revoke_if_granted "REVOKE ALL PRIVILEGES ON \`${DB_NAME}\`.\`audit_log\` FROM ${grantee}" "$@"
+
 {
-	# Rechte auf Datenbankebene würden die Tabellenregeln aushebeln: zurücknehmen, falls vorhanden.
-	run_sql "SELECT COUNT(*) FROM information_schema.SCHEMA_PRIVILEGES WHERE GRANTEE = \"${grantee}\" AND TABLE_SCHEMA = '${DB_NAME}'" "$@" | {
-		read -r count
-		if [ "${count:-0}" -gt 0 ]; then
-			echo "REVOKE ALL PRIVILEGES ON \`${DB_NAME}\`.* FROM ${grantee};"
-		fi
-	}
-	# Auf audit_log darf nur SELECT/INSERT übrig bleiben (UPDATE/DELETE zurücknehmen, falls vorhanden).
-	run_sql "SELECT PRIVILEGE_TYPE FROM information_schema.TABLE_PRIVILEGES WHERE GRANTEE = \"${grantee}\" AND TABLE_SCHEMA = '${DB_NAME}' AND TABLE_NAME = 'audit_log' AND PRIVILEGE_TYPE NOT IN ('SELECT', 'INSERT')" "$@" |
-		while IFS= read -r privilege; do
-			echo "REVOKE ${privilege} ON \`${DB_NAME}\`.\`audit_log\` FROM ${grantee};"
-		done
 	run_sql "SELECT table_name FROM information_schema.tables WHERE table_schema = '${DB_NAME}' AND table_type = 'BASE TABLE' ORDER BY table_name" "$@" |
 		while IFS= read -r table; do
 			case "$table" in
@@ -88,8 +98,7 @@ grantee="'${APP_USER}'@'%'"
 				;;
 			esac
 		done
-	echo "FLUSH PRIVILEGES;"
 } >"$sql"
 
 mariadb "$@" --database="$DB_NAME" <"$sql"
-echo "sync-grants: Rechte von ${APP_USER} auf ${DB_NAME} gesetzt ($(grep -c '^GRANT' "$sql") Tabellen)"
+echo "sync-grants: Rechte von ${APP_USER} auf ${DB_NAME} gesetzt ($(grep -c "^GRANT" "$sql") Tabellen)"
