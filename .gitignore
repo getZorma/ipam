@@ -19,6 +19,7 @@ dist/
 /blob-report/
 /playwright/.cache/
 /.depcruise/
+/.vitest/
 
 # env files (nur .env.example wird versioniert)
 .env
