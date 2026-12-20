@@ -33,7 +33,6 @@ export function LoginForm({
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
-  const [email, setEmail] = useState('');
   /** Microsoft-Modus: Passwortfeld entfällt, Absenden leitet zu Entra. */
   const [sso, setSso] = useState(false);
   /** Ausdrücklich Passwort-Login gewählt (z. B. lokales Notfallkonto in einer Entra-Domain). */
@@ -42,9 +41,10 @@ export function LoginForm({
   const hinted = (value: string) =>
     entraEnabled && !forceLocal && matchesDomainHint(value, entraDomainHints);
 
+  // Das Feld bleibt unkontrolliert (wie das Passwortfeld): Eingaben vor der Hydration gehen so
+  // nicht verloren. Während des Tippens wird der Microsoft-Modus nur verlassen, nie betreten –
+  // sonst springt das Formular mitten im Wort; betreten wird er beim Verlassen des Feldes.
   function onEmailChange(value: string) {
-    setEmail(value);
-    // Während des Tippens nur verlassen, nie betreten – sonst springt das Formular mitten im Wort.
     if (sso && !hinted(value)) setSso(false);
   }
 
@@ -135,9 +135,8 @@ export function LoginForm({
             autoFocus
             disabled={pending}
             aria-invalid={error ? true : undefined}
-            value={email}
             onChange={(event) => onEmailChange(event.target.value)}
-            onBlur={() => setSso(hinted(email))}
+            onBlur={(event) => setSso(hinted(event.target.value))}
           />
         </div>
 
