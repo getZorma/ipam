@@ -134,7 +134,7 @@ describe.skipIf(!reachable)('Entra optional', () => {
     expect(row!.clientSecretEnc).not.toContain('super-geheimes');
     const entries = await auditActions('auth.provider.changed');
     expect(JSON.stringify(entries)).not.toContain('super-geheimes');
-    expect(entries.at(-1)!.diff).toMatchObject({ clientSecret: 'changed' });
+    expect(entries.at(-1)!.diff).toMatchObject({ clientSecretChanged: true });
 
     const dto = await entraService.getProvider(superadmin);
     expect(dto).toMatchObject({ configured: true, enabled: true, hasClientSecret: true });
