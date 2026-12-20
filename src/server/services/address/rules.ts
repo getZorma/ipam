@@ -164,15 +164,18 @@ function customerDto(
 ): AddressCustomerDto {
   const { address } = record;
   const ownCustomers = customerIdsOf(actor);
+  // Gateway-Zeilen tragen den Routernamen als Hostname. Kunden sehen Gateways nur mit Adresse,
+  // Rolle, Gruppe und Standardroute (gatewayCustomerDtoSchema) – das Gerät bleibt intern.
+  const internal = address.status === 'gateway';
   return {
     id: address.id,
     networkId: address.prefixId,
     family: address.family,
     address: address.addressText,
     status: address.status,
-    hostname: address.hostname,
-    description: address.description,
-    mac: address.mac,
+    hostname: internal ? null : address.hostname,
+    description: internal ? null : address.description,
+    mac: internal ? null : address.mac,
     gatewayRole: record.gatewayRole,
     locked: isLockedFor(actor, record, ctx),
     assigned: address.customerId != null && ownCustomers.includes(address.customerId),

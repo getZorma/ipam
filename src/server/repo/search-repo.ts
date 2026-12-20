@@ -5,6 +5,7 @@
 import 'server-only';
 import { type SQL, and, asc, desc, eq, gte, isNull, or, sql } from 'drizzle-orm';
 import type { Visibility } from '../authz/visibility';
+import type { AddressStatus } from '../contracts/enums';
 import type { DbOrTx } from '../db/client';
 import { customers, ipAddresses, prefixes, sites, users, vlans } from '../db/schema';
 import {
@@ -33,10 +34,12 @@ const addressSelect = {
   description: ipAddresses.description,
   mac: ipAddresses.mac,
   prefixId: ipAddresses.prefixId,
+  status: ipAddresses.status,
 };
 export type AddressHitRow = {
   id: number;
   addressText: string;
+  status: AddressStatus;
   hostname: string | null;
   description: string | null;
   mac: string | null;
