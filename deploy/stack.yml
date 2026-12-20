@@ -1,0 +1,429 @@
+# Zorma IPAM – Docker Stack für Swarm (AP-B5). Stack-Name: `ipam`.
+#
+#   docker stack deploy --detach=false --with-registry-auth -c stack.yml ipam
+#
+# Eingesetzt wird die Datei von `ipamctl` (Updater-Image, /bundle/stack.yml) – nicht von Hand.
+# `ipamctl` setzt die Variablen aus <IPAM_HOME>/config/ipam.env und aus dem signierten Manifest
+# (Image-Referenzen mit Digest). Die vollständige Liste steht in docs/betrieb/stack.md.
+#
+#   Pflicht (ohne Vorgabe, `docker stack config` bricht sonst ab):
+#     IPAM_VERSION          Release-Version (Namensbestandteil der unveränderlichen Docker-Configs)
+#     IPAM_IMAGE_APP / _UPDATER / _PROXY / _MARIADB     Image-Referenzen (Manifest: mit @sha256:)
+#     IPAM_HOME             Host-Verzeichnis (config/, state/, backups/)
+#     IPAM_DOMAIN           Hostname der Installation, z. B. ipam.example.com
+#     BASE_URL              öffentliche URL, z. B. https://ipam.example.com
+#
+# Dienste und Netze:
+#   proxy    Caddy, Ports 80/443 im Modus `host` (echte Client-IP), blockt /api/health/* von außen
+#   app      Next.js, ohne Docker-Socket, read-only, non-root
+#   mariadb  Datenbank (Volume db_data, gepinnt per Node-Label ipam.db=true)
+#   updater  Updater-API mit Docker-Socket – nur im internen Netz updater_net erreichbar
+#   backup   Backup-Zeitplan (Updater-Image, `ipamctl backup-scheduler`), ohne Docker-Socket
+#
+#   edge_net     proxy ⇄ app (und Ausgang ins Internet für ACME, SMTP, Entra)
+#   db_net       app, mariadb, backup – intern, kein Ausgang
+#   updater_net  app ⇄ updater – intern, verschlüsselt, kein Ausgang
+#
+# Migrationen laufen nie als Dienst, sondern als einmaliger Swarm-Job von `ipamctl`.
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: '10m'
+    max-file: '5'
+
+x-secret-defaults: &secret-defaults
+  mode: 0400
+
+services:
+  proxy:
+    image: ${IPAM_IMAGE_PROXY:?IPAM_IMAGE_PROXY fehlt}
+    networks: [edge_net]
+    ports:
+      - { target: 80, published: '${IPAM_HTTP_PORT:-80}', protocol: tcp, mode: host }
+      - { target: 443, published: '${IPAM_HTTPS_PORT:-443}', protocol: tcp, mode: host }
+      - { target: 443, published: '${IPAM_HTTPS_PORT:-443}', protocol: udp, mode: host }
+    environment:
+      IPAM_DOMAIN: ${IPAM_DOMAIN:?IPAM_DOMAIN fehlt}
+      TLS_MODE: ${TLS_MODE:-acme}
+      ACME_EMAIL: ${ACME_EMAIL:-}
+    configs:
+      - source: caddyfile
+        target: /etc/caddy/Caddyfile
+        mode: 0444
+    secrets:
+      - source: tls_cert
+        target: tls_cert
+        <<: *secret-defaults
+      - source: tls_key
+        target: tls_key
+        <<: *secret-defaults
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    init: true
+    healthcheck:
+      test:
+        ['CMD', 'wget', '--quiet', '--output-document=/dev/null', 'http://127.0.0.1:8081/healthz']
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    logging: *logging
+    deploy:
+      mode: replicated
+      replicas: 1
+      # Host-Ports lassen kein start-first zu (der alte Task hält Port 80/443 belegt).
+      update_config: { order: stop-first, parallelism: 1, failure_action: rollback, monitor: 15s }
+      rollback_config: { order: stop-first }
+      restart_policy: { condition: any, delay: 5s }
+
+  app:
+    image: ${IPAM_IMAGE_APP:?IPAM_IMAGE_APP fehlt}
+    networks: [edge_net, db_net, updater_net]
+    user: '10001:10001'
+    environment:
+      NODE_ENV: production
+      BASE_URL: ${BASE_URL:?BASE_URL fehlt}
+      TRUST_PROXY_HOPS: ${TRUST_PROXY_HOPS:-1}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      # Datenbank – nur der DML-Benutzer; Migrationen laufen im Job mit ipam_migrate
+      DB_HOST: mariadb
+      DB_PORT: '3306'
+      DB_NAME: ${DB_NAME:-ipam}
+      DB_USER: ${DB_USER:-ipam_app}
+      DB_PASSWORD_FILE: /run/secrets/db_app_password
+      DB_POOL_SIZE: ${DB_POOL_SIZE:-10}
+      # Schlüsselmaterial
+      APP_SECRET_KEY_FILE: /run/secrets/app_secret_key
+      APP_ENCRYPTION_KEY_FILE: /run/secrets/app_encryption_key
+      # Sitzungen und Anmeldung (2FA und Entra werden in der App konfiguriert)
+      SESSION_IDLE_HOURS: ${SESSION_IDLE_HOURS:-8}
+      SESSION_ABSOLUTE_HOURS: ${SESSION_ABSOLUTE_HOURS:-168}
+      SESSION_ENTRA_ABSOLUTE_HOURS: ${SESSION_ENTRA_ABSOLUTE_HOURS:-12}
+      AUTH_PASSWORD_MIN_LENGTH: ${AUTH_PASSWORD_MIN_LENGTH:-12}
+      AUTH_HIBP_CHECK: ${AUTH_HIBP_CHECK:-false}
+      # Entra ID (optional): leer = nur lokaler Login. Erstbefüllung von auth_providers.
+      ENTRA_TENANT_ID: ${ENTRA_TENANT_ID:-}
+      ENTRA_CLIENT_ID: ${ENTRA_CLIENT_ID:-}
+      ENTRA_CLIENT_SECRET_FILE: /run/secrets/entra_client_secret
+      ENTRA_JIT_DEFAULT_ROLE: ${ENTRA_JIT_DEFAULT_ROLE:-}
+      ENTRA_DOMAIN_HINTS: ${ENTRA_DOMAIN_HINTS:-}
+      # Mail (SMTP_SECURITY = none | starttls | tls); ohne SMTP_HOST werden Links angezeigt
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD_FILE: /run/secrets/smtp_password
+      SMTP_FROM: ${SMTP_FROM:-}
+      SMTP_SECURITY: ${SMTP_SECURITY:-starttls}
+      # Updater (nur über das interne Netz)
+      UPDATE_CHANNEL: ${UPDATE_CHANNEL:-stable}
+      UPDATE_CHECK_ENABLED: ${UPDATE_CHECK_ENABLED:-true}
+      UPDATE_MANIFEST_BASE_URL: ${UPDATE_MANIFEST_BASE_URL:-https://github.com/getZorma/ipam/releases}
+      UPDATER_URL: http://updater:9000
+      UPDATER_TOKEN_FILE: /run/secrets/updater_token
+      AUDIT_RETENTION_DAYS: ${AUDIT_RETENTION_DAYS:-365}
+    secrets:
+      - source: db_app_password
+        target: db_app_password
+        uid: '10001'
+        gid: '10001'
+        <<: *secret-defaults
+      - source: app_secret_key
+        target: app_secret_key
+        uid: '10001'
+        gid: '10001'
+        <<: *secret-defaults
+      - source: app_encryption_key
+        target: app_encryption_key
+        uid: '10001'
+        gid: '10001'
+        <<: *secret-defaults
+      - source: updater_token
+        target: updater_token
+        uid: '10001'
+        gid: '10001'
+        <<: *secret-defaults
+      - source: smtp_password
+        target: smtp_password
+        uid: '10001'
+        gid: '10001'
+        <<: *secret-defaults
+      - source: entra_client_secret
+        target: entra_client_secret
+        uid: '10001'
+        gid: '10001'
+        <<: *secret-defaults
+    volumes:
+      # Read-only-Wurzel: schreibbar sind nur /tmp und der Next-Cache (flüchtig, je Container).
+      - { type: tmpfs, target: /tmp, tmpfs: { size: 134217728 } }
+      - { type: tmpfs, target: /app/.next/cache, tmpfs: { size: 268435456 } }
+    read_only: true
+    cap_drop: [ALL]
+    init: true
+    healthcheck:
+      test: ['CMD', 'node', 'scripts/healthcheck.mjs']
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    logging: *logging
+    deploy:
+      mode: replicated
+      replicas: ${APP_REPLICAS:-1}
+      # Rolling Update ohne Unterbrechung: neuer Task startet und wird gesund, bevor der alte endet.
+      update_config:
+        order: start-first
+        parallelism: 1
+        delay: 10s
+        monitor: 30s
+        failure_action: rollback
+      rollback_config:
+        order: start-first
+        parallelism: 1
+      restart_policy: { condition: on-failure, delay: 5s }
+
+  mariadb:
+    image: ${IPAM_IMAGE_MARIADB:?IPAM_IMAGE_MARIADB fehlt}
+    networks: [db_net]
+    environment:
+      TZ: UTC
+      MARIADB_ROOT_PASSWORD_FILE: /run/secrets/db_root_password
+      MARIADB_DATABASE: ${DB_NAME:-ipam}
+      MARIADB_AUTO_UPGRADE: '1'
+      MARIADB_INITDB_SKIP_TZINFO: '1'
+    configs:
+      - source: mariadb_cnf
+        target: /etc/mysql/conf.d/ipam.cnf
+        mode: 0444
+      - source: mariadb_init_users
+        target: /docker-entrypoint-initdb.d/10-ipam-users.sh
+        uid: '999'
+        gid: '999'
+        mode: 0555
+    secrets:
+      - source: db_root_password
+        target: db_root_password
+        uid: '999'
+        gid: '999'
+        <<: *secret-defaults
+      - source: db_app_password
+        target: db_app_password
+        uid: '999'
+        gid: '999'
+        <<: *secret-defaults
+      - source: db_migrate_password
+        target: db_migrate_password
+        uid: '999'
+        gid: '999'
+        <<: *secret-defaults
+    volumes:
+      - db_data:/var/lib/mysql
+    healthcheck:
+      test: ['CMD', 'healthcheck.sh', '--connect', '--innodb_initialized']
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+    stop_grace_period: 2m
+    logging: *logging
+    deploy:
+      mode: replicated
+      replicas: 1
+      placement:
+        constraints: ['node.labels.ipam.db == true']
+      # Eine Datenbank darf nie zweimal auf demselben Volume laufen.
+      update_config: { order: stop-first, parallelism: 1, failure_action: rollback, monitor: 30s }
+      rollback_config: { order: stop-first }
+      restart_policy: { condition: any, delay: 5s }
+
+  updater:
+    image: ${IPAM_IMAGE_UPDATER:?IPAM_IMAGE_UPDATER fehlt}
+    command: ['serve', '--listen', '0.0.0.0:9000']
+    networks: [updater_net]
+    environment:
+      IPAM_HOME: ${IPAM_HOME:?IPAM_HOME fehlt}
+      UPDATE_CHANNEL: ${UPDATE_CHANNEL:-stable}
+      UPDATE_MANIFEST_BASE_URL: ${UPDATE_MANIFEST_BASE_URL:-https://github.com/getZorma/ipam/releases}
+      UPDATER_TOKEN_FILE: /run/secrets/updater_token
+      BACKUP_RETENTION_DAILY: ${BACKUP_RETENTION_DAILY:-14}
+      BACKUP_RETENTION_WEEKLY: ${BACKUP_RETENTION_WEEKLY:-8}
+      BACKUP_AGE_RECIPIENTS: ${BACKUP_AGE_RECIPIENTS:-}
+      DOCKER_CONFIG: /tmp/.docker
+    secrets:
+      - source: updater_token
+        target: updater_token
+        <<: *secret-defaults
+    volumes:
+      - { type: bind, source: /var/run/docker.sock, target: /var/run/docker.sock }
+      # Gleicher Pfad im Container wie auf dem Host: Jobs erhalten dieselben Quellpfade.
+      - { type: bind, source: '${IPAM_HOME}/state', target: '${IPAM_HOME}/state' }
+      - {
+          type: bind,
+          source: '${IPAM_HOME}/backups',
+          target: '${IPAM_HOME}/backups',
+          read_only: true,
+        }
+      - {
+          type: bind,
+          source: '${IPAM_HOME}/config',
+          target: '${IPAM_HOME}/config',
+          read_only: true,
+        }
+      - { type: tmpfs, target: /tmp, tmpfs: { size: 134217728 } }
+    read_only: true
+    cap_drop: [ALL]
+    init: true
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "require('net').connect(9000,'127.0.0.1').on('connect',()=>process.exit(0)).on('error',()=>process.exit(1))"
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    logging: *logging
+    deploy:
+      mode: replicated
+      replicas: 1
+      placement:
+        constraints: ['node.role == manager']
+      update_config: { order: stop-first, parallelism: 1, failure_action: rollback, monitor: 15s }
+      rollback_config: { order: stop-first }
+      restart_policy: { condition: any, delay: 5s }
+
+  # Einmaliger Job (läuft bei jedem Deploy, dessen Updater-Image sich ändert, also bei jedem Release):
+  # setzt die Tabellenrechte von ipam_app (audit_log nur SELECT, INSERT). Läuft als ipam_migrate
+  # (GRANT OPTION auf ipam.*), braucht also kein Root-Passwort. Wiederholt sich, bis die DB bereit ist.
+  dbgrants:
+    image: ${IPAM_IMAGE_UPDATER:?IPAM_IMAGE_UPDATER fehlt}
+    entrypoint: ['sh', '/bundle/mariadb/sync-grants.sh']
+    networks: [db_net]
+    environment:
+      DB_HOST: mariadb
+      DB_PORT: '3306'
+      DB_NAME: ${DB_NAME:-ipam}
+      DB_APP_USER: ${DB_USER:-ipam_app}
+      DB_ADMIN_USER: ${DB_MIGRATE_USER:-ipam_migrate}
+      DB_ADMIN_PASSWORD_FILE: /run/secrets/db_migrate_password
+    secrets:
+      - source: db_migrate_password
+        target: db_migrate_password
+        <<: *secret-defaults
+    volumes:
+      - { type: tmpfs, target: /tmp, tmpfs: { size: 16777216 } }
+    read_only: true
+    cap_drop: [ALL]
+    logging: *logging
+    deploy:
+      mode: replicated-job
+      restart_policy: { condition: on-failure, delay: 5s }
+
+  backup:
+    image: ${IPAM_IMAGE_UPDATER:?IPAM_IMAGE_UPDATER fehlt}
+    command: ['backup-scheduler']
+    networks: [db_net]
+    environment:
+      IPAM_HOME: ${IPAM_HOME:?IPAM_HOME fehlt}
+      DB_HOST: mariadb
+      DB_PORT: '3306'
+      DB_NAME: ${DB_NAME:-ipam}
+      DB_MIGRATE_USER: ${DB_MIGRATE_USER:-ipam_migrate}
+      DB_MIGRATE_PASSWORD_FILE: /run/secrets/db_migrate_password
+      BACKUP_CRON: ${BACKUP_CRON:-0 2 * * *}
+      BACKUP_RETENTION_DAILY: ${BACKUP_RETENTION_DAILY:-14}
+      BACKUP_RETENTION_WEEKLY: ${BACKUP_RETENTION_WEEKLY:-8}
+      BACKUP_AGE_RECIPIENTS: ${BACKUP_AGE_RECIPIENTS:-}
+      AUDIT_RETENTION_DAYS: ${AUDIT_RETENTION_DAYS:-365}
+      TZ: UTC
+    secrets:
+      - source: db_migrate_password
+        target: db_migrate_password
+        <<: *secret-defaults
+    volumes:
+      # Kein Docker-Socket: nur Dumps schreiben und den Zustand lesen.
+      - { type: bind, source: '${IPAM_HOME}/backups', target: '${IPAM_HOME}/backups' }
+      - { type: bind, source: '${IPAM_HOME}/state', target: '${IPAM_HOME}/state', read_only: true }
+      - { type: tmpfs, target: /tmp, tmpfs: { size: 268435456 } }
+    read_only: true
+    cap_drop: [ALL]
+    init: true
+    logging: *logging
+    deploy:
+      mode: replicated
+      replicas: 1
+      # Backups liegen auf dem Manager (Bind-Mount unter IPAM_HOME).
+      placement:
+        constraints: ['node.role == manager']
+      update_config: { order: stop-first, parallelism: 1, failure_action: rollback, monitor: 15s }
+      rollback_config: { order: stop-first }
+      restart_policy: { condition: any, delay: 30s }
+
+networks:
+  edge_net:
+    driver: overlay
+  db_net:
+    driver: overlay
+    internal: true
+  updater_net:
+    driver: overlay
+    internal: true
+    driver_opts:
+      encrypted: 'true'
+
+volumes:
+  db_data:
+  caddy_data:
+  caddy_config:
+
+# Docker-Configs sind unveränderlich; der Name trägt deshalb die Release-Version.
+configs:
+  caddyfile:
+    name: ipam_caddyfile_${IPAM_VERSION:?IPAM_VERSION fehlt}
+    file: ./caddy/Caddyfile
+  mariadb_cnf:
+    name: ipam_mariadb_cnf_${IPAM_VERSION}
+    file: ./mariadb/ipam.cnf
+  mariadb_init_users:
+    name: ipam_mariadb_init_users_${IPAM_VERSION}
+    file: ./mariadb/init/10-ipam-users.sh
+
+# Secrets legt `setup.sh` einmalig an (docker secret create); die Namen tragen eine Version für
+# die Rotation: ipam_<name>_<IPAM_SECRETS_VERSION>. Optionale Werte (SMTP, Entra, TLS-Zertifikat)
+# sind ohne Inhalt ein einzelner Zeilenumbruch – die App liest sie getrimmt als „nicht gesetzt“.
+secrets:
+  db_root_password:
+    external: true
+    name: ipam_db_root_password_${IPAM_SECRETS_VERSION:-v1}
+  db_app_password:
+    external: true
+    name: ipam_db_app_password_${IPAM_SECRETS_VERSION:-v1}
+  db_migrate_password:
+    external: true
+    name: ipam_db_migrate_password_${IPAM_SECRETS_VERSION:-v1}
+  app_secret_key:
+    external: true
+    name: ipam_app_secret_key_${IPAM_SECRETS_VERSION:-v1}
+  app_encryption_key:
+    external: true
+    name: ipam_app_encryption_key_${IPAM_SECRETS_VERSION:-v1}
+  updater_token:
+    external: true
+    name: ipam_updater_token_${IPAM_SECRETS_VERSION:-v1}
+  smtp_password:
+    external: true
+    name: ipam_smtp_password_${IPAM_SECRETS_VERSION:-v1}
+  entra_client_secret:
+    external: true
+    name: ipam_entra_client_secret_${IPAM_SECRETS_VERSION:-v1}
+  tls_cert:
+    external: true
+    name: ipam_tls_cert_${IPAM_SECRETS_VERSION:-v1}
+  tls_key:
+    external: true
+    name: ipam_tls_key_${IPAM_SECRETS_VERSION:-v1}

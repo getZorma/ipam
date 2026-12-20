@@ -32,9 +32,11 @@ import { UPDATER_VERSION } from './version';
 
 export { UPDATER_VERSION };
 
-/** Zusätzlich zu `IPAMCTL_COMMANDS` (Vertrag): Audit-Löschlauf (Koordinator-Entscheidung 5.1/4). */
+/** `audit-purge` steht inzwischen im Vertrag; bleibt als Export für die Tests erhalten. */
 export const EXTRA_COMMANDS = ['audit-purge'] as const;
-const ALL_COMMANDS: readonly string[] = [...IPAMCTL_COMMANDS, ...EXTRA_COMMANDS];
+const ALL_COMMANDS: readonly string[] = [
+  ...new Set<string>([...IPAMCTL_COMMANDS, ...EXTRA_COMMANDS]),
+];
 
 const OPTIONS = {
   'ipam-home': { type: 'string' },
@@ -54,7 +56,9 @@ const OPTIONS = {
   help: { type: 'boolean', short: 'h', default: false },
 } as const;
 
-type Values = ReturnType<typeof parseArgs<{ options: typeof OPTIONS; allowPositionals: true }>>['values'];
+type Values = ReturnType<
+  typeof parseArgs<{ options: typeof OPTIONS; allowPositionals: true }>
+>['values'];
 
 export interface CliIo {
   out: (line: string) => void;
@@ -84,13 +88,16 @@ function usage(): string {
 }
 
 function cliRequester(env: NodeJS.ProcessEnv, via: RequestedBy['via'] = 'cli'): RequestedBy {
-  const user = env.SUDO_USER || env.USER || (() => {
-    try {
-      return os.userInfo().username;
-    } catch {
-      return 'ipamctl';
-    }
-  })();
+  const user =
+    env.SUDO_USER ||
+    env.USER ||
+    (() => {
+      try {
+        return os.userInfo().username;
+      } catch {
+        return 'ipamctl';
+      }
+    })();
   return { via, userId: null, label: String(user).slice(0, 255) };
 }
 
@@ -119,12 +126,14 @@ function formatEvent(e: JournalEvent): string {
 }
 
 async function readManifestFiles(values: Values): Promise<{ manifest: string; signature: string }> {
-  if (!values.manifest || !values.signature) throw new UsageError('--manifest und --signature sind erforderlich');
+  if (!values.manifest || !values.signature)
+    throw new UsageError('--manifest und --signature sind erforderlich');
   const bytes = await readFile(values.manifest).catch(() => {
     throw new UsageError(`Manifest nicht lesbar: ${values.manifest}`);
   });
   const manifest = bytes.toString('utf8');
-  if (!Buffer.from(manifest, 'utf8').equals(bytes)) throw new UsageError('Manifest ist kein gültiges UTF-8');
+  if (!Buffer.from(manifest, 'utf8').equals(bytes))
+    throw new UsageError('Manifest ist kein gültiges UTF-8');
   const signature = (
     await readFile(values.signature, 'utf8').catch(() => {
       throw new UsageError(`Signatur nicht lesbar: ${values.signature}`);
@@ -156,7 +165,9 @@ class Cli {
       const jobId = await prepareJob(deps, request, image);
       const result = await runJob(deps, jobId, { sink: (e) => this.print(e) });
       if (result.handoff) {
-        this.io.err('Job braucht Netzanbindung – inline nicht fortsetzbar; `ipamctl job-run` im Stack-Netz ausführen');
+        this.io.err(
+          'Job braucht Netzanbindung – inline nicht fortsetzbar; `ipamctl job-run` im Stack-Netz ausführen',
+        );
         return IPAMCTL_EXIT.ERROR;
       }
       return result.exitCode;
@@ -166,7 +177,13 @@ class Cli {
     try {
       await launchJobService(deps, jobId);
     } catch (error) {
-      await abandonJob(deps, jobId, request.kind, request, `Job konnte nicht gestartet werden: ${errorMessage(error)}`);
+      await abandonJob(
+        deps,
+        jobId,
+        request.kind,
+        request,
+        `Job konnte nicht gestartet werden: ${errorMessage(error)}`,
+      );
     }
     if (!this.values.json) this.io.err(`Job ${jobId} gestartet (Swarm-Job ipam-job-${jobId})`);
     return followJob(deps, jobId, { onEvent: (e) => this.print(e) });
@@ -176,7 +193,8 @@ class Cli {
     const { deps, values } = this;
     const { manifest, signature } = await readManifestFiles(values);
     const current = await readCurrent(deps.paths);
-    if (kind === 'update' && !current) throw new UsageError('Keine Installation gefunden – zuerst `install` ausführen');
+    if (kind === 'update' && !current)
+      throw new UsageError('Keine Installation gefunden – zuerst `install` ausführen');
     const outcome = verifyManifest({
       manifestRaw: manifest,
       signature,
@@ -190,7 +208,10 @@ class Cli {
       if (outcome.code === 'version_not_newer' && current) {
         const peek = JSON.parse(manifest) as { version?: string };
         if (peek.version && compareVersions(peek.version, current.version) === 0) {
-          this.result({ ok: true, noop: true, version: current.version }, `Version ${current.version} ist bereits installiert`);
+          this.result(
+            { ok: true, noop: true, version: current.version },
+            `Version ${current.version} ist bereits installiert`,
+          );
           return IPAMCTL_EXIT.NOOP;
         }
       }
@@ -199,7 +220,10 @@ class Cli {
     }
     if (kind === 'install' && current) {
       if (current.version === outcome.manifest.version) {
-        this.result({ ok: true, noop: true, version: current.version }, `Version ${current.version} ist bereits installiert`);
+        this.result(
+          { ok: true, noop: true, version: current.version },
+          `Version ${current.version} ist bereits installiert`,
+        );
         return IPAMCTL_EXIT.NOOP;
       }
       throw new UsageError(`Bereits installiert (${current.version}) – \`update\` verwenden`);
@@ -211,13 +235,27 @@ class Cli {
     }
     if (values['dry-run']) {
       this.result(
-        { ok: true, dryRun: true, kind, from: current?.version ?? null, to: outcome.manifest.version, plan: kind === 'update' ? 'update' : 'install', keyId: outcome.keyId },
+        {
+          ok: true,
+          dryRun: true,
+          kind,
+          from: current?.version ?? null,
+          to: outcome.manifest.version,
+          plan: kind === 'update' ? 'update' : 'install',
+          keyId: outcome.keyId,
+        },
         `Preflight ok: ${kind} ${current?.version ?? '–'} → ${outcome.manifest.version} (Schlüssel ${outcome.keyId})`,
       );
       return IPAMCTL_EXIT.OK;
     }
     return this.execute(
-      { kind, requestedBy: cliRequester(this.env), manifest, signature, createdAt: deps.now().toISOString() },
+      {
+        kind,
+        requestedBy: cliRequester(this.env),
+        manifest,
+        signature,
+        createdAt: deps.now().toISOString(),
+      },
       outcome.manifest.images.updater,
     );
   }
@@ -228,18 +266,31 @@ class Cli {
     const expected = this.values['expected-previous'] ?? null;
     if (this.values['dry-run']) {
       const status = await new UpdaterCore(this.deps).status();
-      this.result({ ok: status.rollback.available, ...status.rollback, previousVersion: status.previousVersion }, `Rollback ${status.rollback.available ? 'möglich' : 'nicht möglich'}: ${status.previousVersion ?? '–'} (${status.rollback.method ?? '–'})`);
+      this.result(
+        {
+          ok: status.rollback.available,
+          ...status.rollback,
+          previousVersion: status.previousVersion,
+        },
+        `Rollback ${status.rollback.available ? 'möglich' : 'nicht möglich'}: ${status.previousVersion ?? '–'} (${status.rollback.method ?? '–'})`,
+      );
       return status.rollback.available ? IPAMCTL_EXIT.OK : IPAMCTL_EXIT.USAGE;
     }
     return this.execute(
-      { kind: 'rollback', requestedBy: cliRequester(this.env), expectedPreviousVersion: expected, createdAt: this.deps.now().toISOString() },
+      {
+        kind: 'rollback',
+        requestedBy: cliRequester(this.env),
+        expectedPreviousVersion: expected,
+        createdAt: this.deps.now().toISOString(),
+      },
       current.images.updater,
     );
   }
 
   async backup(): Promise<number> {
     const kind = this.values.kind ?? 'manual';
-    if (kind !== 'manual' && kind !== 'scheduled') throw new UsageError('--kind muss manual oder scheduled sein');
+    if (kind !== 'manual' && kind !== 'scheduled')
+      throw new UsageError('--kind muss manual oder scheduled sein');
     const current = await readCurrent(this.deps.paths);
     if (!current) throw new UsageError('Keine Installation gefunden');
     if (this.values['dry-run']) {
@@ -247,7 +298,11 @@ class Cli {
       return IPAMCTL_EXIT.OK;
     }
     return this.execute(
-      { kind: 'backup', requestedBy: cliRequester(this.env, kind === 'scheduled' ? 'scheduler' : 'cli'), createdAt: this.deps.now().toISOString() },
+      {
+        kind: 'backup',
+        requestedBy: cliRequester(this.env, kind === 'scheduled' ? 'scheduler' : 'cli'),
+        createdAt: this.deps.now().toISOString(),
+      },
       current.images.updater,
     );
   }
@@ -259,11 +314,20 @@ class Cli {
     if (!current) throw new UsageError('Keine Installation gefunden');
     const identity = this.values.identity ? path.resolve(this.values.identity) : null;
     if (this.values['dry-run']) {
-      this.result({ ok: true, dryRun: true, file: name }, `Preflight: Restore von ${name} würde gestartet`);
+      this.result(
+        { ok: true, dryRun: true, file: name },
+        `Preflight: Restore von ${name} würde gestartet`,
+      );
       return IPAMCTL_EXIT.OK;
     }
     return this.execute(
-      { kind: 'restore', requestedBy: cliRequester(this.env), file: name, identityFile: identity, createdAt: this.deps.now().toISOString() },
+      {
+        kind: 'restore',
+        requestedBy: cliRequester(this.env),
+        file: name,
+        identityFile: identity,
+        createdAt: this.deps.now().toISOString(),
+      },
       current.images.updater,
     );
   }
@@ -290,7 +354,9 @@ class Cli {
   async verifyManifestCommand(): Promise<number> {
     const { manifest, signature } = await readManifestFiles(this.values);
     const currentVersion = this.values['current-version'];
-    const current = currentVersion ? { version: currentVersion, channel: this.deps.config.channel } : await readCurrent(this.deps.paths).catch(() => null);
+    const current = currentVersion
+      ? { version: currentVersion, channel: this.deps.config.channel }
+      : await readCurrent(this.deps.paths).catch(() => null);
     const outcome = verifyManifest({
       manifestRaw: manifest,
       signature,
@@ -299,12 +365,24 @@ class Cli {
       now: this.deps.now(),
     });
     if (!outcome.ok) {
-      this.result({ ok: false, code: outcome.code, message: outcome.message }, `Abgelehnt (${outcome.code}): ${outcome.message}`);
+      this.result(
+        { ok: false, code: outcome.code, message: outcome.message },
+        `Abgelehnt (${outcome.code}): ${outcome.message}`,
+      );
       return IPAMCTL_EXIT.MANIFEST_REJECTED;
     }
     const m = outcome.manifest;
     this.result(
-      { ok: true, version: m.version, channel: m.channel, keyId: outcome.keyId, sha256: outcome.sha256, contract: m.db.contract, reversible: m.db.reversible, securityFix: m.securityFix },
+      {
+        ok: true,
+        version: m.version,
+        channel: m.channel,
+        keyId: outcome.keyId,
+        sha256: outcome.sha256,
+        contract: m.db.contract,
+        reversible: m.db.reversible,
+        securityFix: m.securityFix,
+      },
       `Manifest gültig: ${m.version} (${m.channel}), signiert mit ${outcome.keyId}, sha256 ${outcome.sha256}`,
     );
     return IPAMCTL_EXIT.OK;
@@ -316,7 +394,8 @@ class Cli {
     const listen = this.values.listen ?? deps.config.listen;
     const m = /^(.*):(\d{1,5})$/.exec(listen);
     if (!m) throw new UsageError('--listen erwartet <adresse>:<port>');
-    const log = (line: string) => this.io.err(JSON.stringify({ ts: new Date().toISOString(), msg: redact(line) }));
+    const log = (line: string) =>
+      this.io.err(JSON.stringify({ ts: new Date().toISOString(), msg: redact(line) }));
     const server = createUpdaterServer({ api: new UpdaterCore(deps), secret, log });
 
     // Aufsicht: abgebrochene/übergebene Jobs fortsetzen (z. B. nach Neustart des Updaters).
@@ -354,7 +433,9 @@ class Cli {
     process.once('SIGTERM', stop);
     process.once('SIGINT', stop);
     const log: Logger = (level, message, extra) =>
-      this.io.err(JSON.stringify({ ts: new Date().toISOString(), level, msg: redact(message), ...extra }));
+      this.io.err(
+        JSON.stringify({ ts: new Date().toISOString(), level, msg: redact(message), ...extra }),
+      );
     const deps: Deps = {
       ...this.deps,
       sleep: (ms) => delay(ms, undefined, { signal: controller.signal }).catch(() => {}),
@@ -366,17 +447,27 @@ class Cli {
   async auditPurgeCommand(): Promise<number> {
     const raw = this.values.days;
     const days = raw === undefined ? this.deps.config.auditRetentionDays : Number(raw);
-    if (!Number.isInteger(days) || days < 0) throw new UsageError('--days muss eine ganze Zahl ≥ 0 sein');
+    if (!Number.isInteger(days) || days < 0)
+      throw new UsageError('--days muss eine ganze Zahl ≥ 0 sein');
     if (days === 0) {
-      this.result({ ok: true, noop: true, deleted: 0 }, 'AUDIT_RETENTION_DAYS = 0 – Audit-Log wird unbegrenzt aufbewahrt');
+      this.result(
+        { ok: true, noop: true, deleted: 0 },
+        'AUDIT_RETENTION_DAYS = 0 – Audit-Log wird unbegrenzt aufbewahrt',
+      );
       return IPAMCTL_EXIT.NOOP;
     }
     if (this.values['dry-run']) {
-      this.result({ ok: true, dryRun: true, days }, `Würde Audit-Einträge älter als ${days} Tage löschen`);
+      this.result(
+        { ok: true, dryRun: true, days },
+        `Würde Audit-Einträge älter als ${days} Tage löschen`,
+      );
       return IPAMCTL_EXIT.OK;
     }
     const deleted = await auditPurge(this.deps, days);
-    this.result({ ok: true, deleted, days }, `${deleted} Audit-Einträge älter als ${days} Tage gelöscht`);
+    this.result(
+      { ok: true, deleted, days },
+      `${deleted} Audit-Einträge älter als ${days} Tage gelöscht`,
+    );
     return IPAMCTL_EXIT.OK;
   }
 
@@ -447,4 +538,3 @@ export async function main(argv: string[], runtime: CliRuntime = {}): Promise<nu
     return IPAMCTL_EXIT.ERROR;
   }
 }
-

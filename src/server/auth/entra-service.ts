@@ -646,7 +646,7 @@ export const entraService: EntraService = {
         entityId: id,
         entityLabel: 'entra',
         // Das Secret selbst erscheint nie im Audit – nur, dass es geändert wurde.
-        diff: { ...diff, ...(encrypted ? { clientSecret: 'changed' } : {}) },
+        diff: { ...diff, ...(encrypted ? { clientSecretChanged: true } : {}) },
       });
     });
     resetOidcConfigCache();
