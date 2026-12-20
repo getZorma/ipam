@@ -105,6 +105,11 @@ und Typ bleiben. Statt einer Datei `services/<name>.ts` ist auch ein Verzeichnis
 
 ### 0.5 Mock-Strategie der UI-Pakete
 
+> **Stand Welle 3:** erledigt. `withMockFallback`, `src/server/mocks/**`, die `_mocks/`-Verzeichnisse
+> und der Schalter `IPAM_UI_MOCKS` sind entfernt; alle Seiten und Actions rufen die echten Services
+> auf. Für Entwicklung und E2E gibt es stattdessen Demodaten (`pnpm db:seed:demo`,
+> [DEMO.md](DEMO.md)). Der folgende Abschnitt beschreibt den Zustand während Welle 1 und 2.
+
 Seiten und Actions rufen **immer den echten Service** auf. Solange dessen Paket nicht gemergt
 ist, wirft der Stub `NotImplementedError`; mit `IPAM_UI_MOCKS=1` liefert dann
 `withMockFallback(real, mock)` (`src/server/mocks/fallback.ts`) Mock-Daten:

@@ -87,6 +87,7 @@
     "priority": "Priority",
     "device": "Device",
     "defaultRoute": "Default route",
+    "note": "Note",
     "moveUp": "Move gateway {n} up",
     "moveDown": "Move gateway {n} down",
     "remove": "Remove gateway {n}",
