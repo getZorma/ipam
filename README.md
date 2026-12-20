@@ -88,18 +88,19 @@ Anmelden mit einem der Demo-Konten, z. B. `superadmin@demo.example.test` – Pas
 weiteren Konten stehen in [docs/DEMO.md](docs/DEMO.md). Mit `IPAM_DEV_AUTH=1` (Standard in
 `.env.example`, nie in Produktion) bietet `/login` zusätzlich Entwicklungs-Akteure ohne Konto an.
 
-| Befehl                               | Zweck                                                                           |
-| ------------------------------------ | ------------------------------------------------------------------------------- |
-| `pnpm lint`                          | ESLint und Architekturregeln (dependency-cruiser)                               |
-| `pnpm typecheck`                     | TypeScript für App, Updater und Vertragspaket                                   |
-| `pnpm test`                          | Unit- und Komponententests (ohne Docker)                                        |
-| `pnpm test:integration`              | Integrationstests gegen echte MariaDB (Testcontainers oder `TEST_DATABASE_URL`) |
-| `pnpm test:e2e`                      | Playwright gegen die Demodaten                                                  |
-| `pnpm build`                         | Produktions-Build (`output: standalone`)                                        |
-| `pnpm db:generate`                   | SQL-Migration aus dem Drizzle-Schema erzeugen                                   |
-| `pnpm db:migrate` / `pnpm db:status` | Migrationen einspielen / Stand anzeigen                                         |
-| `pnpm db:seed:demo`                  | Demodaten anlegen (idempotent, nur Entwicklung und Test)                        |
-| `pnpm format`                        | Prettier                                                                        |
+| Befehl                               | Zweck                                                                            |
+| ------------------------------------ | -------------------------------------------------------------------------------- |
+| `pnpm lint`                          | ESLint und Architekturregeln (dependency-cruiser)                                |
+| `pnpm typecheck`                     | TypeScript für App, Updater und Vertragspaket                                    |
+| `pnpm test`                          | Unit- und Komponententests (ohne Docker)                                         |
+| `pnpm test:integration`              | Integrationstests gegen echte MariaDB (Testcontainers oder `TEST_DATABASE_URL`)  |
+| `pnpm test:security`                 | Sicherheits-Suite: Mandantentrennung, Gateway-Schutz, CSRF, Tokens, Updater      |
+| `pnpm test:e2e`                      | Playwright mit echtem Login und eigenen Testdaten (startet Server und Datenbank) |
+| `pnpm build`                         | Produktions-Build (`output: standalone`)                                         |
+| `pnpm db:generate`                   | SQL-Migration aus dem Drizzle-Schema erzeugen                                    |
+| `pnpm db:migrate` / `pnpm db:status` | Migrationen einspielen / Stand anzeigen                                          |
+| `pnpm db:seed:demo`                  | Demodaten anlegen (idempotent, nur Entwicklung und Test)                         |
+| `pnpm format`                        | Prettier                                                                         |
 
 Definition of Done für jede Änderung:
 `pnpm lint && pnpm typecheck && pnpm test && pnpm test:integration && pnpm build`.

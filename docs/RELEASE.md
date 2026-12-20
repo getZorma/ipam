@@ -15,11 +15,11 @@ Schlüssel passt, die **in `setup.sh` und im Updater-Image eingebettet** sind. W
 Schlüssel hat, kann also Updates an alle Installationen ausliefern – entsprechend ist er
 geschützt:
 
-| Was                          | Wo                                                                                                    | Wer kommt heran                                             |
-| ---------------------------- | ----------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
-| Privater Schlüssel (primär)  | Secret `RELEASE_SIGNING_KEY` im Environment `release-signing`                                         | nur der Job „Manifest erzeugen und signieren“ nach Freigabe |
-| Privater Schlüssel (Reserve) | offline, nie in GitHub                                                                                | zwei benannte Personen                                      |
-| Öffentliche Schlüssel        | `updater/keys/trusted-keys.json`, Block `EMBEDDED_KEYS` in `setup.sh`, Variable `RELEASE_PUBLIC_KEYS` | öffentlich                                                  |
+| Was                          | Wo                                                                                                            | Wer kommt heran                                             |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| Privater Schlüssel (primär)  | Secret `RELEASE_SIGNING_KEY` im Environment `release-signing`                                                 | nur der Job „Manifest erzeugen und signieren“ nach Freigabe |
+| Privater Schlüssel (Reserve) | offline, nie in GitHub                                                                                        | zwei benannte Personen                                      |
+| Öffentliche Schlüssel        | Repository-Variable `RELEASE_PUBLIC_KEYS`; die Pipeline bettet sie in `setup.sh` und in das Updater-Image ein | öffentlich                                                  |
 
 Kanäle: Der Tag `vX.Y.Z-beta.N` veröffentlicht in den Kanal **beta**, `vX.Y.Z` in **stable**. Die
 Kanal-Indizes (`stable.json`, `beta.json`) liegen als Assets im Release `channels`.
@@ -72,39 +72,44 @@ RELEASE_SIGNING_KEY="$(openssl pkey -in release-primary.pem -outform DER | base6
   ausschließlich dazu, nach Verlust oder Kompromittierung des Primärschlüssels ein Release zu
   signieren, das einen neuen Schlüsselsatz ausrollt.
 
-### 2. Öffentliche Schlüssel ins Repository
+### 2. Öffentliche Schlüssel hinterlegen
 
-Beide öffentlichen Schlüssel in `updater/keys/trusted-keys.json` eintragen (`id` frei wählbar,
-sinnvoll mit Jahr und Zweck):
+Die öffentlichen Schlüssel stehen an **einer** Stelle: in der Repository-Variable
+`RELEASE_PUBLIC_KEYS` (siehe [Repository-Variablen](#4-repository-variablen)), als JSON-Array mit
+frei wählbaren `id`s – sinnvoll mit Jahr und Zweck:
 
 ```json
-{
-  "keys": [
-    { "id": "2026-primary", "key": "<44 Zeichen Base64>" },
-    { "id": "2026-offline", "key": "<44 Zeichen Base64>" }
-  ]
-}
+[
+  { "id": "2026-primary", "key": "<44 Zeichen Base64>" },
+  { "id": "2026-offline", "key": "<44 Zeichen Base64>" }
+]
 ```
 
-Dann dieselben Schlüssel in `setup.sh` einbetten und beides zusammen committen:
+Im Repository selbst stehen nur Platzhalter: `updater/keys/trusted-keys.json` ist leer, und der
+Block `EMBEDDED_KEYS` in `setup.sh` enthält `PLACEHOLDER-…`-Einträge, die `setup.sh` ignoriert.
+Bei jedem Release trägt der Job **„Release-Schlüssel einbetten“** die Variable ein, bevor
+irgendetwas gebaut wird:
+
+```text
+scripts/ci/embed-release-keys.sh
+  ├─ prüft RELEASE_PUBLIC_KEYS (Form, eindeutige IDs, kein privater Schlüssel)
+  ├─ schreibt updater/keys/trusted-keys.json   → wird in ipamctl und das Updater-Image eingebettet
+  └─ deploy/embed-keys.sh                      → schreibt den Block EMBEDDED_KEYS in setup.sh
+```
+
+Das so erzeugte `setup.sh` wird samt Prüfsumme (`setup.sh.sha256`) Asset des Releases – von dort
+lädt es die Installationsanleitung. `setup.sh` und `ipamctl` prüfen unabhängig voneinander gegen
+denselben Schlüsselsatz. Fehlt die Variable oder bleiben Platzhalter stehen, bricht der Workflow
+ab: Ein Release ohne Schlüssel ließe sich nirgends installieren.
+
+Lokal lässt sich derselbe Schritt nachstellen (verändert `setup.sh` und `trusted-keys.json` im
+Arbeitsverzeichnis – nicht committen):
 
 ```bash
-deploy/embed-keys.sh          # schreibt den Block EMBEDDED_KEYS in setup.sh
-git add updater/keys/trusted-keys.json setup.sh
-git commit -m "release: öffentliche Release-Schlüssel 2026"
+RELEASE_PUBLIC_KEYS='[{"id":"2026-primary","key":"…"},{"id":"2026-offline","key":"…"}]' \
+  scripts/ci/embed-release-keys.sh
+git checkout -- setup.sh updater/keys/trusted-keys.json     # danach zurücksetzen
 ```
-
-`ipamctl` bettet `trusted-keys.json` beim Bau des Updater-Images ein; `setup.sh` trägt die
-Schlüssel im Skript selbst. Beide prüfen unabhängig voneinander – ein Schlüsselsatz, zwei Stellen,
-und `embed-keys.sh` hält sie gleich. Solange `trusted-keys.json` leer ist, gibt es keinen
-vertrauenswürdigen Schlüssel: `ipamctl` lehnt jedes Manifest ab, und der Release-Workflow scheitert
-am Schritt `ipamctl verify-manifest`. Die Schlüssel müssen also vor dem ersten Release im
-Repository stehen.
-
-> `setup.sh` gehört als Asset zu jedem Release (die Installationsanleitung lädt es von
-> `releases/latest/download/setup.sh`). Der Workflow `release.yml` hängt bislang nur
-> `release.json`, `release.json.sig` und die SBOMs an – bis das ergänzt ist, `setup.sh` nach dem
-> Release von Hand hochladen: `gh release upload vX.Y.Z setup.sh`.
 
 ### 3. GitHub-Environments
 
@@ -139,9 +144,10 @@ Unter _Settings → Secrets and variables → Actions → Variables_:
 | `MIN_UPGRADE_FROM`     | optional: älteste Version, von der direkt aktualisiert werden darf (z. B. `1.2.0`); leer = keine Schranke      |
 | `UPGRADE_TEST_ENABLED` | `true`, sobald der Upgrade-Test N-1 → N laufen soll (ab dem zweiten stabilen Release)                          |
 
-`RELEASE_PUBLIC_KEYS` ist bewusst eine Variable und kein Secret: Der Workflow prüft damit direkt
-nach dem Signieren, dass die Signatur zu einem veröffentlichten Schlüssel passt. Das Array enthält
-dieselben Einträge wie `keys` in `trusted-keys.json`.
+`RELEASE_PUBLIC_KEYS` ist bewusst eine Variable und kein Secret – sie enthält nur öffentliche
+Schlüssel. Der Workflow bettet sie vor dem Bauen ein (siehe oben) und prüft damit direkt nach dem
+Signieren, dass die Signatur zu einem dieser Schlüssel passt. Das Skript lehnt die Variable ab,
+wenn sie versehentlich einen privaten Schlüssel enthält.
 
 ### 5. Branch-Schutz
 
@@ -188,16 +194,19 @@ git push origin v1.4.0-beta.1
 Der Workflow **Release** läuft an:
 
 1. **CI** – die vollständige Pipeline für genau diesen Commit.
-2. **Images** – `ipam-app` und `ipam-updater` für `amd64` und `arm64`, mit SBOM, Provenance und
+2. **Release-Schlüssel einbetten** – `RELEASE_PUBLIC_KEYS` → `trusted-keys.json` und `setup.sh`
+   (mit Prüfsumme); alle folgenden Jobs arbeiten mit diesem Stand.
+3. **Images** – `ipam-app` und `ipam-updater` für `amd64` und `arm64`, mit SBOM, Provenance und
    Trivy-Scan.
-3. **Manifest erzeugen und signieren** – wartet auf die Freigabe im Environment
+4. **Manifest erzeugen und signieren** – wartet auf die Freigabe im Environment
    `release-signing`. Vor der Freigabe prüfen: Stimmen Tag und Commit, ist die CI grün? Danach
    erzeugt der Job `release.json` (Digests, Schemaversion, `reversible`/`contract` aus den
    Migrationen, Changelog), signiert es und prüft die Signatur zweimal – mit
    `RELEASE_PUBLIC_KEYS` und mit `ipamctl verify-manifest` gegen die eingebetteten Schlüssel.
-4. **GitHub-Release und Kanal-Index** – legt das Release an (Beta als Pre-Release) und trägt die
-   Version in `beta.json` des Releases `channels` ein.
-5. **Upgrade-Test** N-1 → N, sofern `UPGRADE_TEST_ENABLED=true`.
+5. **GitHub-Release und Kanal-Index** – legt das Release mit `release.json`, `release.json.sig`,
+   den SBOMs, `setup.sh` und `setup.sh.sha256` an (Beta als Pre-Release) und trägt die Version in
+   `beta.json` des Releases `channels` ein.
+6. **Upgrade-Test** N-1 → N, sofern `UPGRADE_TEST_ENABLED=true`.
 
 Installationen im Kanal `beta` sehen die Version danach im Web-Updater bzw. mit `setup.sh update`.
 
@@ -220,8 +229,9 @@ umgeht aber die Beta-Phase und die Freigabe in `release-promotion`.
 
 ### 4. Nach dem Release
 
-- Im Release prüfen: `release.json`, `release.json.sig`, SBOMs – und `setup.sh` (siehe Hinweis
-  oben).
+- Im Release prüfen: `release.json`, `release.json.sig`, SBOMs, `setup.sh` und
+  `setup.sh.sha256` sind vorhanden; der Block `EMBEDDED_KEYS` im heruntergeladenen `setup.sh`
+  nennt die echten Schlüssel-IDs, keine Platzhalter.
 - Signatur von außen gegenprüfen:
 
   ```bash
@@ -255,13 +265,12 @@ bewusste Änderung dieser Datei per Pull Request.
 **Planmäßig** (z. B. jährlich):
 
 1. Neues Schlüsselpaar erzeugen und den öffentlichen Schlüssel **zusätzlich** in
-   `trusted-keys.json` eintragen, `deploy/embed-keys.sh` ausführen, committen.
-2. `RELEASE_PUBLIC_KEYS` um den neuen Eintrag ergänzen.
-3. Ein Release veröffentlichen, das noch mit dem **alten** Schlüssel signiert ist – es bringt den
-   neuen Schlüssel auf alle Installationen.
-4. Erst danach `RELEASE_SIGNING_KEY` im Environment auf den neuen Schlüssel umstellen. Den alten
-   öffentlichen Schlüssel ein bis zwei Releases später aus `trusted-keys.json` und
-   `RELEASE_PUBLIC_KEYS` entfernen.
+   `RELEASE_PUBLIC_KEYS` eintragen (die Variable enthält dann alt, neu und Reserve).
+2. Ein Release veröffentlichen, das noch mit dem **alten** Schlüssel signiert ist – es bringt den
+   neuen Schlüssel in `setup.sh` und im Updater-Image auf alle Installationen.
+3. Erst danach `RELEASE_SIGNING_KEY` im Environment auf den neuen Schlüssel umstellen.
+4. Den alten öffentlichen Schlüssel ein bis zwei Releases später aus `RELEASE_PUBLIC_KEYS`
+   entfernen.
 
 Installationen, die das Übergangs-Release überspringen, kennen den neuen Schlüssel nicht und
 lehnen spätere Releases ab (Exit 4). Deshalb das Übergangs-Release als `MIN_UPGRADE_FROM` für die
@@ -271,8 +280,8 @@ folgenden setzen.
 
 1. `RELEASE_SIGNING_KEY` sofort aus dem Environment löschen und die Tag-Regel schärfen (keine
    neuen Tags).
-2. Neues Primärpaar erzeugen; den kompromittierten öffentlichen Schlüssel aus
-   `trusted-keys.json` entfernen, den neuen eintragen, `embed-keys.sh`, committen.
+2. Neues Primärpaar erzeugen; in `RELEASE_PUBLIC_KEYS` den kompromittierten öffentlichen
+   Schlüssel entfernen und den neuen eintragen. Der Reserve-Schlüssel bleibt stehen.
 3. Dieses Release **von Hand mit dem Reserve-Schlüssel** signieren. Die Pipeline baut die Images
    wie üblich und bleibt dann am Signier-Job stehen (kein Secret). Das Manifest entsteht deshalb
    lokal aus den Digests des Laufs:
@@ -294,10 +303,11 @@ folgenden setzen.
      pnpm exec tsx scripts/ci/release.ts sign --manifest release.json --out release.json.sig
    ```
 
-   Danach wie der Job „GitHub-Release und Kanal-Index“ verfahren: `release.ts verify`,
-   `gh release create vX.Y.Z release.json release.json.sig setup.sh …`, `release.ts index` und die
-   Kanal-Indizes im Release `channels` ersetzen. Die genauen Befehle stehen in
-   `.github/workflows/release.yml`.
+   Danach wie der Job „GitHub-Release und Kanal-Index“ verfahren: `release.ts verify`, dann
+   `gh release create vX.Y.Z release.json release.json.sig setup.sh setup.sh.sha256 …` (beide
+   Dateien aus dem Artefakt `release-keys` des Laufs – sie tragen bereits den neuen Schlüsselsatz),
+   `release.ts index` und die Kanal-Indizes im Release `channels` ersetzen. Die genauen Befehle
+   stehen in `.github/workflows/release.yml`.
 
 4. Als Sicherheitsupdate ankündigen. Installationen akzeptieren das Release, weil sie den
    Reserve-Schlüssel kennen; danach vertrauen sie dem neuen Primärschlüssel.
