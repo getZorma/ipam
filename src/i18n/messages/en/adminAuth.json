@@ -1,1 +1,82 @@
-{}
+{
+  "title": "Sign-in with Microsoft Entra ID",
+  "description": "Optional: sign-in via Microsoft 365 (own tenant only). Local accounts always remain available.",
+  "forbidden": "Only superadmins can configure sign-in.",
+  "status": {
+    "label": "Status",
+    "notConfigured": "Not configured",
+    "enabled": "Active",
+    "disabled": "Disabled"
+  },
+  "secretWarning": {
+    "title": "Client secret expires soon",
+    "description": "The client secret expires on {date}. Please create a new secret in Entra in time and enter it here.",
+    "expiredTitle": "Client secret expired",
+    "expiredDescription": "The client secret expired on {date}. Microsoft sign-ins will fail until a new secret is entered."
+  },
+  "provider": {
+    "title": "App registration",
+    "description": "Values from the app registration in Entra ID (platform “Web”). No Graph access required.",
+    "enabled": "Enable sign-in with Microsoft",
+    "enabledHint": "Can be switched off at any time; existing Entra sessions expire after 12 hours at the latest.",
+    "tenantId": "Directory (tenant) ID",
+    "clientId": "Application (client) ID",
+    "clientSecret": "Client secret",
+    "clientSecretKeep": "Leave empty to keep the stored secret",
+    "clientSecretMissing": "No secret stored yet",
+    "secretExpiresAt": "Secret valid until",
+    "redirectUri": "Redirect URI (enter in Entra)",
+    "useAppRoles": "Evaluate app roles (“roles” claim)",
+    "useGroups": "Evaluate groups (“groups” claim)",
+    "useGroupsHint": "With more than about 200 groups Entra omits the groups claim – app roles are more reliable.",
+    "jitDefaultRole": "Role without matching mapping",
+    "jitNone": "No access",
+    "domainHints": "Domains with direct redirect",
+    "domainHintsHint": "Comma-separated, e.g. company.com. For matching e-mail addresses the login page redirects straight to Microsoft.",
+    "save": "Save configuration",
+    "saved": "Configuration saved"
+  },
+  "mappings": {
+    "title": "Role mapping",
+    "description": "App roles or groups from Entra are mapped to IPAM roles on every sign-in. These roles cannot be changed manually in IPAM. Customer accounts never receive operator roles.",
+    "empty": "No mappings yet.",
+    "claimType": "Claim",
+    "claimTypes": {
+      "app_role": "App role",
+      "group": "Group (object ID)"
+    },
+    "claimValue": "Value",
+    "claimValuePlaceholder": "e.g. IPAM.NetAdmin",
+    "role": "Role",
+    "scope": "Scope",
+    "site": "Site",
+    "customer": "Customer",
+    "selectSite": "Select site",
+    "selectCustomer": "Select customer",
+    "scopeId": "ID",
+    "add": "Add mapping",
+    "added": "Mapping added",
+    "remove": "Remove",
+    "removed": "Mapping removed",
+    "confirmRemove": "Remove mapping “{value}”? Affected users lose the role at their next sign-in."
+  },
+  "help": {
+    "title": "Setup in Entra ID",
+    "steps": {
+      "1": "Create an app registration (accounts in this organizational directory only).",
+      "2": "Add the platform “Web” with the redirect URI shown above.",
+      "3": "Create a client secret under “Certificates & secrets” and note its expiry date.",
+      "4": "Create app roles (e.g. IPAM.NetAdmin) and assign them to users or groups.",
+      "5": "Enter the values here, create mappings and enable sign-in."
+    }
+  },
+  "noAccess": {
+    "title": "No access",
+    "no_access": "Your Microsoft account is not enabled for Zorma IPAM. Please contact your administrator.",
+    "account_exists": "An account with this e-mail address already exists. Sign in locally and link your Microsoft account under “Account and security” – or ask your administrator to mark the account for linking.",
+    "disabled": "Your account is disabled or locked.",
+    "error": "Sign-in with Microsoft failed. Please try again.",
+    "errorCode": "Error code: {code}",
+    "backToLogin": "Back to sign-in"
+  }
+}

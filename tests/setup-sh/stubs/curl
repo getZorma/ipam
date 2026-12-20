@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# Attrappe für `curl`: bildet URLs auf Dateien unter $FIXTURES ab.
+set -u
+out=""
+url=""
+while (($# > 0)); do
+  case $1 in
+    -o) out=$2; shift ;;
+    http*://*) url=$1 ;;
+  esac
+  shift
+done
+printf '%s\n' "$url" >>"${STUB_STATE:?}/curl.log"
+case $url in
+  */channels/*.json) src="$FIXTURES/index-$(basename "$url")" ;;
+  */releases/*/release.json) v=${url%/release.json}; src="$FIXTURES/${v##*/}/release.json" ;;
+  */releases/*/release.json.sig) v=${url%/release.json.sig}; src="$FIXTURES/${v##*/}/release.json.sig" ;;
+  *) echo "curl-stub: unbekannte URL $url" >&2; exit 22 ;;
+esac
+[[ -f $src ]] || { echo "curl-stub: $src fehlt" >&2; exit 22; }
+cp "$src" "$out"

@@ -1,0 +1,8 @@
+{
+  "$comment": "Offizielle Images, die das Manifest per Digest festlegt. Die Tags wählt der Mensch bewusst (Update dieser Datei = Image-Update); der Release löst sie zu Digests auf. Siehe docs/ARBEITSPAKETE.md §5.1 (Punkt 5).",
+  "external": {
+    "proxy": "docker.io/library/caddy:2-alpine",
+    "mariadb": "docker.io/library/mariadb:11.8"
+  },
+  "minDockerVersion": "24.0"
+}

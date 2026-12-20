@@ -39,6 +39,7 @@ Allgemeine Optionen (für alle Befehle):
 | `backup-scheduler` | –                                                | Geplante Backups nach `BACKUP_CRON`, Aufbewahrung `BACKUP_RETENTION_*`; **ohne** Docker-Socket                        | Stack-Service `backup`                    |
 | `job-run`          | `<jobId>`                                        | Interner Einstieg des Swarm-Jobs `ipam-job-<jobId>` (führt den vorbereiteten Job aus)                                 | `ipamctl` selbst                          |
 | `version`          | –                                                | Version des Updater-Images                                                                                            | –                                         |
+| `audit-purge`      | `[--days N]`                                     | DELETE auf `audit_log` mit `@ipam_audit_purge` als `ipam_migrate`; Standard `AUDIT_RETENTION_DAYS` (0 ⇒ Exit 8 NOOP)  | Stack-Service `backup`                    |
 
 Nicht Teil von `ipamctl`: Konfigurations- und Kanaländerungen, `reset-admin`, `export-keys`,
 `uninstall` – das erledigt `setup.sh` direkt (B7).

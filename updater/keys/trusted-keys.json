@@ -1,0 +1,4 @@
+{
+  "comment": "Öffentliche Ed25519-Schlüssel (Base64, 32 Byte roh), die in das Updater-Image eingebettet werden. Primär + Offline-Reserve. Befüllt AP-B9 (Release-Schlüssel); identisch in setup.sh (AP-B7).",
+  "keys": []
+}
