@@ -23,6 +23,7 @@ import {
   customerActor,
   staffActor,
 } from '@tests/factories';
+import { expectCell } from '@tests/matrix';
 import { expectCode, gatewayRowsOf, prefixByCidr, prefixById } from '../prefix/support/helpers';
 import { REASON, editFrom, gw, networkInput, settings } from './support';
 
@@ -40,9 +41,9 @@ beforeAll(async () => {
 const allowed = (permission: Permission, role: Role) =>
   matrixRow(permission).cells[role] !== 'deny';
 
+/** Erwartung der Matrixzelle über die gemeinsame Hilfe aus AP-02 (erlaubt ⇒ gelingt, sonst 403). */
 async function expectByMatrix(permission: Permission, role: Role, run: () => Promise<unknown>) {
-  if (allowed(permission, role)) await run();
-  else await expectCode(run(), 'forbidden');
+  await expectCell(run, allowed(permission, role));
 }
 
 const current = () => networkService.get(root, f.netA.id) as Promise<NetworkStaffDto>;

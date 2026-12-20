@@ -19,6 +19,7 @@ import {
   customerActor,
   staffActor,
 } from '@tests/factories';
+import { expectCell } from '@tests/matrix';
 import { expectCode, prefixByCidr, prefixById } from './support/helpers';
 
 let f: TenantFixture;
@@ -51,10 +52,9 @@ async function freshOwnChild() {
 const allowed = (permission: Permission, role: Role) =>
   matrixRow(permission).cells[role] !== 'deny';
 
-/** Erlaubt ⇒ der Aufruf gelingt; nicht erlaubt ⇒ 403 `forbidden` (Objekt ist sichtbar). */
+/** Erwartung der Matrixzelle über die gemeinsame Hilfe aus AP-02 (erlaubt ⇒ gelingt, sonst 403). */
 async function expectByMatrix(permission: Permission, role: Role, run: () => Promise<unknown>) {
-  if (allowed(permission, role)) await run();
-  else await expectCode(run(), 'forbidden');
+  await expectCell(run, allowed(permission, role));
 }
 
 describe.each(MATRIX_ROLES)('Matrix – Rolle %s', (role) => {

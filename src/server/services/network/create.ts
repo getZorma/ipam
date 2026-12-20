@@ -10,7 +10,7 @@
 import 'server-only';
 import { type IpPrefix, formatPrefix, parsePrefix } from '@/lib/ip';
 import { audit } from '../../audit';
-import { requireRecentAuth } from '../../auth/context';
+import { requireRecentAuth } from '../../auth/recent-auth';
 import { requirePermission } from '../../authz/can';
 import type { Actor, ResourceRef } from '../../authz/types';
 import { systemVisibility, visibilityFor } from '../../authz/visibility';

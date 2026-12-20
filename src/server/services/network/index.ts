@@ -15,7 +15,7 @@
 import 'server-only';
 import { type IpPrefix, parseAddress, parsePrefix } from '@/lib/ip';
 import { audit } from '../../audit';
-import { requireRecentAuth } from '../../auth/context';
+import { requireRecentAuth } from '../../auth/recent-auth';
 import { requirePermission } from '../../authz/can';
 import type { Actor } from '../../authz/types';
 import { type Visibility, systemVisibility, visibilityFor } from '../../authz/visibility';
