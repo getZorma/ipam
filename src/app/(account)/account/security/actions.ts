@@ -29,13 +29,15 @@ export const requestEmailChangeAction = authedAction(
   async ({ actor }, input) => accountService.requestEmailChange(actor, input.email),
 );
 
+// `allowDuringMfaSetup`: Bei erzwungenem 2FA ist die Session bis zur Einrichtung auf genau
+// diese beiden Vorgänge beschränkt (AP-B1, `withApi`/`authedAction`).
 export const beginTotpSetupAction = authedAction(
-  { permission: null, input: empty },
+  { permission: null, input: empty, allowDuringMfaSetup: true },
   async ({ actor }) => totpService.beginSetup(actor),
 );
 
 export const confirmTotpSetupAction = authedAction(
-  { permission: null, input: totpCodeInputSchema },
+  { permission: null, input: totpCodeInputSchema, allowDuringMfaSetup: true },
   async ({ actor }, input) => totpService.confirmSetup(actor, input.code),
 );
 

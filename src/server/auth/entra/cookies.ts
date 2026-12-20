@@ -7,18 +7,17 @@
  * Ohne TLS (Entwicklung, `BASE_URL` mit http) ist das `__Host-`-Präfix nicht nutzbar; dann
  * gelten die `*_DEV`-Namen aus dem Vertrag.
  *
- * HINWEIS Welle 3: Das Setzen des Session-Cookies gehört fachlich zu AP-B1. Sobald B1 einen
- * gemeinsamen Helfer bereitstellt, ruft {@link setSessionCookie} nur noch diesen auf.
+ * Name und Attribute des Session-Cookies stehen an genau einer Stelle:
+ * `src/server/auth/session-service.ts` (AP-B1). {@link setSessionCookie} und
+ * {@link sessionCookieName} reichen nur dorthin durch.
  */
 import 'server-only';
 import { cookies } from 'next/headers';
 import { getEnv } from '../../config/env';
-import {
-  OIDC_STATE_COOKIE,
-  OIDC_STATE_COOKIE_DEV,
-  SESSION_COOKIE,
-  SESSION_COOKIE_DEV,
-} from '../../contracts/auth';
+import { OIDC_STATE_COOKIE, OIDC_STATE_COOKIE_DEV } from '../../contracts/auth';
+import { installSessionCookie, sessionCookieName } from '../session-service';
+
+export { sessionCookieName };
 
 export const OIDC_STATE_MAX_AGE_SECONDS = 600;
 
@@ -28,10 +27,6 @@ export function isSecureContext(): boolean {
 
 export function oidcStateCookieName(): string {
   return isSecureContext() ? OIDC_STATE_COOKIE : OIDC_STATE_COOKIE_DEV;
-}
-
-export function sessionCookieName(): string {
-  return isSecureContext() ? SESSION_COOKIE : SESSION_COOKIE_DEV;
 }
 
 export async function readOidcStateCookie(): Promise<string | undefined> {
@@ -59,13 +54,10 @@ export async function clearOidcStateCookie(): Promise<void> {
   });
 }
 
-/** Session-Cookie nach Entra-Login bzw. Einladung (Token aus `sessionService.create()`). */
+/**
+ * Session-Cookie nach Entra-Login bzw. Einladung (Token aus `sessionService.create()` oder
+ * `rotate()`). Die Session, die das Cookie zuvor benannte, wird dabei beendet.
+ */
 export async function setSessionCookie(token: string, expiresAt: Date): Promise<void> {
-  (await cookies()).set(sessionCookieName(), token, {
-    httpOnly: true,
-    secure: isSecureContext(),
-    sameSite: 'lax',
-    path: '/',
-    expires: expiresAt,
-  });
+  await installSessionCookie(token, expiresAt);
 }

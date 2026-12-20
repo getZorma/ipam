@@ -12,14 +12,22 @@ export function notImplementedRoute(
   workPackage: string,
   permission: Permission | readonly Permission[] | null,
 ): RouteHandler {
-  return withApi({ permission }, async ({ request }) => {
-    throw new NotImplementedError(workPackage, `${request.method} ${request.nextUrl.pathname}`);
-  });
+  return withApi(
+    { permission },
+    async ({ request }) => {
+      throw new NotImplementedError(workPackage, `${request.method} ${request.nextUrl.pathname}`);
+    },
+    { stub: true },
+  );
 }
 
 /** Wie {@link notImplementedRoute}, aber für Endpunkte ohne Anmeldung. */
 export function notImplementedPublicRoute(workPackage: string): RouteHandler {
-  return publicApi({ csrf: false }, async ({ request }) => {
-    throw new NotImplementedError(workPackage, `${request.method} ${request.nextUrl.pathname}`);
-  });
+  return publicApi(
+    { csrf: false },
+    async ({ request }) => {
+      throw new NotImplementedError(workPackage, `${request.method} ${request.nextUrl.pathname}`);
+    },
+    { stub: true },
+  );
 }
