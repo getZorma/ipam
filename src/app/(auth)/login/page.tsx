@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import { getAuthContext } from '@/server/auth/context';
 import { RETURN_TO_COOKIE, safeReturnTo } from '@/server/auth/csrf';
 import { isDevAuthEnabled } from '@/server/auth/dev-auth';
@@ -58,6 +59,12 @@ export default async function LoginPage({ searchParams }: PageProps<'/login'>) {
         <h1 className="text-2xl font-semibold tracking-tight">{t('title')}</h1>
         <p className="text-sm text-muted-foreground">{t('subtitle')}</p>
       </div>
+
+      {first(params.error) === 'entra_unavailable' ? (
+        <Alert role="status" data-testid="login-notice">
+          <AlertDescription>{t('entraUnavailable')}</AlertDescription>
+        </Alert>
+      ) : null}
 
       <LoginForm returnTo={returnTo} entraEnabled={options.entra} />
 

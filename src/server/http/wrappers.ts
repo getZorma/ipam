@@ -5,8 +5,9 @@
  *   authedAction(options, handler)  Server Actions (`'use server'`)
  *   publicApi / publicAction        die wenigen Endpunkte ohne Anmeldung (Login, Health, Callback)
  *
- * Ablauf: Request-ID → CSRF (Herkunft, nicht-GET ohne Bearer) → Authentifizierung (B) →
- * Zielgruppe → Recht (Grobprüfung, A) → Wartungsmodus (schreibend) → Rate-Limit →
+ * Ablauf: Request-ID → Authentifizierung (B) → CSRF (Herkunft; nur Cookie-Auth, nicht-GET) →
+ * erzwungenes 2FA eingerichtet? → Zielgruppe → Recht (Grobprüfung, A) → Wartungsmodus
+ * (schreibend) → Rate-Limit →
  * Eingabevalidierung (Zod) → Re-Auth → Handler → Antwort bzw. problem+json.
  *
  * Wer nicht darf, erhält immer 401/403 – unabhängig von Wartungsmodus, Rate-Limit oder
@@ -29,7 +30,7 @@ import type { NextRequest } from 'next/server';
 import type { z } from 'zod';
 import { requireRecentAuth } from '../auth/context';
 import { assertActionOrigin, assertSameOrigin } from '../auth/csrf';
-import { assertAudience, getActor } from '../authz/actor';
+import { assertAudience, getActor, isMfaSetupPending } from '../authz/actor';
 import { can } from '../authz/can';
 import type { Permission } from '../authz/permissions';
 import type { Actor } from '../authz/types';
@@ -37,6 +38,7 @@ import type { RateLimitRule, RequestMeta } from '../contracts/auth';
 import type { ActionResult } from '../contracts/problem';
 import {
   ForbiddenError,
+  MfaRequiredError,
   PayloadTooLargeError,
   PreconditionFailedError,
   UnauthenticatedError,
@@ -119,6 +121,16 @@ function isMaintenanceExempt(
   return list.length > 0 && list.every((p) => p === 'system.update') && can(actor, 'system.update');
 }
 
+/**
+ * Erzwungenes 2FA ohne Einrichtung: Die Session ist auf die Einrichtung beschränkt
+ * (`allowDuringMfaSetup`). Abmelden läuft über `publicApi` und bleibt möglich.
+ */
+function assertMfaSetupDone(actor: Actor, options: CommonOptions): void {
+  if (isMfaSetupPending(actor) && options.allowDuringMfaSetup !== true) {
+    throw new MfaRequiredError({ details: { setup: true, check: 'entrypoint' } });
+  }
+}
+
 function assertAudienceOf(actor: Actor, audience: 'staff' | 'customer' | undefined): void {
   try {
     assertAudience(actor, audience);
@@ -155,6 +167,12 @@ interface CommonOptions {
    * `system.update` sind automatisch ausgenommen.
    */
   allowDuringMaintenance?: boolean;
+  /**
+   * Auch für Konten ausführbar, die erzwungenes 2FA erst einrichten müssen. Nur für die
+   * Einrichtung selbst (TOTP beginnen/bestätigen) – alles andere antwortet solchen Konten mit
+   * 401 `mfa_required`.
+   */
+  allowDuringMfaSetup?: boolean;
 }
 
 export interface ApiOptions<P, Q, B> extends CommonOptions {
@@ -186,6 +204,17 @@ export interface ApiContext<P, Q, B> {
 export type ApiHandler<P, Q, B> = (ctx: ApiContext<P, Q, B>) => Promise<unknown>;
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
+
+/** Ergebnis der Herkunftsprüfung als Wert: `null` = in Ordnung. */
+function originFailure(request: Request): ForbiddenError | null {
+  try {
+    assertSameOrigin(request);
+    return null;
+  } catch (error) {
+    if (error instanceof ForbiddenError) return error;
+    throw error;
+  }
+}
 
 function parseIfMatch(request: Request): number | null {
   const header = request.headers.get('if-match');
@@ -237,10 +266,12 @@ export function withApi<P = unknown, Q = unknown, B = unknown>(
     async (request, context) => {
       const meta = requestMetaFromHeaders(request.headers);
       try {
-        // Herkunft zuerst: Ein fremder Ursprung erfährt nicht einmal, ob eine Session besteht.
-        // Bearer-Requests sind CSRF-frei (der Browser schickt das Token nie von selbst mit).
-        assertSameOrigin(request);
+        // Herkunftsprüfung für Cookie-Authentifizierung. API-Tokens sind CSRF-frei (der
+        // Browser schickt das Token nie von selbst mit). Ein Request fremder Herkunft erhält
+        // immer `csrf_failed` – auch ohne Session; er erfährt nicht, ob eine besteht.
+        const csrfFailure = originFailure(request);
         const actor = await getActor();
+        if (csrfFailure && actor?.authMethod !== 'api_token') throw csrfFailure;
         if (!actor) throw new UnauthenticatedError();
         if (actor.authMethod === 'api_token' && options.allowToken === false) {
           throw new ForbiddenError({
@@ -248,6 +279,7 @@ export function withApi<P = unknown, Q = unknown, B = unknown>(
             details: { check: 'entrypoint' },
           });
         }
+        assertMfaSetupDone(actor, options);
         assertAudienceOf(actor, options.audience);
         checkPermission(actor, options.permission);
         const isWrite = !SAFE_METHODS.has(request.method);
@@ -404,6 +436,7 @@ export function authedAction<I, R>(
         if (actor.authMethod === 'api_token') {
           throw new ForbiddenError({ details: { check: 'entrypoint' } });
         }
+        assertMfaSetupDone(actor, options);
         assertAudienceOf(actor, options.audience);
         checkPermission(actor, options.permission);
         await assertWritable({ exempt: isMaintenanceExempt(actor, options) });

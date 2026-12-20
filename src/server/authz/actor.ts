@@ -8,7 +8,7 @@
 import 'server-only';
 import { redirect } from 'next/navigation';
 import { cache } from 'react';
-import { getAuthContext } from '../auth/context';
+import { MFA_SETUP_PATH, getAuthContext, requiresMfaSetup } from '../auth/context';
 import { isDevAuthEnabled } from '../auth/dev-auth';
 import type { AuthContext } from '../contracts/auth';
 import type { UserType } from '../contracts/enums';
@@ -104,10 +104,30 @@ function grantsFromDev(userType: UserType, grants: readonly Grant[]): Grant[] {
   return grants.filter((grant) => isValidRoleScope(userType, grant.role, grant.scope.type));
 }
 
+/** Akteure, deren Konto 2FA erst einrichten muss (erzwungen, aber noch nicht eingerichtet). */
+const mfaSetupPending = new WeakSet<Actor>();
+
+/**
+ * Muss dieser Akteur 2FA erst einrichten? Solche Akteure sind angemeldet, tragen aber keine
+ * Rollen (dürfen und sehen nichts) – die Wrapper lassen für sie nur Vorgänge mit
+ * `allowDuringMfaSetup` zu, die Seiten leiten zur Einrichtung.
+ */
+export function isMfaSetupPending(actor: Actor): boolean {
+  return mfaSetupPending.has(actor);
+}
+
 /** Actor des aktuellen Requests oder `null`; je Request gecacht. */
 export const getActor = cache(async (): Promise<Actor | null> => {
   const context = await getAuthContext();
-  return context ? loadActor(context) : null;
+  if (!context) return null;
+  if (requiresMfaSetup(context)) {
+    // Ohne Rollen: Auch Code, der an den Wrappern vorbei einen Service aufruft (Seiten),
+    // erhält für dieses Konto weder Rechte noch Daten.
+    const restricted = buildActor(context, []);
+    mfaSetupPending.add(restricted);
+    return restricted;
+  }
+  return loadActor(context);
 });
 
 /** Für Services/Handler: wirft `UnauthenticatedError` (401). */
@@ -124,6 +144,7 @@ export async function requireActor(): Promise<Actor> {
 export async function requireStaffPage(): Promise<StaffActor> {
   const actor = await getActor();
   if (!actor) redirect('/login');
+  if (isMfaSetupPending(actor)) redirect(MFA_SETUP_PATH);
   if (actor.type !== 'staff') redirect('/portal');
   return actor;
 }
@@ -132,11 +153,15 @@ export async function requireStaffPage(): Promise<StaffActor> {
 export async function requirePortalPage(): Promise<CustomerActor> {
   const actor = await getActor();
   if (!actor) redirect('/login');
+  if (isMfaSetupPending(actor)) redirect(MFA_SETUP_PATH);
   if (actor.type !== 'customer') redirect('/');
   return actor;
 }
 
-/** Für Seiten beider Zielgruppen (z. B. `/account/security`). */
+/**
+ * Für Seiten beider Zielgruppen (z. B. `/account/security`). Auch für Konten erreichbar, die
+ * 2FA erst einrichten müssen – dort findet die Einrichtung statt.
+ */
 export async function requireAnyPage(): Promise<Actor> {
   const actor = await getActor();
   if (!actor) redirect('/login');

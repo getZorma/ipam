@@ -399,13 +399,14 @@ export async function readSessionToken(): Promise<string | null> {
   return value && TOKEN_PATTERN.test(value) ? value : null;
 }
 
-/** Nur in Server Actions und Route Handlers aufrufbar (Cookies sind dort schreibbar). */
-export async function setSessionCookie(token: string, session: SessionInfo): Promise<void> {
-  (await cookies()).set(
-    sessionCookieName(),
-    token,
-    sessionCookieOptions(session.absoluteExpiresAt),
-  );
+/**
+ * Setzt das Session-Cookie – einzige Stelle für Name und Attribute (HttpOnly, Secure über
+ * HTTPS, SameSite=Lax, Path=/, Ablauf = absolute Frist). Nur in Server Actions und Route
+ * Handlers aufrufbar (Cookies sind dort schreibbar).
+ */
+export async function setSessionCookie(token: string, expires: SessionInfo | Date): Promise<void> {
+  const expiresAt = expires instanceof Date ? expires : expires.absoluteExpiresAt;
+  (await cookies()).set(sessionCookieName(), token, sessionCookieOptions(expiresAt));
 }
 
 export async function clearSessionCookie(): Promise<void> {
@@ -426,6 +427,20 @@ export async function dropCurrentSession(): Promise<ValidatedSession | null> {
 }
 
 /**
+ * Setzt das Cookie für ein bereits ausgestelltes Token (aus `sessionService.create()` bzw.
+ * `rotate()`) und beendet dabei die Session, die das Cookie bisher benannte. Für Aufrufer, die
+ * die Session selbst anlegen (Entra-Callback, Einladung); sonst {@link createSession}.
+ */
+export async function installSessionCookie(token: string, expiresAt: Date): Promise<void> {
+  const previous = await readSessionToken();
+  if (previous && previous !== token) {
+    const found = await findSessionByTokenHash(hashSessionToken(previous));
+    if (found) await deleteSession(found.session.id);
+  }
+  await setSessionCookie(token, expiresAt);
+}
+
+/**
  * Schnittstelle für alle Login-Wege (Passwort, Entra, Einladung): erzeugt eine Session für den
  * bereits authentifizierten Benutzer und setzt das Cookie.
  *
@@ -436,9 +451,8 @@ export async function dropCurrentSession(): Promise<ValidatedSession | null> {
  * Request erneut. Nur in Server Actions und Route Handlers aufrufbar.
  */
 export async function createSession(input: CreateSessionInput): Promise<SessionInfo> {
-  await dropCurrentSession();
   const { token, session } = await sessionService.create(input);
-  await setSessionCookie(token, session);
+  await installSessionCookie(token, session.absoluteExpiresAt);
   return session;
 }
 

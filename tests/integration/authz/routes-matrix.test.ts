@@ -25,11 +25,16 @@ import {
 
 type ActorModule = typeof ActorModuleNs;
 
-const state = vi.hoisted(() => ({ actor: null as unknown }));
+const state = vi.hoisted(() => ({
+  actor: null as unknown,
+  /** Akteure, deren Konto erzwungenes 2FA erst einrichten muss. */
+  mfaSetupPending: new WeakSet<object>(),
+}));
 
 vi.mock('@/server/authz/actor', async (importOriginal) => ({
   ...(await importOriginal<ActorModule>()),
   getActor: async () => state.actor,
+  isMfaSetupPending: (actor: object) => state.mfaSetupPending.has(actor),
 }));
 vi.mock('next/headers', async () => (await import('../auth/support')).nextHeadersMock());
 
@@ -38,12 +43,14 @@ const ORIGIN = 'http://localhost:3000';
 /** ID, die es nicht gibt: Der Handler soll – wenn er erreicht wird – höchstens 404 liefern. */
 const UNKNOWN_ID = '999999';
 
-type Outcome = 'unauthenticated' | 'forbidden' | 'handler';
+type Outcome = 'unauthenticated' | 'forbidden' | 'handler' | 'mfa_setup';
 
 interface Subject {
   label: string;
   actor: () => Actor | null;
   token?: boolean;
+  /** Konto mit erzwungenem, aber noch nicht eingerichtetem 2FA. */
+  mfaSetupPending?: boolean;
 }
 
 let siteId: number;
@@ -66,6 +73,12 @@ const subjects: Subject[] = [
   { label: 'NA mit Standort-Scope', actor: () => staffActor('netadmin', { siteId }) },
   { label: 'ohne Rollen', actor: () => ({ ...staffActor('readonly'), grants: [] }) },
   {
+    label: '2FA-Einrichtung ausstehend (Superadmin)',
+    // So liefert `getActor()` ein solches Konto: angemeldet, ohne Rollen, markiert.
+    actor: () => ({ ...staffActor('superadmin'), grants: [] }),
+    mfaSetupPending: true,
+  },
+  {
     label: 'API-Token (Superadmin)',
     actor: () => asApiToken(staffActor('superadmin')),
     token: true,
@@ -78,9 +91,16 @@ const subjects: Subject[] = [
 ];
 
 /** Erwartung allein aus der Routentabelle und der Rechte-Matrix. */
-function expected(route: ApiRouteDef, actor: Actor | null, meta: WrapperMeta): Outcome {
+function expected(
+  route: ApiRouteDef,
+  actor: Actor | null,
+  meta: WrapperMeta,
+  mfaSetupPending = false,
+): Outcome {
   if (route.permission === 'public') return 'handler';
   if (!actor) return 'unauthenticated';
+  // Kein Endpunkt der REST-API dient der 2FA-Einrichtung – sie läuft über Server Actions.
+  if (mfaSetupPending) return 'mfa_setup';
   // Platzhalter aus AP-00 kennen Zielgruppe und Token-Sperre noch nicht (nur das Recht).
   if (!meta.stub) {
     if (route.sessionOnly && actor.authMethod === 'api_token') return 'forbidden';
@@ -131,7 +151,8 @@ describe.each(API_ROUTES.map((route) => [`${route.method} /api${route.path}`, ro
       async (_label, subject) => {
         const actor = subject.actor();
         state.actor = actor;
-        const outcome = expected(route, actor, meta);
+        if (actor && subject.mfaSetupPending) state.mfaSetupPending.add(actor);
+        const outcome = expected(route, actor, meta, subject.mfaSetupPending);
         const { status, body } = await call(route, subject, handler);
         const entrypointDenial = status === 403 && body.details?.check === 'entrypoint';
 
@@ -139,6 +160,11 @@ describe.each(API_ROUTES.map((route) => [`${route.method} /api${route.path}`, ro
           case 'unauthenticated':
             expect(status).toBe(401);
             expect(body.code).toBe('unauthenticated');
+            break;
+          case 'mfa_setup':
+            expect(status).toBe(401);
+            expect(body.code).toBe('mfa_required');
+            expect(body.details).toMatchObject({ setup: true });
             break;
           case 'forbidden':
             expect(status).toBe(403);

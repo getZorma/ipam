@@ -4,9 +4,15 @@
  */
 import { eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { authenticateRequest, getAuthContext, requireAuthContext } from '@/server/auth/context';
+import {
+  authenticateRequest,
+  getAuthContext,
+  requireAuthContext,
+  requiresMfaSetup,
+  resetMfaPolicyCache,
+} from '@/server/auth/context';
 import { sessionCookieName, sessionService } from '@/server/auth/session-service';
-import { getActor, loadActor, requireActor } from '@/server/authz/actor';
+import { getActor, isMfaSetupPending, loadActor, requireActor } from '@/server/authz/actor';
 import { can } from '@/server/authz/can';
 import { visibilityFor } from '@/server/authz/visibility';
 import { resetEnvCache } from '@/server/config/env';
@@ -15,12 +21,20 @@ import { getDb } from '@/server/db/client';
 import { customers, sessions, users } from '@/server/db/schema';
 import { UnauthenticatedError } from '@/server/errors';
 import { assignRole, createCustomer, createUser } from '@tests/factories';
-import { apiTokenMock, meta, requestScope, resetRequestScope, resetServiceMocks } from './support';
+import {
+  apiTokenMock,
+  meta,
+  requestScope,
+  resetRequestScope,
+  resetServiceMocks,
+  totpMock,
+} from './support';
 
 vi.mock('next/headers', async () => (await import('./support')).nextHeadersMock());
 vi.mock('@/server/auth/api-token-service', async () =>
   (await import('./support')).apiTokenServiceModule(),
 );
+vi.mock('@/server/auth/totp-service', async () => (await import('./support')).totpServiceModule());
 
 const base = {
   authMethod: 'password',
@@ -38,6 +52,7 @@ function setEnv(values: Record<string, string>) {
 beforeEach(() => {
   resetRequestScope();
   resetServiceMocks();
+  resetMfaPolicyCache();
 });
 
 afterEach(() => {
@@ -334,5 +349,106 @@ describe('Dev-Attrappe (IPAM_DEV_AUTH) als Rückfall', () => {
     expect((await getAuthContext())?.displayName).toBe('Dev (operator)');
     requestScope.jar.set('ipam_dev_actor', 'superadmin');
     expect((await getAuthContext())?.displayName).toBe('Dev (superadmin)');
+  });
+});
+
+describe('Erzwungenes 2FA ohne Einrichtung (eingeschränkte Session)', () => {
+  const totpStatus = (enabled: boolean) => ({
+    enabled,
+    confirmedAt: enabled ? new Date().toISOString() : null,
+    recoveryCodesLeft: enabled ? 10 : 0,
+    required: true,
+  });
+
+  it('erzwungen + nicht eingerichtet: angemeldet, aber ohne Rollen und markiert', async () => {
+    const user = await createUser();
+    await assignRole(user.id, 'superadmin');
+    const { token } = await sessionService.create({ ...base, userId: user.id });
+    totpMock.isRequiredFor.mockResolvedValue(true);
+    totpMock.status.mockResolvedValue(totpStatus(false));
+
+    const context = (await authenticateRequest({ ...none, sessionToken: token }, meta()))!;
+    expect(context.userId).toBe(user.id);
+    expect(requiresMfaSetup(context)).toBe(true);
+    expect(totpMock.isRequiredFor).toHaveBeenCalledWith({ type: 'staff', customerId: null });
+
+    requestScope.jar.set(sessionCookieName(), token);
+    const actor = (await getActor())!;
+    expect(isMfaSetupPending(actor)).toBe(true);
+    // Der Superadmin hat bis zur Einrichtung keinerlei Rechte und sieht nichts.
+    expect(actor.grants).toEqual([]);
+    expect(can(actor, 'prefix.read')).toBe(false);
+    expect(can(actor, 'user.manage')).toBe(false);
+    expect(visibilityFor(actor).kind).toBe('none');
+  });
+
+  it('nach der Einrichtung ist die Session wieder vollwertig', async () => {
+    const user = await createUser();
+    await assignRole(user.id, 'netadmin');
+    const { token } = await sessionService.create({ ...base, userId: user.id });
+    totpMock.isRequiredFor.mockResolvedValue(true);
+    totpMock.status.mockResolvedValue(totpStatus(false));
+    requestScope.jar.set(sessionCookieName(), token);
+    expect(isMfaSetupPending((await getActor())!)).toBe(true);
+
+    totpMock.status.mockResolvedValue(totpStatus(true));
+    const actor = (await getActor())!;
+    expect(isMfaSetupPending(actor)).toBe(false);
+    expect(can(actor, 'prefix.write')).toBe(true);
+  });
+
+  it('nicht erzwungen, bereits mit zweitem Faktor angemeldet oder Entra: keine Einschränkung', async () => {
+    const user = await createUser();
+    // Nicht erzwungen: der Status wird gar nicht erst gelesen.
+    totpMock.isRequiredFor.mockResolvedValue(false);
+    const plain = await sessionService.create({ ...base, userId: user.id });
+    const context = (await authenticateRequest({ ...none, sessionToken: plain.token }, meta()))!;
+    expect(requiresMfaSetup(context)).toBe(false);
+    expect(totpMock.status).not.toHaveBeenCalled();
+
+    resetMfaPolicyCache();
+    totpMock.isRequiredFor.mockResolvedValue(true);
+    totpMock.status.mockResolvedValue(totpStatus(false));
+    // Session mit bestandenem zweitem Faktor.
+    const withMfa = await sessionService.create({ ...base, stage: 'mfa_pending', userId: user.id });
+    await sessionService.completeMfa(withMfa.session.id);
+    expect(
+      requiresMfaSetup(
+        (await authenticateRequest({ ...none, sessionToken: withMfa.token }, meta()))!,
+      ),
+    ).toBe(false);
+    // Entra bringt den zweiten Faktor über Conditional Access mit.
+    const entra = await sessionService.create({ ...base, authMethod: 'entra', userId: user.id });
+    expect(
+      requiresMfaSetup(
+        (await authenticateRequest({ ...none, sessionToken: entra.token }, meta()))!,
+      ),
+    ).toBe(false);
+    // Nur die erste (einfache Passwort-)Session hat die Richtlinie überhaupt abgefragt.
+    expect(totpMock.isRequiredFor).toHaveBeenCalledTimes(1);
+  });
+
+  it('die Richtlinie wird je Benutzergruppe kurz gecacht, der Status nie', async () => {
+    const customer = await createCustomer();
+    const a = await createUser({ customerId: customer.id });
+    const b = await createUser({ customerId: customer.id });
+    const staff = await createUser();
+    totpMock.isRequiredFor.mockResolvedValue(true);
+    totpMock.status.mockResolvedValue(totpStatus(false));
+    for (const user of [a, b, a, staff]) {
+      const { token } = await sessionService.create({ ...base, userId: user.id });
+      await authenticateRequest({ ...none, sessionToken: token }, meta());
+    }
+    expect(totpMock.isRequiredFor).toHaveBeenCalledTimes(2);
+    expect(totpMock.status).toHaveBeenCalledTimes(4);
+  });
+
+  it('ist die Richtlinie nicht lesbar, gibt es keinen Zugriff (fail-closed)', async () => {
+    const user = await createUser();
+    const { token } = await sessionService.create({ ...base, userId: user.id });
+    totpMock.isRequiredFor.mockRejectedValue(new Error('db down'));
+    await expect(authenticateRequest({ ...none, sessionToken: token }, meta())).rejects.toThrow(
+      'db down',
+    );
   });
 });

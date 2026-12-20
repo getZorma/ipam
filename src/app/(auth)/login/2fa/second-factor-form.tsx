@@ -44,7 +44,7 @@ export function SecondFactorForm({ returnTo }: { returnTo?: string }) {
           router.replace(`${ACCOUNT_SECURITY_PATH}?change=password`);
           return;
         case 'mfa_setup_required':
-          router.replace(`${ACCOUNT_SECURITY_PATH}?setup=2fa`);
+          router.replace(`${ACCOUNT_SECURITY_PATH}?setup=totp`);
           return;
         default:
           setError(t('failed'));

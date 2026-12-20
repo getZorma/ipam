@@ -68,7 +68,7 @@ export function LoginForm({
           );
           return;
         case 'mfa_setup_required':
-          router.replace(`${ACCOUNT_SECURITY_PATH}?setup=2fa`);
+          router.replace(`${ACCOUNT_SECURITY_PATH}?setup=totp`);
           return;
         case 'password_change_required':
           router.replace(`${ACCOUNT_SECURITY_PATH}?change=password`);

@@ -8,18 +8,25 @@
  *
  * Eine echte Session hat immer Vorrang vor der Dev-Attrappe. Ein Request mit Bearer-Header
  * wird ausschließlich über das Token authentifiziert – ein ungültiges Token fällt nicht auf
- * das Cookie zurück (sonst wäre die CSRF-Ausnahme für Bearer-Requests umgehbar).
+ * das Cookie zurück (sonst wäre die CSRF-Ausnahme für Bearer-Requests umgehbar). Das
+ * Rate-Limit des Tokens (`RateLimitedError`) wird durchgereicht und erscheint als 429.
+ *
+ * Erzwungenes 2FA ohne Einrichtung: Ist 2FA für das Konto erzwungen (Kunde bzw.
+ * Betreiber-Richtlinie), aber noch nicht eingerichtet, gilt die Passwort-Session als
+ * eingeschränkt ({@link requiresMfaSetup}). Die Wrapper lassen dann nur die Einrichtung zu,
+ * der Actor erhält keine Rollen (siehe `authz/actor.ts`).
  */
 import 'server-only';
 import { cookies, headers } from 'next/headers';
 import { cache } from 'react';
 import { API_TOKEN_PREFIX, type AuthContext, type RequestMeta } from '../contracts/auth';
-import { NotImplementedError, ReauthRequiredError, UnauthenticatedError } from '../errors';
+import { NotImplementedError, UnauthenticatedError } from '../errors';
 import { requestMetaFromHeaders } from '../http/request-meta';
 import { logger } from '../log';
 import { apiTokenService } from './api-token-service';
 import { DEV_ACTOR_COOKIE, DEV_ACTOR_HEADER, devAuthContext, isDevAuthEnabled } from './dev-auth';
-import { sessionCookieName, sessionService } from './session-service';
+import { type SessionUser, sessionCookieName, sessionService } from './session-service';
+import { totpService } from './totp-service';
 
 /** Was ein Request zur Authentifizierung mitbringt – von `next/headers` entkoppelt (Tests). */
 export interface RequestCredentials {
@@ -29,6 +36,58 @@ export interface RequestCredentials {
   sessionToken: string | null;
   /** Dev-Attrappe: Spezifikation aus Cookie, Header oder `IPAM_DEV_ACTOR`. */
   devActor: string | null;
+}
+
+/** Wohin eine eingeschränkte Session geleitet wird (Seite von AP-B3). */
+export const MFA_SETUP_PATH = '/account/security?setup=totp';
+
+/**
+ * Kontexte, deren Konto 2FA erst einrichten muss. Bewusst kein Feld des Vertragstyps
+ * `AuthContext` (geteilte Datei) – der Zustand hängt am Objekt des aktuellen Requests.
+ */
+const mfaSetupPending = new WeakSet<AuthContext>();
+
+/** Muss das Konto dieses Kontexts 2FA erst einrichten, bevor es weiterarbeiten darf? */
+export function requiresMfaSetup(context: AuthContext): boolean {
+  return mfaSetupPending.has(context);
+}
+
+const MFA_POLICY_CACHE_MS = 10_000;
+const mfaPolicyCache = new Map<string, { required: boolean; expires: number }>();
+
+/** Nur für Tests: Richtlinien-Cache leeren. */
+export function resetMfaPolicyCache(): void {
+  mfaPolicyCache.clear();
+}
+
+/**
+ * Erzwingt die Richtlinie 2FA für diese Benutzergruppe? Wird bei jedem Request einer
+ * Passwort-Session ohne zweiten Faktor gefragt und deshalb kurz gecacht (je Benutzertyp
+ * bzw. Kunde); eine geänderte Richtlinie greift nach spätestens 10 s.
+ */
+async function isMfaRequired(user: Pick<SessionUser, 'type' | 'customerId'>): Promise<boolean> {
+  const key = `${user.type}:${user.customerId ?? '-'}`;
+  const now = Date.now();
+  const cached = mfaPolicyCache.get(key);
+  if (cached && cached.expires > now) return cached.required;
+  const required = await totpService.isRequiredFor({
+    type: user.type,
+    customerId: user.customerId,
+  });
+  mfaPolicyCache.set(key, { required, expires: now + MFA_POLICY_CACHE_MS });
+  return required;
+}
+
+/** 2FA erzwungen, aber (noch) nicht eingerichtet? Solange AP-B3 fehlt: nein. */
+async function isMfaSetupPending(user: SessionUser): Promise<boolean> {
+  try {
+    if (!(await isMfaRequired(user))) return false;
+    return !(await totpService.status(user.id)).enabled;
+  } catch (error) {
+    if (error instanceof NotImplementedError) return false;
+    // Richtlinie nicht lesbar: lieber kein Zugriff als ein Zugriff ohne erzwungenen Faktor.
+    throw error;
+  }
 }
 
 const BEARER_SCHEME = /^Bearer(\s|$)/i;
@@ -61,7 +120,7 @@ export async function authenticateRequest(
     const validated = await sessionService.validateWithUser(credentials.sessionToken);
     if (validated && validated.session.stage === 'active') {
       const { session, user } = validated;
-      return {
+      const context: AuthContext = {
         userId: user.id,
         userType: user.type,
         customerId: user.customerId,
@@ -76,6 +135,16 @@ export async function authenticateRequest(
         requestId: meta.requestId,
         ip: meta.ip,
       };
+      // Entra-Sessions bringen ihren zweiten Faktor über Conditional Access mit (B §1.2);
+      // Sessions mit bestandenem TOTP sind ohnehin nicht betroffen.
+      if (
+        session.authMethod === 'password' &&
+        session.mfaAt === null &&
+        (await isMfaSetupPending(user))
+      ) {
+        mfaSetupPending.add(context);
+      }
+      return context;
     }
     // Ungültiges oder halbfertiges Cookie: nicht angemeldet – außer die Dev-Attrappe greift.
   }
@@ -121,25 +190,4 @@ export async function requireAuthContext(): Promise<AuthContext> {
   return context;
 }
 
-/**
- * Step-up (Plan B §1.1, Gesamtplan §3): verlangt, dass die letzte (Re-)Authentifizierung
- * höchstens `maxAgeMinutes` zurückliegt – Pflicht bei Gateway-Änderungen in „Netz bearbeiten“
- * (≤ 15 min) und beim Web-Updater (≤ 5 min). Wirft `ReauthRequiredError`; die Oberfläche
- * öffnet daraufhin den Step-up-Dialog (AP-B3) und wiederholt die Aktion.
- *
- * API-Tokens können nicht re-authentifizieren und scheitern hier immer; Systemakteure
- * (`authMethod = 'system'`) sind ausgenommen.
- */
-export function requireRecentAuth(
-  subject: { authMethod: string; reauthAt: Date | null },
-  maxAgeMinutes: number,
-  now: Date = new Date(),
-): void {
-  if (subject.authMethod === 'system') return;
-  if (subject.authMethod === 'api_token' || !subject.reauthAt) {
-    throw new ReauthRequiredError(maxAgeMinutes);
-  }
-  if (now.getTime() - subject.reauthAt.getTime() > maxAgeMinutes * 60_000) {
-    throw new ReauthRequiredError(maxAgeMinutes);
-  }
-}
+export { requireRecentAuth } from './recent-auth';

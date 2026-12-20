@@ -20,6 +20,8 @@ const state = vi.hoisted(() => ({
   actor: null as unknown,
   headers: new Headers(),
   actorCalls: 0,
+  /** Akteure, deren Konto erzwungenes 2FA erst einrichten muss. */
+  mfaSetupPending: new WeakSet<object>(),
 }));
 
 vi.mock('../authz/actor', async (importOriginal) => ({
@@ -28,6 +30,7 @@ vi.mock('../authz/actor', async (importOriginal) => ({
     state.actorCalls++;
     return state.actor;
   },
+  isMfaSetupPending: (actor: object) => state.mfaSetupPending.has(actor),
 }));
 
 vi.mock('next/headers', () => ({
@@ -201,20 +204,87 @@ describe('withApi – Anmeldung, Zielgruppe, Recht', () => {
   });
 });
 
+describe('Erzwungenes 2FA ohne Einrichtung', () => {
+  const pending = () => {
+    // So liefert `getActor()` ein solches Konto: angemeldet, aber ohne Rollen.
+    const actor = { ...staffActor('superadmin'), grants: [] };
+    state.mfaSetupPending.add(actor);
+    return actor;
+  };
+
+  it('Route Handler: alles außer der Einrichtung antwortet mit 401 mfa_required', async () => {
+    as(pending());
+    for (const route of [
+      withApi({ permission: null }, async () => 1),
+      withApi({ permission: 'prefix.read' }, async () => 1),
+      withApi({ permission: 'system.update', allowDuringMaintenance: true }, async () => 1),
+    ]) {
+      const result = await problem(await route(request('GET'), context()));
+      expect(result.status).toBe(401);
+      expect(result.body).toMatchObject({
+        code: 'mfa_required',
+        details: { setup: true, check: 'entrypoint' },
+      });
+    }
+    const setup = withApi({ permission: null, allowDuringMfaSetup: true }, async () => 'ok');
+    expect((await setup(request('POST', { body: {} }), context())).status).toBe(200);
+  });
+
+  it('Server Actions: nur Vorgänge mit allowDuringMfaSetup laufen', async () => {
+    as(pending());
+    const other = authedAction({ permission: null, input: z.strictObject({}) }, async () => 'ok');
+    expect(await other({})).toMatchObject({
+      ok: false,
+      error: { code: 'mfa_required', status: 401 },
+    });
+    const setup = authedAction(
+      { permission: null, input: z.strictObject({}), allowDuringMfaSetup: true },
+      async () => 'ok',
+    );
+    expect(await setup({})).toEqual({ ok: true, data: 'ok' });
+    // Die Freigabe ersetzt keine Rechte: ohne Rollen bleibt ein geschützter Vorgang verboten.
+    const guarded = authedAction(
+      { permission: 'prefix.write', input: z.strictObject({}), allowDuringMfaSetup: true },
+      async () => 'ok',
+    );
+    expect(await guarded({})).toMatchObject({ ok: false, error: { code: 'forbidden' } });
+  });
+
+  it('andere Konten sind nicht betroffen', async () => {
+    as(staffActor('netadmin'));
+    expect(
+      (await withApi({ permission: 'prefix.read' }, async () => 1)(request('GET'), context()))
+        .status,
+    ).toBe(200);
+  });
+});
+
 describe('withApi – CSRF', () => {
   const route = withApi({ permission: 'prefix.write' }, async () => 1);
 
   it.each(['POST', 'PUT', 'PATCH', 'DELETE'])(
-    '%s von fremder Herkunft: 403 csrf_failed, noch vor der Anmeldung',
+    '%s von fremder Herkunft: 403 csrf_failed – mit und ohne Session gleich',
     async (method) => {
-      const result = await problem(
-        await route(request(method, { headers: { origin: 'https://evil.example' } }), context()),
-      );
-      expect(result.status).toBe(403);
-      expect(result.body.code).toBe('csrf_failed');
-      expect(state.actorCalls).toBe(0);
+      const handler = vi.fn(async () => 1);
+      const guarded = withApi({ permission: 'prefix.write' }, handler);
+      const foreign = () => request(method, { headers: { origin: 'https://evil.example' } });
+      const withSession = await problem(await guarded(foreign(), context()));
+      expect(withSession.status).toBe(403);
+      expect(withSession.body.code).toBe('csrf_failed');
+      // Ohne Session dieselbe Antwort: Der fremde Ursprung erfährt nicht, ob eine besteht.
+      as(null);
+      const withoutSession = await problem(await guarded(foreign(), context()));
+      expect(withoutSession.status).toBe(403);
+      expect(withoutSession.body.code).toBe('csrf_failed');
+      expect(handler).not.toHaveBeenCalled();
     },
   );
+
+  it('API-Token-Akteure sind von der Herkunftsprüfung ausgenommen', async () => {
+    as(asApiToken(staffActor('netadmin')));
+    const noOrigin = new NextRequest(`${ORIGIN}/api/v1/things`, { method: 'POST' });
+    expect((await route(noOrigin, context())).status).toBe(200);
+  });
 
   it('ohne Origin abgelehnt; GET nicht betroffen', async () => {
     const noOrigin = new NextRequest(`${ORIGIN}/api/v1/things`, { method: 'POST' });
