@@ -1,5 +1,10 @@
-// Platzhalter aus AP-00 – Besitzer: AP-08 (siehe src/server/contracts/api-routes.ts).
-import { notImplementedRoute } from '@/server/http/stub';
+// AP-08 – Netz mit Einstellungen, Gateways und DHCP-Bereichen lesen.
+import { idParamsSchema } from '@/server/contracts/common';
+import { withApi } from '@/server/http/wrappers';
+import { networkService } from '@/server/services/network';
 
 /** Netz mit Einstellungen, Gateways, DHCP-Bereichen */
-export const GET = notImplementedRoute('AP-08', 'network.read');
+export const GET = withApi(
+  { permission: 'network.read', params: idParamsSchema },
+  ({ actor, params }) => networkService.get(actor, params.id),
+);

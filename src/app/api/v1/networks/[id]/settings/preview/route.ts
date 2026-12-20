@@ -1,5 +1,21 @@
-// Platzhalter aus AP-00 – Besitzer: AP-08 (siehe src/server/contracts/api-routes.ts).
-import { notImplementedRoute } from '@/server/http/stub';
+// AP-08 – Prüfseite von „Netz bearbeiten“: Differenz und Konflikte, ohne zu schreiben.
+import { idParamsSchema } from '@/server/contracts/common';
+import { withApi } from '@/server/http/wrappers';
+import { resolveVersion } from '@/server/services/address/version';
+import { networkService } from '@/server/services/network';
+import { editNetworkBodySchema } from '@/server/services/network/schemas';
 
 /** Differenz und Konflikte ohne Schreiben */
-export const POST = notImplementedRoute('AP-08', 'network.edit');
+export const POST = withApi(
+  {
+    permission: 'network.edit',
+    audience: 'staff',
+    params: idParamsSchema,
+    body: editNetworkBodySchema,
+  },
+  ({ actor, params, body, ifMatch }) =>
+    networkService.previewEdit(actor, params.id, {
+      ...body,
+      version: resolveVersion(body.version, ifMatch),
+    }),
+);
