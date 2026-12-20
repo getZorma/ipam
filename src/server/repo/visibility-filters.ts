@@ -2,15 +2,25 @@
  * Sichtbarkeitsfilter als SQL-Bedingungen (Plan A §2.4). Jede lesende Repo-Funktion bindet
  * genau einen dieser Filter ein – es gibt keinen Lesezugriff ohne `Visibility`.
  *
- * Grundfassung aus AP-00 (in tests/integration/repo-base.test.ts abgesichert); Besitzer AP-02.
+ * Jeder Filter prüft zuerst, dass das `Visibility`-Objekt aus `authz/visibility.ts` stammt
+ * (`assertVisibility`), und liefert für leere ID-Listen sowie unbekannte Varianten `FALSE` –
+ * im Zweifel sieht ein Akteur nichts.
+ *
+ * Besitzer: AP-02 (Grundfassung aus AP-00, abgesichert in tests/integration/repo-base.test.ts
+ * und tests/integration/authz/).
  */
 import 'server-only';
 import { type SQL, eq, exists, inArray, isNull, or, sql } from 'drizzle-orm';
-import type { Visibility } from '../authz/visibility';
+import { type Visibility, assertVisibility } from '../authz/visibility';
 import { customers, ipAddresses, prefixes, sites, vlans } from '../db/schema';
 
 const NOTHING = sql`FALSE`;
 const EVERYTHING = undefined;
+
+/** IDs als frische, geprüfte Liste; leer ⇒ der Aufrufer liefert `NOTHING`. */
+function ids(values: readonly number[]): number[] {
+  return values.filter((value) => Number.isSafeInteger(value) && value > 0);
+}
 
 /**
  * Prefixe/Netze:
@@ -19,22 +29,29 @@ const EVERYTHING = undefined;
  *   einzeln zugewiesene Adresse (geteiltes Netz – dort sieht er CIDR, Maske, Gateways, DNS).
  */
 export function prefixVisibility(visibility: Visibility): SQL | undefined {
+  assertVisibility(visibility);
   switch (visibility.kind) {
     case 'all':
       return EVERYTHING;
     case 'none':
       return NOTHING;
-    case 'sites':
-      return or(inArray(prefixes.siteId, [...visibility.siteIds]), isNull(prefixes.siteId));
+    case 'sites': {
+      const siteIds = ids(visibility.siteIds);
+      if (siteIds.length === 0) return NOTHING;
+      return or(inArray(prefixes.siteId, siteIds), isNull(prefixes.siteId));
+    }
     case 'customers': {
-      const ids = [...visibility.customerIds];
+      const customerIds = ids(visibility.customerIds);
+      if (customerIds.length === 0) return NOTHING;
       return or(
-        inArray(prefixes.effectiveCustomerId, ids),
+        inArray(prefixes.effectiveCustomerId, customerIds),
         exists(
-          sql`(SELECT 1 FROM ${ipAddresses} WHERE ${ipAddresses.prefixId} = ${prefixes.id} AND ${inArray(ipAddresses.customerId, ids)})`,
+          sql`(SELECT 1 FROM ${ipAddresses} WHERE ${ipAddresses.prefixId} = ${prefixes.id} AND ${inArray(ipAddresses.customerId, customerIds)})`,
         ),
       );
     }
+    default:
+      return NOTHING;
   }
 }
 
@@ -45,54 +62,72 @@ export function prefixVisibility(visibility: Visibility): SQL | undefined {
  *   Netzen sind fremde Adressen damit unsichtbar; Gateway-Zeilen liefert der Netz-Vertrag.
  */
 export function addressVisibility(visibility: Visibility): SQL | undefined {
+  assertVisibility(visibility);
   switch (visibility.kind) {
     case 'all':
       return EVERYTHING;
     case 'none':
       return NOTHING;
-    case 'sites':
-      return or(inArray(prefixes.siteId, [...visibility.siteIds]), isNull(prefixes.siteId));
-    case 'customers': {
-      const ids = [...visibility.customerIds];
-      return or(inArray(ipAddresses.customerId, ids), inArray(prefixes.effectiveCustomerId, ids));
+    case 'sites': {
+      const siteIds = ids(visibility.siteIds);
+      if (siteIds.length === 0) return NOTHING;
+      return or(inArray(prefixes.siteId, siteIds), isNull(prefixes.siteId));
     }
+    case 'customers': {
+      const customerIds = ids(visibility.customerIds);
+      if (customerIds.length === 0) return NOTHING;
+      return or(
+        inArray(ipAddresses.customerId, customerIds),
+        inArray(prefixes.effectiveCustomerId, customerIds),
+      );
+    }
+    default:
+      return NOTHING;
   }
 }
 
 /** Standorte: Kunden sehen Standorte nie als eigenes Objekt (nur den Namen an ihren Netzen). */
 export function siteVisibility(visibility: Visibility): SQL | undefined {
+  assertVisibility(visibility);
   switch (visibility.kind) {
     case 'all':
       return EVERYTHING;
-    case 'sites':
-      return inArray(sites.id, [...visibility.siteIds]);
-    case 'customers':
-    case 'none':
+    case 'sites': {
+      const siteIds = ids(visibility.siteIds);
+      return siteIds.length ? inArray(sites.id, siteIds) : NOTHING;
+    }
+    default:
       return NOTHING;
   }
 }
 
+/** VLANs gehören immer zu einem Standort; Kunden sehen sie nur als VLAN-ID an ihren Netzen. */
 export function vlanVisibility(visibility: Visibility): SQL | undefined {
+  assertVisibility(visibility);
   switch (visibility.kind) {
     case 'all':
       return EVERYTHING;
-    case 'sites':
-      return inArray(vlans.siteId, [...visibility.siteIds]);
-    case 'customers':
-    case 'none':
+    case 'sites': {
+      const siteIds = ids(visibility.siteIds);
+      return siteIds.length ? inArray(vlans.siteId, siteIds) : NOTHING;
+    }
+    default:
       return NOTHING;
   }
 }
 
 /** Kunden: Betreiber sehen alle, Kundenbenutzer nur die eigenen Mandanten. */
 export function customerVisibility(visibility: Visibility): SQL | undefined {
+  assertVisibility(visibility);
   switch (visibility.kind) {
     case 'all':
     case 'sites':
       return EVERYTHING;
-    case 'customers':
-      return inArray(customers.id, [...visibility.customerIds]);
-    case 'none':
+    case 'customers': {
+      const customerIds = ids(visibility.customerIds);
+      return customerIds.length ? inArray(customers.id, customerIds) : NOTHING;
+    }
+    default:
       return NOTHING;
   }
 }

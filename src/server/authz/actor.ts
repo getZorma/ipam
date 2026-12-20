@@ -2,15 +2,20 @@
  * Aufbau des `Actor` (Plan A §2.4) – Besitzer AP-02.
  *
  * Ein Actor entsteht nur hier: aus dem Auth-Kontext (B liefert `userId`, `authMethod` …) plus
- * `role_assignments`. Die Dev-Attrappe aus AP-00 liefert die Grants direkt mit.
+ * `role_assignments`. Client-Eingaben fließen nie ein. Die Dev-Attrappe aus AP-00 liefert die
+ * Grants direkt mit (nur mit `IPAM_DEV_AUTH=1` außerhalb der Produktion).
  */
 import 'server-only';
 import { redirect } from 'next/navigation';
 import { cache } from 'react';
 import { getAuthContext } from '../auth/context';
+import { isDevAuthEnabled } from '../auth/dev-auth';
 import type { AuthContext } from '../contracts/auth';
-import { ForbiddenError, NotImplementedError, UnauthenticatedError } from '../errors';
-import type { Actor, CustomerActor, Grant, StaffActor } from './types';
+import type { UserType } from '../contracts/enums';
+import { ForbiddenError, UnauthenticatedError } from '../errors';
+import { type RoleGrantRow, listRoleGrants } from '../repo/role-assignment-repo';
+import { isValidRoleScope } from './roles';
+import type { Actor, CustomerActor, Grant, Scope, StaffActor } from './types';
 
 function buildActor(context: AuthContext, grants: readonly Grant[]): Actor {
   const base = {
@@ -29,17 +34,74 @@ function buildActor(context: AuthContext, grants: readonly Grant[]): Actor {
     if (context.customerId === null) throw new Error('Kundenbenutzer ohne customerId');
     return { ...base, type: 'customer', customerId: context.customerId };
   }
+  if (context.customerId !== null) throw new Error('Betreiber-Konto mit customerId');
   return { ...base, type: 'staff', customerId: null };
 }
 
+function scopeOf(row: RoleGrantRow): Scope | null {
+  switch (row.scopeType) {
+    case 'global':
+      return row.siteId === null && row.customerId === null ? { type: 'global' } : null;
+    case 'site':
+      return row.siteId !== null && row.customerId === null && !row.siteDeleted
+        ? { type: 'site', siteId: row.siteId }
+        : null;
+    case 'customer':
+      return row.customerId !== null && row.siteId === null && !row.customerDeleted
+        ? { type: 'customer', customerId: row.customerId }
+        : null;
+    default:
+      return null;
+  }
+}
+
+const scopeKey = (scope: Scope): string =>
+  scope.type === 'global'
+    ? 'global'
+    : scope.type === 'site'
+      ? `site:${scope.siteId}`
+      : `customer:${scope.customerId}`;
+
 /**
- * Lädt die Rollen des Benutzers und baut den Actor. AP-02: `role_assignments` lesen
- * (nur Grants, die zu `userType` passen – `isValidRoleScope()`), gelöschte Standorte/Kunden
- * ausfiltern.
+ * Zeilen aus `role_assignments` → wirksame Grants. Verworfen werden (fail-closed):
+ * - Kombinationen, die nicht zum Benutzertyp passen (`isValidRoleScope()`), z. B. eine
+ *   Betreiberrolle an einem Kundenkonto oder ein Kunden-Scope an einem Betreiber-Konto;
+ * - Zuweisungen, deren Standort bzw. Kunde gelöscht ist;
+ * - widersprüchliche Scope-Spalten und Dubletten.
+ */
+export function grantsFromRows(userType: UserType, rows: readonly RoleGrantRow[]): Grant[] {
+  const seen = new Set<string>();
+  const grants: Grant[] = [];
+  for (const row of rows) {
+    if (!isValidRoleScope(userType, row.role, row.scopeType)) continue;
+    const scope = scopeOf(row);
+    if (!scope) continue;
+    const key = `${row.role}@${scopeKey(scope)}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    grants.push({ role: row.role, scope, source: row.source });
+  }
+  return grants;
+}
+
+/**
+ * Lädt die Rollen des Benutzers und baut den Actor: `role_assignments` lesen, nur Grants, die
+ * zu `userType` passen, gelöschte Standorte/Kunden ausgefiltert. Ein Benutzer ohne wirksame
+ * Grants ist angemeldet, darf und sieht aber nichts.
  */
 export async function loadActor(context: AuthContext): Promise<Actor> {
-  if (context.devGrants) return buildActor(context, context.devGrants);
-  throw new NotImplementedError('AP-02', 'loadActor');
+  if (context.devGrants) {
+    // Grants ohne Datenbank gibt es ausschließlich in der Dev-Attrappe.
+    if (!isDevAuthEnabled()) throw new UnauthenticatedError();
+    return buildActor(context, grantsFromDev(context.userType, context.devGrants));
+  }
+  const rows = await listRoleGrants(context.userId);
+  return buildActor(context, grantsFromRows(context.userType, rows));
+}
+
+/** Auch Dev-Grants laufen durch dieselbe Typprüfung. */
+function grantsFromDev(userType: UserType, grants: readonly Grant[]): Grant[] {
+  return grants.filter((grant) => isValidRoleScope(userType, grant.role, grant.scope.type));
 }
 
 /** Actor des aktuellen Requests oder `null`; je Request gecacht. */
