@@ -1,43 +1,53 @@
 # syntax=docker/dockerfile:1
 #
-# Zorma IPAM – Updater-Image (AP-B5; Inhalt von `ipamctl`: AP-B6). Kontext: Repository-Root.
+# Zorma IPAM – Updater-Image `ghcr.io/getzorma/ipam-updater` (AP-B5 + AP-B6; das einzige
+# Dockerfile des Updaters). Build-Kontext: Repository-Root.
 #
-#   docker build -f deploy/docker/updater.Dockerfile -t ghcr.io/getzorma/ipam-updater:dev \
-#     --build-arg APP_VERSION=1.2.3 .
+#   docker build -f deploy/docker/updater.Dockerfile --build-arg APP_VERSION=1.2.3 \
+#     -t ghcr.io/getzorma/ipam-updater:1.2.3 .
 #
-# Ein Image, drei Rollen (Befehl wählt die Rolle, docs/contracts/ipamctl.md):
+# Ein Image, drei Rollen (der Befehl wählt die Rolle, docs/contracts/ipamctl.md):
 #   ipamctl serve             Dienst `updater` (HTTP-API im Netz updater_net, mit Docker-Socket)
-#   ipamctl backup-scheduler  Dienst `backup` (ohne Docker-Socket, nur Datenbank + backups/)
-#   ipamctl <update|…>        einmaliger Swarm-Job `ipam-job-<id>` (setup.sh und Updater-Service)
+#   ipamctl backup-scheduler  Dienst `backup` (ohne Docker-Socket: Dumps, Aufbewahrung, Audit-Löschlauf)
+#   ipamctl <update|…>        einmaliger Swarm-Job `ipam-job-<id>` (setup.sh und Updater-Dienst)
 #
-# /bundle enthält die Dateien der Version, die `docker stack deploy` braucht: stack.yml,
-# Caddyfile, MariaDB-Konfiguration und -Init-Skripte. Das Manifest pinnt dieses Image per
-# Digest und damit auch das Bundle (Plan B §3.3).
+# Inhalt: ipamctl (ein gebündeltes ESM-Skript), Docker-CLI, mariadb-client, zstd, age, tini und
+# `/bundle` mit der Stack-Datei der Version samt Caddyfile und MariaDB-Konfiguration. Das Manifest
+# pinnt dieses Image per Digest und damit auch das Bundle (Plan B §3.3).
+#
+# Läuft als root, weil Dienst und Jobs den Docker-Socket nutzen (er ist ohnehin root-äquivalent);
+# der `backup`-Dienst bekommt keinen Socket, ein read-only Wurzel-Dateisystem und keine Capabilities
+# (deploy/stack.yml).
 
-ARG NODE_IMAGE=node:26-alpine
+ARG NODE_IMAGE=node:26-bookworm-slim
+ARG DOCKER_CLI_IMAGE=docker:29-cli
 
 # --- ipamctl bauen -------------------------------------------------------------------------
 FROM ${NODE_IMAGE} AS build
 ARG PNPM_VERSION=12.8.1
 ENV CI=true
 WORKDIR /src
-
 # hadolint ignore=DL3016
 RUN npm install --global --no-audit --no-fund "pnpm@${PNPM_VERSION}"
-
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
-COPY updater/package.json updater/package.json
-COPY packages/updater-contract/package.json packages/updater-contract/package.json
+COPY packages/updater-contract/package.json packages/updater-contract/
+COPY updater/package.json updater/
 RUN --mount=type=cache,target=/root/.local/share/pnpm/store \
-    pnpm install --frozen-lockfile --filter @zorma-ipam/updater...
-
+    pnpm install --frozen-lockfile --ignore-scripts --filter @zorma-ipam/updater...
 COPY packages/updater-contract packages/updater-contract
 COPY updater updater
-RUN pnpm --filter @zorma-ipam/updater build
+ARG APP_VERSION=0.0.0
+# Nur für Test-Builds: eingebettete Schlüssel (updater/keys/trusted-keys.json) ersetzen.
+# Release-Builds lassen das leer; zur Laufzeit lässt sich nichts ersetzen.
+ARG IPAM_TRUSTED_KEYS_JSON=
+WORKDIR /src/updater
+RUN IPAM_UPDATER_VERSION="${APP_VERSION}" IPAM_TRUSTED_KEYS_JSON="${IPAM_TRUSTED_KEYS_JSON}" node build.mjs
+
+FROM ${DOCKER_CLI_IMAGE} AS dockercli
 
 # --- Laufzeit ------------------------------------------------------------------------------
 FROM ${NODE_IMAGE} AS runtime
-ARG APP_VERSION=
+ARG APP_VERSION=0.0.0
 ARG VCS_REF=
 ARG BUILD_DATE=
 
@@ -49,32 +59,27 @@ LABEL org.opencontainers.image.title="Zorma IPAM – Updater" \
       org.opencontainers.image.revision="${VCS_REF}" \
       org.opencontainers.image.created="${BUILD_DATE}"
 
-# Docker-CLI (stack/service/secret), MariaDB-Client (Dump, Restore, Wartungsmodus, Rechte),
-# zstd (Dumps), age (optionale Verschlüsselung), openssl (Schlüsselprüfung).
-# hadolint ignore=DL3018
-RUN apk add --no-cache docker-cli mariadb-client zstd age openssl tzdata
-
+# hadolint ignore=DL3008
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends mariadb-client zstd age tini ca-certificates \
+ && rm -rf /var/lib/apt/lists/*
+COPY --from=dockercli /usr/local/bin/docker /usr/local/bin/docker
 COPY --from=build /src/updater/dist/ipamctl.mjs /opt/ipamctl/ipamctl.mjs
-# Kein Symlink: Der Direktaufruf-Test in cli.ts vergleicht argv[1] mit import.meta.url.
-RUN chmod 0755 /opt/ipamctl/ipamctl.mjs
 COPY --chmod=0755 deploy/docker/ipamctl.sh /usr/local/bin/ipamctl
 
-COPY deploy/stack.yml /bundle/stack.yml
+# Bundle der Version. STACK_FILE lässt sich für Test-Builds ersetzen (updater/e2e).
+ARG STACK_FILE=deploy/stack.yml
+COPY ${STACK_FILE} /bundle/stack.yml
 COPY deploy/caddy/ /bundle/caddy/
-COPY deploy/mariadb/ /bundle/mariadb/
-RUN chmod 0755 /bundle/mariadb/sync-grants.sh /bundle/mariadb/init/*.sh \
-    && printf '%s\n' "${APP_VERSION}" > /bundle/VERSION
+COPY --chmod=0755 deploy/mariadb/ /bundle/mariadb/
+RUN printf '%s\n' "${APP_VERSION}" > /bundle/VERSION
 
 ENV NODE_ENV=production \
     IPAM_HOME=/opt/zorma-ipam \
-    DOCKER_CONFIG=/tmp/.docker \
-    IPAM_BUNDLE_DIR=/bundle
+    IPAM_BUNDLE_DIR=/bundle \
+    DOCKER_CONFIG=/tmp/.docker
 
-# Der Updater und die Jobs sprechen mit dem Docker-Socket des Hosts (root-äquivalent); der Dienst
-# läuft deshalb als root im Container, aber mit read-only Dateisystem und ohne Capabilities
-# (deploy/stack.yml). Der Backup-Dienst bekommt keinen Socket.
 # hadolint ignore=DL3002
 USER 0:0
-
-ENTRYPOINT ["node", "/opt/ipamctl/ipamctl.mjs"]
-CMD ["version"]
+ENTRYPOINT ["/usr/bin/tini", "--", "ipamctl"]
+CMD ["serve"]

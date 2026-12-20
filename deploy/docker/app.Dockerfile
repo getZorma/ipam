@@ -34,6 +34,9 @@ COPY . .
 # Platzhalter genügen: Der Build wertet keine Konfiguration aus und verbindet sich nicht zur DB.
 ENV BASE_URL=http://localhost:3000
 RUN pnpm exec next build
+# `scripts/create-admin.mjs` braucht @node-rs/argon2 (natives Modul, vom Next-Tracing nur mitgenommen,
+# wenn der App-Code es importiert): die passend zur Architektur installierte Kopie bereitstellen.
+RUN mkdir /out && cp -a node_modules/.pnpm/@node-rs+argon2* /out/
 
 # --- Laufzeit -----------------------------------------------------------------------------
 FROM ${NODE_IMAGE} AS runtime
@@ -65,16 +68,23 @@ COPY --from=build /src/public ./public
 # Migrationen und Betriebsskripte: auch dann vorhanden, wenn das Tracing sie nicht mitnimmt.
 COPY --from=build /src/drizzle ./drizzle
 COPY --from=build /src/scripts ./scripts
+COPY --from=build /out/ ./node_modules/.pnpm/
 
-# `scripts/migrate.mjs` importiert `mysql2`. Next legt externe Pakete nur unter gehashten Namen
-# in .next/node_modules ab; für die Skripte bekommt mysql2 hier einen Link auf die vom Tracing
-# mitgenommene Kopie (pnpm-Layout: Abhängigkeiten liegen neben dem Paket). Schlägt der Smoke-Test
-# fehl, hat sich das Tracing geändert – dann scheitert der Build, nicht erst die Migration.
+# `scripts/migrate.mjs` importiert `mysql2`, `scripts/create-admin.mjs` zusätzlich `@node-rs/argon2`.
+# Next legt externe Pakete nur unter gehashten Namen in .next/node_modules ab; für die Skripte
+# bekommen beide hier einen Link auf die mitgenommene Kopie (pnpm-Layout: Abhängigkeiten liegen
+# neben dem Paket). Schlägt der Smoke-Test fehl, hat sich das Tracing geändert – dann scheitert
+# der Build, nicht erst die Migration.
 RUN set -eu; \
     dir=$(find /app/node_modules/.pnpm -maxdepth 1 -type d -name 'mysql2@*' -print -quit); \
     test -n "$dir"; \
     ln -s "${dir}/node_modules/mysql2" /app/node_modules/mysql2; \
     node --input-type=module -e "await import('mysql2/promise')"; \
+    argon=$(find /app/node_modules/.pnpm -maxdepth 1 -type d -name '@node-rs+argon2@*' -print -quit); \
+    test -n "$argon"; \
+    mkdir -p /app/node_modules/@node-rs; \
+    ln -s "${argon}/node_modules/@node-rs/argon2" /app/node_modules/@node-rs/argon2; \
+    node --input-type=module -e "await import('@node-rs/argon2')"; \
     mkdir -p /app/.next/cache; \
     chown ipam:ipam /app/.next/cache
 

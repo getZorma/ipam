@@ -2,6 +2,7 @@ import { defineConfig, globalIgnores } from 'eslint/config';
 import nextVitals from 'eslint-config-next/core-web-vitals';
 import nextTs from 'eslint-config-next/typescript';
 import prettier from 'eslint-config-prettier/flat';
+import ipam from './src/server/http/eslint-plugin-ipam.mjs';
 
 /**
  * Architekturregeln, die sich pro Datei prüfen lassen, stehen hier; alles, was den
@@ -70,6 +71,8 @@ export default defineConfig([
       ],
     },
   },
+  // Einstiegspunkte nur über die Wrapper (AGENTS.md Regel 4).
+  { files: ['src/**/*.{ts,tsx}'], plugins: { ipam }, rules: ipam.configs.recommended.rules },
   {
     files: ['scripts/**', 'updater/**', 'tests/**', '**/*.test.ts', '**/*.test.tsx'],
     rules: { 'no-console': 'off' },

@@ -18,6 +18,7 @@ export const reauthenticateAction = authedAction(
       code: z.string().trim().max(32).optional(),
     }),
     rateLimit: RATE_LIMITS.loginAccount,
+    allowDuringMaintenance: true,
   },
   async ({ actor, meta }, input) =>
     loginService.reauthenticate(

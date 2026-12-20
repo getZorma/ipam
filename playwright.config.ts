@@ -34,6 +34,7 @@ export default defineConfig({
         timeout: 120_000,
         env: {
           IPAM_DEV_AUTH: '1',
+          IPAM_UI_MOCKS: '1',
           BASE_URL: baseURL,
           DATABASE_URL: process.env.DATABASE_URL ?? 'mysql://ipam:ipam@127.0.0.1:3307/ipam',
         },

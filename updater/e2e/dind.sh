@@ -47,8 +47,8 @@ ok "Testschlüssel erzeugt"
 
 log "Images bauen (Host, Präfix $PREFIX/)"
 build_updater() { # <version>
-  docker build -q -f "$ROOT/updater/Dockerfile" \
-    --build-arg IPAM_UPDATER_VERSION="$1" \
+  docker build -q -f "$ROOT/deploy/docker/updater.Dockerfile" \
+    --build-arg APP_VERSION="$1" \
     --build-arg STACK_FILE=updater/e2e/stack.yml \
     --build-arg IPAM_TRUSTED_KEYS_JSON="$TRUSTED" \
     -t "$PREFIX/updater:$1" "$ROOT" >/dev/null

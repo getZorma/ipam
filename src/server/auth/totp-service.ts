@@ -33,7 +33,7 @@ import {
 } from '../repo/auth/totp-repo';
 import { readDb } from '../repo/base';
 import { systemStateService } from '../services/system-state';
-import { requireRecentAuth } from './context';
+import { requireRecentAuth } from './recent-auth';
 import { userAuditActor } from './entra/audit-actor';
 import { secretBox } from './secret-box';
 

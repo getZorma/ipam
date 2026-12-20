@@ -85,14 +85,15 @@ case $cmd in
       create) ;;
       ps) echo "Complete 1 second ago" ;;
       logs) printf '%s\n' "${STUB_ADMIN_OUTPUT:-{\"ok\":true,\"userId\":1,\"inviteLink\":\"https://ipam.test/invite/TOKEN123\"}}" ;;
-      rm) ;;
+      rm) printf '%s\n' "$*" >>"$state/service-rm.log" ;;
+      ls) for n in ${STUB_SERVICES:-}; do echo "$n"; done ;;
     esac
     ;;
   stack)
     sub=${1:-}
     shift || true
     case $sub in
-      deploy) env | grep -E '^(IPAM_VERSION|IPAM_IMAGE_[A-Z]+|IPAM_SECRETS_VERSION|BACKUP_CRON|SMTP_SECURITY|TLS_MODE)=' | sort >"$state/stack-env.txt" ;;
+      deploy) env | grep -E '^(IPAM_VERSION|IPAM_BUNDLE_DIR|IPAM_IMAGE_[A-Z]+|IPAM_SECRETS_VERSION|BACKUP_CRON|SMTP_SECURITY|TLS_MODE)=' | sort >"$state/stack-env.txt" ;;
       services) printf 'ipam_app 1/1\nipam_proxy 1/1\nipam_dbgrants 0/1 (1/1 completed)\n' ;;
       ls) echo "${STUB_STACK_LS:-ipam}" ;;
       rm) ;;

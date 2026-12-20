@@ -38,6 +38,11 @@ install_cmd() { "$SETUP_SH" install --non-interactive "$@"; }
   grep -qx 'TLS_MODE=internal' "$IPAM_HOME/config/ipam.env"
   grep -qx 'UPDATE_CHANNEL=stable' "$IPAM_HOME/config/ipam.env"
   ! grep -qi 'password=' "$IPAM_HOME/config/ipam.env"
+  # Vertrag mit ipamctl (updater/README.md): Swarm-Secret für Jobs, keine Secret-Dateipfade, Audit 0
+  grep -qx 'IPAM_SECRET_DB_MIGRATE=ipam_db_migrate_password_v1' "$IPAM_HOME/config/ipam.env"
+  grep -qx 'AUDIT_RETENTION_DAYS=0' "$IPAM_HOME/config/ipam.env"
+  ! grep -q '_PASSWORD_FILE\|UPDATER_TOKEN_FILE' "$IPAM_HOME/config/ipam.env"
+  grep -qx 'APP_REPLICAS=1' "$IPAM_HOME/config/ipam.env"
 
   # ipamctl install: Image per Digest, signiertes Manifest, Optionen
   line=$(grep -E ' install ' "$STUB_STATE/docker.log" | grep '^run ')
@@ -289,4 +294,36 @@ ANSWERS
   STUB_CONTROL_AVAILABLE=false run install_cmd
   [ "$status" -eq 3 ]
   [[ $output == *"Worker"* ]]
+}
+
+@test "install: --yes und --version wie im Upgrade-Test-Gerüst (scripts/ci/upgrade-test.sh)" {
+  printf 'IPAM_DOMAIN=ipam.test\nIPAM_TLS_MODE=internal\nIPAM_CHANNEL=stable\nIPAM_ADMIN_EMAIL=ci@example.test\n' >"$BATS_TEST_TMPDIR/ci.env"
+  unset IPAM_DOMAIN IPAM_TLS_MODE IPAM_CHANNEL IPAM_ADMIN_EMAIL IPAM_ADMIN_NAME
+  run "$SETUP_SH" install --non-interactive --yes --version 1.1.0 --config "$BATS_TEST_TMPDIR/ci.env"
+  [ "$status" -eq 0 ]
+  [ "$(jq -r .version "$IPAM_HOME/state/current.json")" = "1.1.0" ]
+}
+
+@test "install: IPAM_TRUSTED_KEYS_FILE akzeptiert das JSON-Format von updater/keys/trusted-keys.json" {
+  key=$(cut -d: -f2- "$FIXTURES/trusted-keys" | tail -n 1)
+  printf '{"keys":[{"id":"test-key","key":"%s"}]}' "$key" >"$BATS_TEST_TMPDIR/keys.json"
+  IPAM_TRUSTED_KEYS_FILE="$BATS_TEST_TMPDIR/keys.json" run install_cmd
+  [ "$status" -eq 0 ]
+  [[ $output == *"Signatur gültig"* ]]
+}
+
+@test "embed-keys.sh trägt Schlüssel aus trusted-keys.json in setup.sh ein, setup.sh bleibt gültig" {
+  cp "$SETUP_SH" "$BATS_TEST_TMPDIR/setup.sh"
+  key=$(cut -d: -f2- "$FIXTURES/trusted-keys" | tail -n 1)
+  printf '{"keys":[{"id":"rel-1","key":"%s"}]}' "$key" >"$BATS_TEST_TMPDIR/keys.json"
+  run "${BATS_TEST_DIRNAME}/../../deploy/embed-keys.sh" "$BATS_TEST_TMPDIR/keys.json" "$BATS_TEST_TMPDIR/setup.sh"
+  [ "$status" -eq 0 ]
+  grep -q "\"rel-1:$key\"" "$BATS_TEST_TMPDIR/setup.sh"
+  ! grep -q PLACEHOLDER "$BATS_TEST_TMPDIR/setup.sh"
+  bash -n "$BATS_TEST_TMPDIR/setup.sh"
+  # damit eingebettet signierte Manifeste ohne IPAM_TRUSTED_KEYS_FILE
+  unset IPAM_TRUSTED_KEYS_FILE
+  run "$BATS_TEST_TMPDIR/setup.sh" install --non-interactive
+  [ "$status" -eq 0 ]
+  [[ $output == *"Signatur gültig (Schlüssel rel-1)"* ]]
 }
