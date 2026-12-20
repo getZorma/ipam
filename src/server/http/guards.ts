@@ -1,22 +1,38 @@
 /**
- * Vorprüfungen der Wrapper, die Plan B liefert: Wartungsmodus und Rate-Limit.
- *
- * ACHTUNG – Stubs aus AP-00: Beide Funktionen lassen derzeit alles durch. AP-B1 implementiert
- * sie (Wartungsmodus aus `system_state.maintenance`, kurz gecacht; Rate-Limit über
- * `rate_limit_buckets`). Die Aufrufstellen in `withApi`/`authedAction` stehen bereits.
+ * Vorprüfungen der Wrapper, die Plan B liefert: Wartungsmodus und Rate-Limit – Besitzer AP-B1.
  */
 import 'server-only';
+import { rateLimiter } from '../auth/rate-limiter';
 import type { RateLimitRule } from '../contracts/auth';
+import { MaintenanceError, RateLimitedError } from '../errors';
+import { systemStateService } from '../services/system-state';
 
 /**
  * Lehnt schreibende Zugriffe im Wartungsmodus ab (`MaintenanceError`, 503). Lesen bleibt möglich.
- * Ausnahme: Akteure mit `system.update` dürfen den Updater weiter bedienen.
+ *
+ * Der Zustand kommt aus `system_state.maintenance` (schreibt `ipamctl` während eines Updates,
+ * B §3.4) und ist höchstens 5 s gecacht. Ist er nicht lesbar, gilt der Zugriff als gesperrt
+ * (fail-closed) – während einer Migration darf nichts geschrieben werden, was ein Restore
+ * verlieren würde.
+ *
+ * Ausnahmen setzen die Wrapper über `exempt`: Endpunkte des Web-Updaters (Recht
+ * `system.update`) und ausdrücklich freigegebene Vorgänge (`allowDuringMaintenance`, z. B.
+ * die Re-Authentifizierung vor einem Rollback). An- und Abmelden laufen über
+ * `publicApi`/`publicAction` und sind nicht betroffen.
  */
-export async function assertWritable(): Promise<void> {
-  // not implemented: AP-B1 (assertWritable) – bis dahin gibt es keinen Wartungsmodus.
+export async function assertWritable(options: { exempt?: boolean } = {}): Promise<void> {
+  if (options.exempt) return;
+  let maintenance: boolean;
+  try {
+    maintenance = await systemStateService.isMaintenance();
+  } catch (error) {
+    throw new MaintenanceError({ cause: error });
+  }
+  if (maintenance) throw new MaintenanceError();
 }
 
-/** Zählt einen Treffer und wirft `RateLimitedError` (429) bei Überschreitung. */
-export async function enforceRateLimit(_rule: RateLimitRule, _key: string): Promise<void> {
-  // not implemented: AP-B1 (enforceRateLimit) – bis dahin ohne Begrenzung.
+/** Zählt einen Treffer und wirft `RateLimitedError` (429, `Retry-After`) bei Überschreitung. */
+export async function enforceRateLimit(rule: RateLimitRule, key: string): Promise<void> {
+  const result = await rateLimiter.hit(rule, key);
+  if (!result.allowed) throw new RateLimitedError(result.retryAfterSeconds);
 }
