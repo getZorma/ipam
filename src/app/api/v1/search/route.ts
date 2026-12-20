@@ -1,5 +1,9 @@
-// Platzhalter aus AP-00 – Besitzer: AP-15 (siehe src/server/contracts/api-routes.ts).
-import { notImplementedRoute } from '@/server/http/stub';
+import { searchQuerySchema } from '@/server/contracts/search';
+import { withApi } from '@/server/http';
+import { searchService } from '@/server/services';
 
 /** Globale Suche */
-export const GET = notImplementedRoute('AP-15', 'prefix.read');
+export const GET = withApi(
+  { permission: 'prefix.read', query: searchQuerySchema },
+  async ({ actor, query }) => searchService.search(actor, query),
+);

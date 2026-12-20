@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { PageHeader } from '@/components/common/page-header';
+import { EmptyState } from '@/components/common/states';
 import { TunnelForm } from '@/components/ipam/vpn/tunnel-form';
 import { requireStaffPage } from '@/server/authz/actor';
 import { can } from '@/server/authz/can';
@@ -23,12 +24,16 @@ export default async function NewTunnelPage(props: PageProps<'/vpn/tunnels/new'>
         title={t('newTunnel')}
         breadcrumbs={[{ label: t('title'), href: '/vpn' }, { label: t('newTunnel') }]}
       />
-      <TunnelForm
-        sites={sites}
-        pools={pools}
-        createAction={createTunnelAction}
-        defaultSiteAId={defaultSiteAId.success ? defaultSiteAId.data : undefined}
-      />
+      {sites.length < 2 ? (
+        <EmptyState title={t('noSites')} />
+      ) : (
+        <TunnelForm
+          sites={sites}
+          pools={pools}
+          createAction={createTunnelAction}
+          defaultSiteAId={defaultSiteAId.success ? defaultSiteAId.data : undefined}
+        />
+      )}
     </section>
   );
 }

@@ -136,5 +136,6 @@
     "deleted": "Pool gelöscht",
     "default": "Standard"
   },
-  "mock": "Mock-Daten"
+  "mock": "Mock-Daten",
+  "noSites": "Für einen Tunnel werden mindestens zwei Standorte benötigt."
 }
