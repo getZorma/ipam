@@ -1,5 +1,5 @@
-// Platzhalter aus AP-00 – Besitzer: AP-06 (siehe src/server/contracts/api-routes.ts).
-import { notImplementedRoute } from '@/server/http/stub';
+import { withApi } from '@/server/http';
+import { userService } from '@/server/services/user';
 
 /** Akteur, Rollen, Fähigkeiten */
-export const GET = notImplementedRoute('AP-06', null);
+export const GET = withApi({ permission: null }, ({ actor }) => userService.me(actor));
