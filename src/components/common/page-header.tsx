@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -40,23 +40,25 @@ export function PageHeader({
   className?: string;
 }) {
   return (
-    <header className={cn('mb-5 flex flex-col gap-1.5', className)} data-slot="page-header">
+    <header className={cn('flex flex-col gap-1.5', className)} data-slot="page-header">
       {breadcrumbs && breadcrumbs.length > 0 ? (
         <Breadcrumb aria-label={breadcrumbLabel}>
           <BreadcrumbList>
             {breadcrumbs.map((crumb, index) => {
               const last = index === breadcrumbs.length - 1;
               return (
-                <BreadcrumbItem key={index}>
-                  {crumb.href && !last ? (
-                    <BreadcrumbLink asChild>
-                      <Link href={crumb.href}>{crumb.label}</Link>
-                    </BreadcrumbLink>
-                  ) : (
-                    <BreadcrumbPage>{crumb.label}</BreadcrumbPage>
-                  )}
+                <Fragment key={index}>
+                  <BreadcrumbItem>
+                    {crumb.href && !last ? (
+                      <BreadcrumbLink asChild>
+                        <Link href={crumb.href}>{crumb.label}</Link>
+                      </BreadcrumbLink>
+                    ) : (
+                      <BreadcrumbPage>{crumb.label}</BreadcrumbPage>
+                    )}
+                  </BreadcrumbItem>
                   {last ? null : <BreadcrumbSeparator />}
-                </BreadcrumbItem>
+                </Fragment>
               );
             })}
           </BreadcrumbList>

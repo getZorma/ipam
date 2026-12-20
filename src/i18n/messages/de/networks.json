@@ -1,1 +1,167 @@
-{}
+{
+  "status": {
+    "active": "Aktiv",
+    "reserved": "Reserviert",
+    "deprecated": "Veraltet"
+  },
+  "dhcpMode": {
+    "none": "Kein DHCP",
+    "server": "DHCP-Server",
+    "relay": "DHCP-Relay"
+  },
+  "gatewayRole": {
+    "primary": "Primary",
+    "secondary": "Secondary",
+    "vrrp_vip": "VRRP-VIP",
+    "hsrp_vip": "HSRP-VIP",
+    "fhrp_member": "FHRP-Mitglied",
+    "anycast": "Anycast"
+  },
+  "page": {
+    "maintainTitle": "Adressen pflegen",
+    "editTitle": "Netz bearbeiten",
+    "newTitle": "Netz anlegen",
+    "editNetwork": "Netz bearbeiten",
+    "breadcrumb": "Pfad",
+    "prefixes": "Prefixe",
+    "addresses": "Adressen",
+    "history": "Verlauf",
+    "forbiddenTitle": "Keine Berechtigung",
+    "forbiddenText": "Sie dürfen dieses Netz nicht bearbeiten.",
+    "forbiddenNewText": "Sie dürfen keine Netze anlegen.",
+    "backToAddresses": "Zurück zur Adresspflege"
+  },
+  "settings": {
+    "title": "Netzeinstellungen",
+    "readOnly": "Nur lesbar",
+    "description": "Nur lesbar. Änderungen erfolgen über „Netz bearbeiten“.",
+    "sharedHint": "Geteiltes Netz: Sie sehen hier nur Ihre eigenen Adressen.",
+    "edit": "Netz bearbeiten",
+    "cidr": "Netz (CIDR)",
+    "netmask": "Netzmaske",
+    "usable": "Nutzbarer Bereich",
+    "status": "Status",
+    "site": "Standort",
+    "vlan": "VLAN",
+    "dnsDomain": "DNS-Domain",
+    "dnsServers": "DNS-Server",
+    "dhcpMode": "DHCP",
+    "customer": "Kunde",
+    "dhcpRanges": "DHCP-Bereiche",
+    "noDhcpRanges": "Keine DHCP-Bereiche.",
+    "gateways": "Gateways",
+    "noGateways": "Keine Gateways hinterlegt.",
+    "group": "Gruppe {group}",
+    "priority": "Priorität {priority}",
+    "defaultRoute": "Standardroute"
+  },
+  "form": {
+    "basis": "Basis",
+    "cidr": "Netz (CIDR)",
+    "name": "Name",
+    "site": "Standort",
+    "noSite": "Kein Standort",
+    "vlan": "VLAN",
+    "noVlan": "Kein VLAN",
+    "status": "Status",
+    "description": "Beschreibung",
+    "internalNote": "Interne Notiz",
+    "gateways": "Gateways",
+    "gatewaysHint": "Gateway-Änderungen verlangen eine Begründung und eine aktuelle Anmeldung.",
+    "gatewaysForbidden": "Ihnen fehlt das Recht, Gateways zu ändern.",
+    "dns": "DNS",
+    "dnsDomain": "DNS-Domain",
+    "dnsServers": "DNS-Server",
+    "dnsServersHint": "Eine IP-Adresse je Zeile",
+    "dhcp": "DHCP",
+    "dhcpMode": "Betriebsart",
+    "dhcpNote": "Hinweis (z. B. Relay-Ziel)",
+    "cancel": "Abbrechen",
+    "continue": "Weiter zur Prüfung"
+  },
+  "gateways": {
+    "empty": "Keine Gateways. Das Netz hat kein Standard-Gateway.",
+    "address": "Adresse",
+    "role": "Rolle",
+    "group": "Gruppe",
+    "priority": "Priorität",
+    "device": "Gerät",
+    "defaultRoute": "Standardroute",
+    "moveUp": "Gateway {n} nach oben",
+    "moveDown": "Gateway {n} nach unten",
+    "remove": "Gateway {n} entfernen",
+    "add": "Gateway hinzufügen"
+  },
+  "dhcp": {
+    "empty": "Keine DHCP-Bereiche.",
+    "start": "Von",
+    "end": "Bis",
+    "description": "Beschreibung",
+    "remove": "DHCP-Bereich {n} entfernen",
+    "add": "DHCP-Bereich hinzufügen"
+  },
+  "review": {
+    "title": "Prüfen und speichern",
+    "description": "Prüfen Sie die Änderungen. Erst mit der Begründung wird gespeichert.",
+    "createDescription": "Prüfen Sie das neue Netz. Erst mit „Anlegen“ wird gespeichert.",
+    "conflicts": "Konflikte",
+    "takeover": "Bestehenden Eintrag für {address} durch das Gateway ersetzen",
+    "warnings": "Hinweise",
+    "reauthTitle": "Erneute Anmeldung nötig",
+    "reauthText": "Da sich die Gateways ändern, bestätigen Sie beim Speichern Ihre Anmeldung erneut.",
+    "removedMode": "Entfernte Gateway-Adressen",
+    "removed": {
+      "reserve": "Als „ehem. Gateway“ reserviert lassen (empfohlen)",
+      "release": "Freigeben"
+    },
+    "reason": "Begründung",
+    "reasonHint": "Mindestens 5 Zeichen. Die Begründung landet im Audit-Log.",
+    "reasonHintGateways": "Pflicht bei Gateway-Änderungen (mindestens 5 Zeichen). Sie landet im Audit-Log.",
+    "back": "Zurück zum Formular",
+    "save": "Änderungen speichern",
+    "create": "Netz anlegen"
+  },
+  "diff": {
+    "nothing": "Keine Änderungen.",
+    "fieldsTitle": "Geänderte Felder",
+    "dnsChanged": "DNS-Server geändert",
+    "dhcpChanged": "DHCP-Bereiche geändert",
+    "gatewaysTitle": "Gateways",
+    "gateway": {
+      "added": "neu",
+      "removed": "entfällt",
+      "modified": "geändert"
+    },
+    "fields": {
+      "name": "Name",
+      "description": "Beschreibung",
+      "siteId": "Standort",
+      "vlanId": "VLAN",
+      "status": "Status",
+      "internalNote": "Interne Notiz",
+      "dnsDomain": "DNS-Domain",
+      "dnsServers": "DNS-Server",
+      "dhcpMode": "DHCP-Betriebsart",
+      "dhcpNote": "DHCP-Hinweis",
+      "dhcpRanges": "DHCP-Bereiche"
+    }
+  },
+  "conflict": {
+    "occupied": "Die Adresse ist bereits belegt.",
+    "customer_assigned": "Die Adresse ist einem Kunden zugewiesen und kann nicht übernommen werden.",
+    "staff_locked": "Die Adresse ist gesperrt.",
+    "in_dhcp_range": "Die Adresse liegt in einem DHCP-Bereich.",
+    "reserved_address": "Netz- und Broadcastadresse sind als Gateway nicht zulässig.",
+    "outside_network": "Die Adresse liegt außerhalb des Netzes.",
+    "duplicate": "Die Adresse ist mehrfach angegeben.",
+    "multiple_primary": "Es ist höchstens ein Primary-Gateway erlaubt.",
+    "member_without_vip": "Ein FHRP-Mitglied braucht eine VIP mit derselben Gruppe."
+  },
+  "warning": {
+    "no_gateway": "Das Netz hat danach kein Gateway."
+  },
+  "toast": {
+    "saved": "Netz gespeichert.",
+    "created": "Netz angelegt."
+  }
+}

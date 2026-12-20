@@ -1,1 +1,167 @@
-{}
+{
+  "title": "Prefixes",
+  "description": "Containers and networks for IPv4 and IPv6 in one hierarchy.",
+  "tree": {
+    "label": "Prefix tree",
+    "expand": "Expand {cidr}",
+    "collapse": "Collapse {cidr}",
+    "loadingChildren": "Loading children …",
+    "noChildren": "No child prefixes",
+    "loadFailed": "The child prefixes could not be loaded.",
+    "empty": "No prefixes yet",
+    "emptyHint": "Create a container, e.g. 10.0.0.0/8 or 2001:db8::/32.",
+    "emptyFiltered": "No prefixes for this filter",
+    "emptyFilteredHint": "Adjust the address family or site.",
+    "children": "{count, plural, one {# child} other {# children}}"
+  },
+  "filter": {
+    "label": "Filter",
+    "family": "Address family",
+    "familyAll": "IPv4 and IPv6",
+    "family4": "IPv4 only",
+    "family6": "IPv6 only",
+    "site": "Site",
+    "siteAll": "All sites",
+    "reset": "Reset filter"
+  },
+  "kind": {
+    "container": "Container",
+    "network": "Network"
+  },
+  "status": {
+    "active": "Active",
+    "reserved": "Reserved",
+    "deprecated": "Deprecated"
+  },
+  "role": {
+    "standard": "Standard",
+    "transfer": "Transfer network"
+  },
+  "columns": {
+    "prefix": "Prefix",
+    "kind": "Type",
+    "name": "Name",
+    "site": "Site",
+    "customer": "Customer",
+    "status": "Status",
+    "usage": "Utilization",
+    "size": "Size",
+    "deletedAt": "Deleted at",
+    "actions": "Actions"
+  },
+  "usage": {
+    "addresses": "{used} of {total} addresses in use",
+    "count": "{used, plural, one {# address in use} other {# addresses in use}}",
+    "children": "{used} of {total} allocated",
+    "childrenV6": "{used} of {total} /64 networks allocated",
+    "none": "–",
+    "label": "Utilization"
+  },
+  "actions": {
+    "createContainer": "Create container",
+    "createNetwork": "Create network",
+    "nextFree": "Next free network",
+    "split": "Split",
+    "delete": "Move to trash",
+    "restore": "Restore",
+    "open": "Open"
+  },
+  "detail": {
+    "title": "Prefix {cidr}",
+    "children": "Child prefixes",
+    "childrenEmpty": "This container is empty.",
+    "childrenEmptyHint": "Create a container or split free blocks into networks.",
+    "freeBlocks": "Free blocks",
+    "freeBlocksHint": "Contiguous, unallocated ranges of this container.",
+    "freeBlocksEmpty": "The container is fully allocated.",
+    "freeBlocksBlock": "{size} addresses",
+    "networkFromBlock": "Create network",
+    "overview": "Overview",
+    "parent": "Parent",
+    "noParent": "Top level",
+    "internalNote": "Internal note",
+    "isNetwork": "This prefix is a network.",
+    "openNetwork": "Go to network",
+    "usage": "Utilization",
+    "freeLoadFailed": "The free blocks could not be calculated."
+  },
+  "createContainer": {
+    "title": "Create container",
+    "description": "A container structures the address space. Existing prefixes inside the new container are moved below it.",
+    "cidr": "Network range (CIDR)",
+    "name": "Name",
+    "descriptionField": "Description",
+    "site": "Site",
+    "siteNone": "Cross-site",
+    "siteHint": "If the parent prefix has a site, it is inherited.",
+    "status": "Status",
+    "internalNote": "Internal note",
+    "submit": "Create container",
+    "success": "Container {cidr} created"
+  },
+  "nextFree": {
+    "title": "Next free network",
+    "description": "Looks for free, aligned blocks in {cidr}. The preview reserves nothing – allocating repeats the search under lock.",
+    "prefixLen": "Prefix length",
+    "count": "Count",
+    "strategy": "Strategy",
+    "firstFit": "First gap",
+    "bestFit": "Smallest fitting gap",
+    "search": "Calculate preview",
+    "searching": "Searching …",
+    "results": "Blocks found",
+    "noResult": "No matching block is free.",
+    "pick": "Select",
+    "allocate": "Allocate",
+    "allocateTitle": "Allocate network {cidr}",
+    "allocateHint": "The network is created without gateways and DHCP ranges. Add them afterwards via “Edit network”.",
+    "allocateName": "Network name",
+    "allocateDescription": "Description",
+    "allocateSite": "Site",
+    "allocateWithSettings": "Create with settings",
+    "success": "Network allocated",
+    "networkLink": "Open network",
+    "addresses": "{size} addresses",
+    "lengthRange": "Between /{min} and /{max}"
+  },
+  "split": {
+    "title": "Split",
+    "description": "Splits {cidr} into equally sized children. A network becomes a container; its addresses move to the matching child.",
+    "prefixLen": "New prefix length",
+    "prefixLenHint": "Between /{min} and /{max}. At most {limit} children per operation.",
+    "preview": "Dry run",
+    "previewing": "Dry run in progress …",
+    "apply": "Split",
+    "previewResult": "{count, plural, one {# child would be created} other {# children would be created}}",
+    "previewMore": "… and {count} more",
+    "conflicts": "Conflicts",
+    "conflictsHint": "These addresses would become the network or broadcast address of a child. Resolve them before splitting.",
+    "conflictNetwork": "Network address of {child}",
+    "conflictBroadcast": "Broadcast address of {child}",
+    "noConflicts": "No conflicts",
+    "tooMany": "That would yield {count} children – at most {limit} are allowed. Larger spaces are allocated on demand via “Next free network”.",
+    "success": "{cidr} split",
+    "gatewayNote": "Gateway addresses stay in the child that contains them."
+  },
+  "delete": {
+    "title": "Move {cidr} to the trash?",
+    "descriptionContainer": "Child prefixes move up one level. The container can be restored from the trash.",
+    "descriptionNetwork": "The network must be empty (except gateways) and not assigned to a customer. Settings and gateways are saved for restoring.",
+    "confirmLabel": "Move to trash",
+    "success": "{cidr} moved to trash"
+  },
+  "trash": {
+    "title": "Trash",
+    "description": "Deleted prefixes. Restoring re-checks overlaps.",
+    "empty": "The trash is empty",
+    "emptyHint": "Deleted containers and networks appear here.",
+    "restore": "Restore",
+    "restoreSuccess": "{cidr} restored",
+    "restoreGateways": "{count, plural, one {There is # gateway suggestion from the snapshot.} other {There are # gateway suggestions from the snapshot.}} Review it via “Edit network”.",
+    "reviewGateways": "Review gateways",
+    "caption": "Deleted prefixes"
+  },
+  "validation": {
+    "prefixLenRequired": "Please enter a prefix length."
+  }
+}
