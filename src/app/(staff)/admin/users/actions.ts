@@ -7,6 +7,7 @@ import {
   setUserRolesInputSchema,
   updateUserInputSchema,
 } from '@/server/contracts';
+import { totpService } from '@/server/auth/totp-service';
 import { authedAction } from '@/server/http';
 import { userService } from '@/server/services/user';
 
@@ -47,4 +48,13 @@ export const deleteUserAction = authedAction(
 export const resendInviteAction = authedAction(
   { permission, audience: 'staff', input: idInput },
   ({ actor }, { id }) => userService.resendInvite(actor, id),
+);
+
+/** 2FA zurücksetzen (verlorenes Gerät). `totpService` prüft Recht, Sichtbarkeit und Re-Auth selbst. */
+export const resetTotpAction = authedAction(
+  { permission, audience: 'staff', input: idInput },
+  async ({ actor }, { id }) => {
+    await totpService.adminReset(actor, id);
+    return { id };
+  },
 );

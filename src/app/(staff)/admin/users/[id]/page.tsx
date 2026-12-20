@@ -15,6 +15,7 @@ import { userService } from '@/server/services/user';
 import {
   deleteUserAction,
   resendInviteAction,
+  resetTotpAction,
   setUserRolesAction,
   updateUserAction,
 } from '../actions';
@@ -71,6 +72,7 @@ export default async function UserPage({ params }: PageProps<'/admin/users/[id]'
               update: updateUserAction,
               remove: deleteUserAction,
               resendInvite: resendInviteAction,
+              resetTotp: resetTotpAction,
             }}
           />
         }

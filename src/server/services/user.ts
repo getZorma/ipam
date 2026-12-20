@@ -52,10 +52,8 @@ import {
   UpstreamUnavailableError,
   ValidationError,
 } from '../errors';
-import { getEnv } from '../config/env';
 import { buildPage, decodeCursor } from '../http/pagination';
 import { logger } from '../log';
-import { withMockFallback } from '../mocks/fallback';
 import { findCustomer, readDb } from '../repo/base';
 import type { RoleAssignmentRow, UserRow } from '../repo/rows';
 import {
@@ -338,15 +336,7 @@ async function revokeSessions(userId: Id): Promise<void> {
 /** Versendet die Einladung; das Konto existiert dann bereits. */
 async function invite(actor: Actor, userId: Id): Promise<string | null> {
   try {
-    // Bis AP-B3 gemergt ist, liefert der Mock-Modus (`IPAM_UI_MOCKS=1`) einen Scheinlink.
-    const result = await withMockFallback(
-      () => accountService.createInvite(userId, actorId(actor)),
-      () => ({
-        mailed: false,
-        inviteLink: `${getEnv().BASE_URL}/invite/mock-${userId}`,
-        expiresAt: new Date(Date.now() + 7 * 86_400_000),
-      }),
-    );
+    const result = await accountService.createInvite(userId, actorId(actor));
     return result.inviteLink;
   } catch (error) {
     logger.error({ err: error, userId }, 'Einladung konnte nicht erzeugt werden');

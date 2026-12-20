@@ -76,7 +76,8 @@
     "addRole": "Add role",
     "removeRole": "Remove",
     "copy": "Copy link",
-    "open": "Open"
+    "open": "Open",
+    "resetTotp": "Reset 2FA"
   },
   "dialog": {
     "createTitle": "Create user",
@@ -89,7 +90,9 @@
     "enableTitle": "Enable user?",
     "enableDescription": "{name} can sign in again.",
     "resendTitle": "Resend invitation?",
-    "resendDescription": "A new invitation link for {name} will be created; older links become invalid."
+    "resendDescription": "A new invitation link for {name} will be created; older links become invalid.",
+    "resetTotpTitle": "Reset 2FA?",
+    "resetTotpDescription": "The second factor of {name} will be removed. At the next sign-in a new device can (or must, if enforced) be set up. A recent sign-in is required."
   },
   "rolesEditor": {
     "role": "Role",
@@ -124,7 +127,8 @@
     "disabled": "User disabled.",
     "enabled": "User enabled.",
     "invited": "Invitation created.",
-    "roleChanged": "Role changed."
+    "roleChanged": "Role changed.",
+    "totpReset": "2FA reset."
   },
   "detail": {
     "profile": "Profile",

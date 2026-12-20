@@ -1,6 +1,6 @@
 'use client';
 
-import { Mail, Pencil, Power, PowerOff, Trash2 } from 'lucide-react';
+import { KeyRound, Mail, Pencil, Power, PowerOff, Trash2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
@@ -14,9 +14,10 @@ export interface UserActionFns {
   update: ActionFn;
   remove: ActionFn;
   resendInvite: ActionFn;
+  resetTotp: ActionFn;
 }
 
-type Confirm = 'disable' | 'enable' | 'delete' | 'resend';
+type Confirm = 'disable' | 'enable' | 'delete' | 'resend' | 'resetTotp';
 
 /** Bearbeiten, (De-)Aktivieren, Löschen und Einladung erneut senden. */
 export function UserActions({ user, actions }: { user: UserStaffDto; actions: UserActionFns }) {
@@ -45,6 +46,11 @@ export function UserActions({ user, actions }: { user: UserStaffDto; actions: Us
       input: { id: user.id },
       success: t('toasts.deleted'),
       destructive: true,
+    },
+    resetTotp: {
+      action: actions.resetTotp,
+      input: { id: user.id },
+      success: t('toasts.totpReset'),
     },
     resend: { action: actions.resendInvite, input: { id: user.id }, success: t('toasts.invited') },
   };
@@ -79,6 +85,12 @@ export function UserActions({ user, actions }: { user: UserStaffDto; actions: Us
           {t('actions.disable')}
         </Button>
       )}
+      {user.hasTotp ? (
+        <Button variant="outline" size="sm" onClick={() => setConfirm('resetTotp')}>
+          <KeyRound aria-hidden />
+          {t('actions.resetTotp')}
+        </Button>
+      ) : null}
       <Button variant="outline" size="sm" onClick={() => setConfirm('delete')}>
         <Trash2 aria-hidden />
         {t('actions.delete')}

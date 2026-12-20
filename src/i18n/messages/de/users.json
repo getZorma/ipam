@@ -76,7 +76,8 @@
     "addRole": "Rolle hinzufügen",
     "removeRole": "Entfernen",
     "copy": "Link kopieren",
-    "open": "Öffnen"
+    "open": "Öffnen",
+    "resetTotp": "2FA zurücksetzen"
   },
   "dialog": {
     "createTitle": "Benutzer anlegen",
@@ -89,7 +90,9 @@
     "enableTitle": "Benutzer aktivieren?",
     "enableDescription": "{name} kann sich wieder anmelden.",
     "resendTitle": "Einladung erneut senden?",
-    "resendDescription": "Ein neuer Einladungslink für {name} wird erzeugt; ältere Links werden ungültig."
+    "resendDescription": "Ein neuer Einladungslink für {name} wird erzeugt; ältere Links werden ungültig.",
+    "resetTotpTitle": "2FA zurücksetzen?",
+    "resetTotpDescription": "Der zweite Faktor von {name} wird entfernt. Beim nächsten Login kann (bzw. muss, falls erzwungen) ein neues Gerät eingerichtet werden. Dafür ist eine frische Anmeldung nötig."
   },
   "rolesEditor": {
     "role": "Rolle",
@@ -124,7 +127,8 @@
     "disabled": "Benutzer deaktiviert.",
     "enabled": "Benutzer aktiviert.",
     "invited": "Einladung erzeugt.",
-    "roleChanged": "Rolle geändert."
+    "roleChanged": "Rolle geändert.",
+    "totpReset": "2FA zurückgesetzt."
   },
   "detail": {
     "profile": "Profil",

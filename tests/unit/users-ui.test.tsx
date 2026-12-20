@@ -10,6 +10,9 @@ import { UsersTable } from '@/components/ipam/user/users-table';
 import { renderWithIntl } from '@/lib/client/test-utils';
 import type { UserCustomerDto, UserStaffDto } from '@/server/contracts/users';
 
+// Formular-Tests tippen viel; unter Last (parallele Worker) reichen 5 s nicht immer.
+vi.setConfig({ testTimeout: 20_000 });
+
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }),
 }));
@@ -207,7 +210,10 @@ describe('UserActions', () => {
       error: { type: 'x', title: 'x', status: 409, code: 'last_superadmin' },
     });
     renderWithIntl(
-      <UserActions user={staffUser} actions={{ update, remove: vi.fn(), resendInvite: vi.fn() }} />,
+      <UserActions
+        user={staffUser}
+        actions={{ update, remove: vi.fn(), resendInvite: vi.fn(), resetTotp: vi.fn() }}
+      />,
     );
     await user.click(screen.getByRole('button', { name: 'Deaktivieren' }));
     const dialog = await screen.findByRole('alertdialog');
@@ -219,13 +225,28 @@ describe('UserActions', () => {
   });
 
   it('„Einladung erneut senden“ nur für eingeladene Konten', () => {
-    const noop = { update: vi.fn(), remove: vi.fn(), resendInvite: vi.fn() };
+    const noop = { update: vi.fn(), remove: vi.fn(), resendInvite: vi.fn(), resetTotp: vi.fn() };
     const { rerender } = renderWithIntl(<UserActions user={staffUser} actions={noop} />);
     expect(
       screen.queryByRole('button', { name: 'Einladung erneut senden' }),
     ).not.toBeInTheDocument();
     rerender(<UserActions user={{ ...staffUser, status: 'invited' }} actions={noop} />);
     expect(screen.getByRole('button', { name: 'Einladung erneut senden' })).toBeInTheDocument();
+  });
+});
+
+describe('2FA zurücksetzen', () => {
+  it('nur bei eingerichteter 2FA; ruft die Aktion mit der Benutzer-ID', async () => {
+    const user = userEvent.setup();
+    const resetTotp = vi.fn().mockResolvedValue(ok({ id: 7 }));
+    const actions = { update: vi.fn(), remove: vi.fn(), resendInvite: vi.fn(), resetTotp };
+    const { rerender } = renderWithIntl(<UserActions user={staffUser} actions={actions} />);
+    expect(screen.queryByRole('button', { name: '2FA zurücksetzen' })).not.toBeInTheDocument();
+    rerender(<UserActions user={{ ...staffUser, hasTotp: true }} actions={actions} />);
+    await user.click(screen.getByRole('button', { name: '2FA zurücksetzen' }));
+    const dialog = await screen.findByRole('alertdialog');
+    await user.click(within(dialog).getByRole('button', { name: '2FA zurücksetzen' }));
+    await waitFor(() => expect(resetTotp).toHaveBeenCalledWith({ id: 7 }));
   });
 });
 

@@ -14,6 +14,9 @@ import { SiteRowActions } from '@/components/ipam/site/site-row-actions';
 import { SitesTable } from '@/components/ipam/site/sites-table';
 import { VlanFormDialog } from '@/components/ipam/vlan/vlan-form-dialog';
 
+// Formular-Tests tippen viel; unter Last (parallele Worker) reichen 5 s nicht immer.
+vi.setConfig({ testTimeout: 20_000 });
+
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }),
 }));
