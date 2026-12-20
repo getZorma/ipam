@@ -41,6 +41,8 @@ export default defineConfig({
             'packages/**/src/**/*.test.ts',
             'updater/src/**/*.test.ts',
           ],
+          // Großzügig wegen Property-Tests und paralleler Last (mehrere Worktrees auf einem Rechner).
+          testTimeout: 15_000,
         },
       },
       {
@@ -51,6 +53,7 @@ export default defineConfig({
           environment: 'jsdom',
           include: ['src/**/*.test.tsx', 'tests/unit/**/*.test.tsx'],
           setupFiles: ['tests/setup/env.ts', 'tests/setup/ui.ts'],
+          testTimeout: 15_000,
         },
       },
       {

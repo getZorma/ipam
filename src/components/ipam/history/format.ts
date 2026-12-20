@@ -78,6 +78,8 @@ export function staffEntityHref(
       return `/networks/${entityId}`;
     case 'user':
       return `/admin/users/${entityId}`;
+    case 'vpn_tunnel':
+      return `/vpn/tunnels/${entityId}`;
     default:
       return null;
   }
