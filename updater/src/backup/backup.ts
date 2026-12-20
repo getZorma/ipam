@@ -10,9 +10,9 @@
  *   Pre-Update- und Sicherheits-Backups bleiben unverschlüsselt, weil das automatische
  *   Restore sie ohne privaten Schlüssel einspielen können muss.
  */
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { createReadStream, createWriteStream } from 'node:fs';
-import { open, readFile, readdir, rename, rm, stat } from 'node:fs/promises';
+import { link, open, readFile, readdir, rename, rm, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { PassThrough, Transform, type Readable, type Writable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
@@ -343,41 +343,95 @@ export async function applyRetention(
 const BACKUP_LOCK = '.backup.lock';
 const BACKUP_LOCK_STALE_MS = 6 * 60 * 60 * 1000;
 
-/** Verhindert parallele Dumps/Restores (Scheduler-Dienst und Jobs teilen sich `backups/`). */
+/**
+ * Verhindert parallele Dumps/Restores (Scheduler-Dienst und Jobs teilen sich `backups/`).
+ *
+ * Jeder Lock trägt ein zufälliges Token. Entfernt wird ein Lock nie per „prüfen, dann löschen“
+ * am festen Pfad, sondern nur über {@link removeLockIfUnchanged}: atomar wegbenennen, Inhalt
+ * vergleichen, bei Abweichung zurücklegen. So können zwei Bewerber einen verwaisten Lock nicht
+ * beide übernehmen, und ein Besitzer löscht beim Freigeben nie den Lock eines anderen.
+ */
 export async function withBackupLock<T>(
   dir: string,
   owner: string,
   fn: () => Promise<T>,
+  options: { staleMs?: number; retryMs?: number; maxAttempts?: number } = {},
 ): Promise<T> {
+  const staleMs = options.staleMs ?? BACKUP_LOCK_STALE_MS;
+  const retryMs = options.retryMs ?? 5000;
+  const maxAttempts = options.maxAttempts ?? 60;
   const file = path.join(dir, BACKUP_LOCK);
+  const mine = JSON.stringify({
+    owner,
+    at: new Date().toISOString(),
+    token: randomBytes(16).toString('hex'),
+  });
   for (let attempt = 0; ; attempt++) {
     try {
       const handle = await open(file, 'wx', 0o600);
-      await handle.writeFile(JSON.stringify({ owner, at: new Date().toISOString() }));
-      await handle.close();
+      try {
+        await handle.writeFile(mine);
+      } finally {
+        await handle.close();
+      }
       break;
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
-      // Derselbe Job nach einem Absturz: Lock übernehmen statt auf sich selbst zu warten.
-      const holder = await readFile(file, 'utf8')
-        .then((t) => (JSON.parse(t) as { owner?: string }).owner)
-        .catch(() => undefined);
-      if (holder === owner) {
-        await rm(file, { force: true });
+      const seen = await readFile(file, 'utf8').catch(() => null);
+      if (seen === null) continue; // gerade freigegeben
+      if (isTakeoverAllowed(seen, owner, staleMs)) {
+        await removeLockIfUnchanged(file, seen);
         continue;
       }
-      const info = await stat(file).catch(() => null);
-      if (info && Date.now() - info.mtimeMs > BACKUP_LOCK_STALE_MS) {
-        await rm(file, { force: true });
-        continue;
-      }
-      if (attempt >= 60) throw new Error('Ein anderes Backup bzw. Restore läuft gerade');
-      await new Promise((r) => setTimeout(r, 5000));
+      if (attempt >= maxAttempts) throw new Error('Ein anderes Backup bzw. Restore läuft gerade');
+      await new Promise((r) => setTimeout(r, retryMs));
     }
   }
   try {
     return await fn();
   } finally {
-    await rm(file, { force: true });
+    await removeLockIfUnchanged(file, mine);
+  }
+}
+
+/**
+ * Derselbe Besitzer (Job nach einem Absturz) oder ein verwaister Lock darf übernommen werden.
+ * Das Alter kommt aus dem gelesenen Inhalt, nicht aus einem zweiten Dateizugriff. Ein leerer
+ * oder unlesbarer Inhalt (Besitzer schreibt gerade) gilt als frisch.
+ */
+function isTakeoverAllowed(content: string, owner: string, staleMs: number): boolean {
+  let parsed: { owner?: unknown; at?: unknown };
+  try {
+    parsed = JSON.parse(content) as { owner?: unknown; at?: unknown };
+  } catch {
+    return false;
+  }
+  if (parsed.owner === owner) return true;
+  const at = typeof parsed.at === 'string' ? Date.parse(parsed.at) : Number.NaN;
+  return Number.isFinite(at) && Date.now() - at > staleMs;
+}
+
+/**
+ * Entfernt den Lock nur, wenn er noch genau `expected` enthält. Der Lock wird atomar auf einen
+ * eindeutigen Namen umbenannt; passt der Inhalt dort nicht (ein anderer hat inzwischen neu
+ * gesperrt), wird er per `link` zurückgelegt – `link` überschreibt nie einen neueren Lock.
+ */
+async function removeLockIfUnchanged(file: string, expected: string): Promise<void> {
+  const parked = `${file}.${randomBytes(8).toString('hex')}`;
+  try {
+    await rename(file, parked);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return;
+    throw error;
+  }
+  try {
+    const actual = await readFile(parked, 'utf8');
+    if (actual !== expected) {
+      await link(parked, file).catch((error: NodeJS.ErrnoException) => {
+        if (error.code !== 'EEXIST') throw error;
+      });
+    }
+  } finally {
+    await rm(parked, { force: true });
   }
 }

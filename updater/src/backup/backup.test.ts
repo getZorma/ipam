@@ -254,4 +254,63 @@ describe('withBackupLock', () => {
     await expect(withBackupLock(dir, 'upd-1', async () => 'ok')).resolves.toBe('ok');
     expect(await readdir(dir)).toEqual([]);
   });
+
+  const lockFile = () => path.join(dir, '.backup.lock');
+  const fast = { retryMs: 5, maxAttempts: 3 };
+
+  it('übernimmt einen verwaisten fremden Lock', async () => {
+    const old = new Date(Date.now() - 7 * 60 * 60 * 1000).toISOString();
+    await writeFile(lockFile(), JSON.stringify({ owner: 'tot', at: old }));
+    await expect(withBackupLock(dir, 'upd-2', async () => 'ok', fast)).resolves.toBe('ok');
+    expect(await readdir(dir)).toEqual([]);
+  });
+
+  it('wartet auf einen frischen fremden Lock und lässt ihn unangetastet', async () => {
+    const foreign = JSON.stringify({ owner: 'anderer', at: new Date().toISOString() });
+    await writeFile(lockFile(), foreign);
+    await expect(withBackupLock(dir, 'upd-3', async () => 'nie', fast)).rejects.toThrow(
+      /anderes Backup/,
+    );
+    expect(await readFile(lockFile(), 'utf8')).toBe(foreign);
+    expect(await readdir(dir)).toEqual(['.backup.lock']);
+  });
+
+  it('behandelt einen halb geschriebenen Lock als frisch', async () => {
+    await writeFile(lockFile(), '');
+    await expect(withBackupLock(dir, 'upd-4', async () => 'nie', fast)).rejects.toThrow(
+      /anderes Backup/,
+    );
+    expect(await readdir(dir)).toEqual(['.backup.lock']);
+  });
+
+  it('löscht beim Freigeben keinen Lock, der inzwischen einem anderen gehört', async () => {
+    const foreign = JSON.stringify({ owner: 'nachfolger', at: new Date().toISOString() });
+    await withBackupLock(dir, 'upd-5', async () => {
+      await writeFile(lockFile(), foreign);
+    });
+    expect(await readFile(lockFile(), 'utf8')).toBe(foreign);
+    expect(await readdir(dir)).toEqual(['.backup.lock']);
+  });
+
+  it('lässt bei gleichzeitigen Bewerbern um einen verwaisten Lock nur einen hinein', async () => {
+    const old = new Date(Date.now() - 7 * 60 * 60 * 1000).toISOString();
+    await writeFile(lockFile(), JSON.stringify({ owner: 'tot', at: old }));
+    let inside = 0;
+    let maxInside = 0;
+    const run = (owner: string) =>
+      withBackupLock(
+        dir,
+        owner,
+        async () => {
+          inside++;
+          maxInside = Math.max(maxInside, inside);
+          await new Promise((r) => setTimeout(r, 20));
+          inside--;
+        },
+        { retryMs: 5, maxAttempts: 200 },
+      );
+    await Promise.all(Array.from({ length: 8 }, (_, i) => run(`job-${i}`)));
+    expect(maxInside).toBe(1);
+    expect(await readdir(dir)).toEqual([]);
+  });
 });
