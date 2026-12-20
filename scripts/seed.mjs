@@ -4,7 +4,9 @@
  * Zorma IPAM – Seed.
  *
  *   node scripts/seed.mjs          Pflicht-Stammdaten sicherstellen (Adressräume IPv4/IPv6)
- *   node scripts/seed.mjs --demo   Demodaten (Standorte, Kunden, Netze …) – AP-17
+ *
+ * Demodaten (Standorte, Kunden, Netze, Konten je Rolle) legt `pnpm db:seed:demo` an
+ * (scripts/seed-demo.ts, über die Services; nur Entwicklung/Test – siehe docs/DEMO.md).
  *
  * Idempotent. Setzt ein migriertes Schema voraus (`pnpm db:migrate`).
  */
@@ -22,8 +24,8 @@ try {
   await seedBaseData(conn);
   console.error('[seed] Adressräume vorhanden (IPv4, IPv6)');
   if (args.demo) {
-    // Demodaten gehören zu AP-17 (Abnahme) und werden über die Services angelegt.
-    console.error('[seed] not implemented: AP-17 (--demo)');
+    // Demodaten entstehen über die Services und brauchen deshalb die TypeScript-Quellen.
+    console.error('[seed] Demodaten: `pnpm db:seed:demo` verwenden (scripts/seed-demo.ts).');
     exitCode = 64;
   }
 } catch (error) {
