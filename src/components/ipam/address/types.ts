@@ -9,6 +9,7 @@ import type {
   AddressView,
   BulkResultDto,
 } from '@/server/contracts/addresses';
+import type { AuditCustomerDto, AuditStaffDto } from '@/server/contracts/audit';
 import type { AddressStatus } from '@/server/contracts/enums';
 import type { ActionResult } from '@/server/contracts/problem';
 
@@ -48,6 +49,8 @@ export interface AddressCallbacks {
     input: { networkId: number; count: number } & AddressFields,
   ) => Promise<Outcome<AnyAddressDto[]>>;
   nextFree?: (input: { networkId: number; count: number }) => Promise<Outcome<string[]>>;
+  /** Verlauf einer Adresse für die Seitenleiste (neueste Einträge zuerst). */
+  history?: (input: { id: number }) => Promise<Outcome<(AuditStaffDto | AuditCustomerDto)[]>>;
 }
 
 /** Felder, die ein Akteur ändern darf, als Menge. */

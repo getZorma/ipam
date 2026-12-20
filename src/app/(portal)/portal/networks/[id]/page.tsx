@@ -12,6 +12,7 @@ import { addressService } from '@/server/services/address';
 import { auditService } from '@/server/services/audit';
 import { networkService } from '@/server/services/network';
 import {
+  addressHistoryAction,
   allocateAddressAction,
   bulkAddressAction,
   createAddressAction,
@@ -96,6 +97,7 @@ export default async function Page(props: PageProps<'/portal/networks/[id]'>) {
             create: createAddressAction,
             allocate: allocateAddressAction,
             nextFree: nextFreeAddressAction,
+            history: addressHistoryAction,
           }}
         />
       </section>

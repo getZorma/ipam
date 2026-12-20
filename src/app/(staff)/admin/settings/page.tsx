@@ -1,7 +1,8 @@
 import { getTranslations } from 'next-intl/server';
+import { ForbiddenPage } from '@/components/common/forbidden-page';
 import { PageHeader } from '@/components/common/page-header';
 import { requireStaffPage } from '@/server/authz/actor';
-import { requirePermission } from '@/server/authz/can';
+import { can } from '@/server/authz/can';
 import { systemSettingsService } from '@/server/services/system-settings';
 import { SettingsView } from './settings-view';
 
@@ -14,8 +15,8 @@ export async function generateMetadata() {
 
 export default async function SettingsPage() {
   const actor = await requireStaffPage();
-  requirePermission(actor, 'system.settings');
   const t = await getTranslations('system.settings');
+  if (!can(actor, 'system.settings')) return <ForbiddenPage title={t('title')} />;
   const settings = await systemSettingsService.get(actor);
   return (
     <>

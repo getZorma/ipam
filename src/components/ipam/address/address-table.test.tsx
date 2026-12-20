@@ -33,6 +33,7 @@ function callbacks(): Required<AddressCallbacks> {
     create: vi.fn(() => ok(mockAddresses[3]!)),
     allocate: vi.fn(() => ok([mockAddresses[3]!])),
     nextFree: vi.fn(() => ok(['10.1.3.4', '10.1.3.5'])),
+    history: vi.fn(() => ok([])),
   };
 }
 

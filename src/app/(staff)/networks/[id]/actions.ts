@@ -18,8 +18,10 @@ import {
 import { idSchema } from '@/server/contracts/common';
 import { authedAction } from '@/server/http';
 import { addressService } from '@/server/services/address';
+import { auditService } from '@/server/services/audit';
 
 const staff = { audience: 'staff' } as const;
+const ADDRESS_HISTORY_LIMIT = 20;
 
 export const updateAddressAction = authedAction(
   {
@@ -77,5 +79,14 @@ export const nextFreeAddressAction = authedAction(
   },
   async ({ actor }, { networkId, ...query }) => ({
     value: await addressService.nextFree(actor, networkId, query),
+  }),
+);
+
+/** Verlauf einer Adresse für die Seitenleiste; Sichtbarkeit und Recht prüft der Audit-Service. */
+export const addressHistoryAction = authedAction(
+  { ...staff, permission: 'history.read', input: z.strictObject({ id: idSchema }) },
+  async ({ actor }, { id }) => ({
+    value: (await auditService.history(actor, 'address', id, { limit: ADDRESS_HISTORY_LIMIT }))
+      .items,
   }),
 );

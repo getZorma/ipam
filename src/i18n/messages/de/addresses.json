@@ -103,7 +103,9 @@
     "lockedNote": "Diese Adresse wurde vom Betreiber gesperrt und ist nicht änderbar.",
     "updatedAt": "Zuletzt geändert",
     "version": "Version",
-    "history": "Verlauf"
+    "history": "Verlauf",
+    "historyFailed": "Der Verlauf konnte nicht geladen werden.",
+    "dhcpNote": "Diese Adresse wird per DHCP vergeben und kann nur vom Betreiber geändert werden."
   },
   "grid": {
     "legend": "Legende",

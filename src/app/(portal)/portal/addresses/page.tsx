@@ -10,7 +10,7 @@ import { ADDRESS_STATUSES } from '@/server/contracts/enums';
 import type { NetworkCapabilities } from '@/server/contracts/networks';
 import { addressService } from '@/server/services/address';
 import { prefixService } from '@/server/services/prefix';
-import { updateAddressAction } from '../_actions/address-actions';
+import { addressHistoryAction, updateAddressAction } from '../_actions/address-actions';
 import { firstParam, getActiveCustomerId } from '../_lib/load';
 
 export async function generateMetadata() {
@@ -86,8 +86,8 @@ export default async function Page(props: PageProps<'/portal/addresses'>) {
           allowGrid={false}
           showNetwork
           networkLabels={labels}
-          networkHref={(networkId) => `/portal/networks/${networkId}`}
-          callbacks={{ update: updateAddressAction }}
+          networkHrefBase="/portal/networks"
+          callbacks={{ update: updateAddressAction, history: addressHistoryAction }}
         />
       )}
     </div>
