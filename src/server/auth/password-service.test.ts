@@ -3,6 +3,11 @@ import { hash as argon2Hash } from '@node-rs/argon2';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { resetEnvCache } from '../config/env';
 import {
+  commonPasswords,
+  isCommonPassword,
+  resetPasswordBlocklistCache,
+} from './password-blocklist';
+import {
   ARGON2_PARAMS,
   containsIdentity,
   isBlocklisted,
@@ -171,5 +176,77 @@ describe('Richtlinie', () => {
     // Nicht erreichbar ⇒ keine Aussage, die übrigen Regeln gelten weiter.
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
     expect(await passwordService.checkPolicy(GOOD, {})).toEqual([]);
+  });
+});
+
+describe('Top-100k-Sperrliste (gebündelt)', () => {
+  afterEach(() => {
+    resetPasswordBlocklistCache();
+  });
+
+  it('ist vorhanden, vollständig und schnell', () => {
+    const started = performance.now();
+    const list = commonPasswords();
+    const loadMs = performance.now() - started;
+    expect(list).not.toBeNull();
+    expect(list!.size).toBeGreaterThan(95_000);
+    for (const entry of ['123456', 'password', 'qwerty', 'iloveyou', 'trustno1']) {
+      expect(list!.has(entry), entry).toBe(true);
+    }
+    // Kleinschreibung und keine leeren Einträge.
+    expect(list!.has('')).toBe(false);
+    expect([...list!].every((entry) => entry === entry.toLowerCase())).toBe(true);
+    expect(loadMs).toBeLessThan(2_000);
+
+    const lookups = performance.now();
+    for (let i = 0; i < 10_000; i++) isCommonPassword(`Marmelade-Fahrrad-${i}-Wolke`);
+    expect(performance.now() - lookups).toBeLessThan(1_000);
+  });
+
+  // Einträge der Liste ab 12 Zeichen, die keine Regel der eingebauten Liste trifft.
+  it.each(['avadakedavra', 'manchesterunited', 'MANCHESTERUNITED', 'auckland2010'])(
+    'exakter Listeneintrag: %s',
+    (password) => {
+      expect(isCommonPassword(password)).toBe(true);
+      expect(isBlocklisted(password)).toBe(true);
+    },
+  );
+
+  it.each([
+    'jennifer1234!',
+    'Liverpool2024!!',
+    '2024!Chelsea!!!',
+    'J3nn!fer2024#',
+    'Bu77erfly-2024',
+    'elephant12345678',
+  ])('häufiges Passwort mit Anhängsel oder Leetspeak: %s', (password) => {
+    expect(isBlocklisted(password)).toBe(true);
+  });
+
+  it.each([
+    // Langes Zufalls-Anhängsel hinter einem kurzen Listeneintrag.
+    'thunder7$9#2@5&1!8',
+    'x7$9#2@5&1!8',
+    'elephant-9173648205',
+    // Mehrere häufige Wörter als Passphrase.
+    'elephant-butterfly-thunder',
+    GOOD,
+  ])('nicht gesperrt: %s', (password) => {
+    expect(isBlocklisted(password)).toBe(false);
+  });
+
+  it('checkPolicy meldet blocklisted', async () => {
+    expect(await passwordService.checkPolicy('manchesterunited', {})).toEqual(['blocklisted']);
+    expect(await passwordService.checkPolicy('Liverpool2024!!', {})).toEqual(['blocklisted']);
+  });
+
+  it('fehlende Datei: eingebaute Liste und Muster gelten weiter', () => {
+    vi.stubEnv('IPAM_PASSWORD_BLOCKLIST_FILE', '/nonexistent/password-blocklist.txt.gz');
+    resetPasswordBlocklistCache();
+    expect(commonPasswords()).toBeNull();
+    expect(isBlocklisted('manchesterunited')).toBe(false);
+    expect(isBlocklisted('Willkommen2024!')).toBe(true);
+    expect(isBlocklisted('123456789012')).toBe(true);
+    expect(isBlocklisted(GOOD)).toBe(false);
   });
 });

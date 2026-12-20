@@ -74,7 +74,8 @@ COPY --from=build /out/ ./node_modules/.pnpm/
 # Next legt externe Pakete nur unter gehashten Namen in .next/node_modules ab; für die Skripte
 # bekommen beide hier einen Link auf die mitgenommene Kopie (pnpm-Layout: Abhängigkeiten liegen
 # neben dem Paket). Schlägt der Smoke-Test fehl, hat sich das Tracing geändert – dann scheitert
-# der Build, nicht erst die Migration.
+# der Build, nicht erst die Migration. Ebenso geprüft: die gebündelte Passwort-Sperrliste
+# (scripts/data/password-blocklist.txt.gz) ist vorhanden und vollständig.
 RUN set -eu; \
     dir=$(find /app/node_modules/.pnpm -maxdepth 1 -type d -name 'mysql2@*' -print -quit); \
     test -n "$dir"; \
@@ -85,6 +86,7 @@ RUN set -eu; \
     mkdir -p /app/node_modules/@node-rs; \
     ln -s "${argon}/node_modules/@node-rs/argon2" /app/node_modules/@node-rs/argon2; \
     node --input-type=module -e "await import('@node-rs/argon2')"; \
+    node --input-type=module -e "const m = await import('/app/scripts/lib/password-blocklist.mjs'); if (m.loadPasswordBlocklist().size < 90000) process.exit(1)"; \
     mkdir -p /app/.next/cache; \
     chown ipam:ipam /app/.next/cache
 
