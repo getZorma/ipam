@@ -11,6 +11,7 @@ import { auditLog, ipAddresses, prefixes } from '@/server/db/schema';
 import { networkService } from '@/server/services/network';
 import { prefixService } from '@/server/services/prefix';
 import {
+  asApiToken,
   createAddress,
   createCustomer,
   createSite,
@@ -420,7 +421,7 @@ describe('editNetwork – belegte Zieladressen', () => {
       hostname: 'alter-router',
       description: 'bisher Server',
     });
-    const locked = await createAddress(id, `${net}.11`, { staffLocked: true });
+    const second = await createAddress(id, `${net}.11`, { status: 'reserved' });
     const target = {
       settings: {
         gateways: [
@@ -447,8 +448,8 @@ describe('editNetwork – belegte Zieladressen', () => {
       },
       {
         address: `${net}.11`,
-        code: 'staff_locked',
-        existing: { id: locked.id, status: 'assigned', hostname: null },
+        code: 'occupied',
+        existing: { id: second.id, status: 'reserved', hostname: null },
         resolvable: true,
       },
     ]);
@@ -474,7 +475,7 @@ describe('editNetwork – belegte Zieladressen', () => {
       [`${net}.1`, 'primary', network.gateways[0]!.addressId],
       // Übernommen: dieselbe Adresszeile, jetzt status = 'gateway'.
       [`${net}.10`, 'secondary', occupied.id],
-      [`${net}.11`, 'anycast', locked.id],
+      [`${net}.11`, 'anycast', second.id],
       [`${net}.12`, 'anycast', expect.any(Number)],
     ]);
     const rows = await getDb()
@@ -485,11 +486,44 @@ describe('editNetwork – belegte Zieladressen', () => {
     expect(rows.map((r) => [r.addressText, r.status, r.hostname, r.version])).toEqual([
       [`${net}.1`, 'gateway', null, 1],
       [`${net}.10`, 'gateway', 'alter-router', occupied.version + 1],
-      [`${net}.11`, 'gateway', null, locked.version + 1],
+      [`${net}.11`, 'gateway', null, second.version + 1],
       [`${net}.12`, 'gateway', null, 1],
     ]);
     const entries = await auditFor(id, 'network.gateways.update');
     expect(entries.at(-1)!.diff).toMatchObject({ takenOver: [`${net}.10`, `${net}.11`] });
+  });
+
+  it('vom Betrieb gesperrte Adressen werden nie übernommen – erst die Sperre aufheben', async () => {
+    const network = await freshNetwork();
+    const id = network.prefix.id;
+    const net = base(network);
+    const locked = await createAddress(id, `${net}.30`, { staffLocked: true, hostname: 'fw' });
+    const input = editFrom(network, {
+      confirmTakeover: [`${net}.30`],
+      settings: {
+        gateways: [
+          gw(`${net}.1`, { isDefaultRoute: true }),
+          gw(`${net}.30`, { role: 'secondary' }),
+        ],
+      },
+    });
+    const err = (await expectCode(
+      networkService.editNetwork(admin, id, input),
+      'gateway_conflict',
+    )) as { details: { conflicts: unknown[] } };
+    expect(err.details.conflicts).toEqual([
+      {
+        address: `${net}.30`,
+        code: 'staff_locked',
+        existing: { id: locked.id, status: 'assigned', hostname: 'fw' },
+        resolvable: false,
+      },
+    ]);
+    expect(await networkService.previewEdit(admin, id, input)).toMatchObject({
+      committable: false,
+    });
+    const [row] = await getDb().select().from(ipAddresses).where(eq(ipAddresses.id, locked.id));
+    expect(row).toMatchObject({ status: 'assigned', staffLocked: true, version: 1 });
   });
 
   it('nie bei Adressen mit Kundenzuweisung – auch nicht mit Bestätigung', async () => {
@@ -593,23 +627,37 @@ describe('previewEdit', () => {
     expect(applied.gateways).toHaveLength(2);
   });
 
-  it('meldet Hinweise: kein Gateway, veraltete Version, entfernte Gateways', async () => {
+  it('meldet den Hinweis „kein Gateway“ und scheitert wie editNetwork an Version und Rechten', async () => {
     const network = await freshNetwork();
     const id = network.prefix.id;
     const preview = await networkService.previewEdit(
       admin,
       id,
-      editFrom(network, { version: 7, settings: { gateways: [] } }),
+      editFrom(network, { settings: { gateways: [] } }),
     );
     expect(preview).toMatchObject({
       gatewaysChanged: true,
-      warnings: ['no_gateway', 'version_conflict'],
-      committable: false,
+      warnings: ['no_gateway'],
+      committable: true,
       fields: [],
       dnsChanged: false,
       dhcpRangesChanged: false,
     });
     expect(preview.gateways).toEqual([expect.objectContaining({ change: 'removed', after: null })]);
+    // Eine Vorschau auf veraltetem Stand wäre irreführend.
+    await expectCode(
+      networkService.previewEdit(admin, id, editFrom(network, { version: 7 })),
+      'version_conflict',
+    );
+    // Ohne `network.gateways` keine Vorschau einer Gateway-Änderung (z. B. eingeschränktes Token).
+    const editOnly = asApiToken(staffActor('netadmin'), { scopes: ['network.edit'] });
+    await expectCode(
+      networkService.previewEdit(editOnly, id, editFrom(network, { settings: { gateways: [] } })),
+      'forbidden',
+    );
+    expect(
+      await networkService.previewEdit(editOnly, id, editFrom(network, { name: 'nur Name' })),
+    ).toMatchObject({ gatewaysChanged: false, committable: true });
     // Unverändert: nichts zu tun, aber durchführbar.
     expect(await networkService.previewEdit(admin, id, editFrom(network))).toMatchObject({
       gatewaysChanged: false,

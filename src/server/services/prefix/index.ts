@@ -100,7 +100,7 @@ import {
 import type { NewPrefixRow, PrefixRow } from '../../repo/rows';
 import { createNetworkInTx, prepareCreateNetwork } from '../network/create';
 import { computeUsage, loadExtras, toPrefixDto, toStaffDto } from './dto';
-import { adoptDescendants, planPlacement, recordReparents } from './hierarchy';
+import { adoptDescendants, planPlacement, recordReparents, reparentSummary } from './hierarchy';
 import { allocateNetworkInputSchema, containerPatchSchema } from './schemas';
 import {
   invalid,
@@ -438,7 +438,10 @@ export const prefixService: PrefixService = {
         entityLabel: cidr,
         siteId: placement.siteId,
         customerId: placement.effectiveCustomerId,
-        diff: audit.snapshot('created', { ...auditFields(values), adoptedChildren: adopted }),
+        diff: audit.snapshot('created', {
+          ...auditFields(values),
+          ...reparentSummary('adoptedChildren', adopted),
+        }),
       });
       return staffResult(tx, id);
     });
@@ -563,7 +566,10 @@ export const prefixService: PrefixService = {
           entityLabel: row.cidr,
           siteId: row.siteId,
           customerId: row.effectiveCustomerId,
-          diff: audit.snapshot('snapshot', { ...auditFields(row), movedChildren: children.length }),
+          diff: audit.snapshot('snapshot', {
+            ...auditFields(row),
+            ...reparentSummary('movedChildren', children.length),
+          }),
         });
         await recordReparents(tx, actor, children, id, row.parentId);
         return;
@@ -658,7 +664,8 @@ export const prefixService: PrefixService = {
         {
           parentId: placement.parent?.id ?? null,
           siteId: placement.siteId,
-          effectiveCustomerId: placement.effectiveCustomerId,
+          // Eine eigene Zuweisung bleibt maßgeblich, sonst erbt der Prefix vom Elternteil.
+          effectiveCustomerId: row.customerId ?? placement.effectiveCustomerId,
         },
         actor.userId,
       );
@@ -682,12 +689,12 @@ export const prefixService: PrefixService = {
         entityId: id,
         entityLabel: row.cidr,
         siteId: placement.siteId,
-        customerId: placement.effectiveCustomerId,
+        customerId: row.customerId ?? placement.effectiveCustomerId,
         diff: {
           restored: {
             parentId: placement.parent?.id ?? null,
             siteId: placement.siteId,
-            adoptedChildren: adopted,
+            ...reparentSummary('adoptedChildren', adopted),
             ...(vlanCleared ? { vlanCleared: true } : {}),
           },
         },

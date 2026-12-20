@@ -166,6 +166,15 @@ describe('usage', () => {
     });
   });
 
+  it('DHCP-Bereiche eines gelöschten Netzes am selben CIDR zählen nicht mit', async () => {
+    const old = await createNetwork('10.0.2.32/27', { parentId: pool.id });
+    await createDhcpRange(old.id, '10.0.2.40', '10.0.2.50');
+    await prefixService.remove(admin, old.id, { version: 1 });
+    const fresh = await createNetwork('10.0.2.32/27', { parentId: pool.id });
+    await createAddress(fresh.id, '10.0.2.45');
+    expect(await prefixService.usage(admin, fresh.id)).toMatchObject({ used: '1', total: '30' });
+  });
+
   it('IPv6-Netz: nur die Anzahl belegter Adressen, kein Prozentwert', async () => {
     const [network] = await prefixService.children(admin, pool6.id);
     await createAddress(network!.id, '2001:db8::10');

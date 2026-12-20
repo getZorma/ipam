@@ -16,7 +16,7 @@ import 'server-only';
 import { type IpPrefix, parseAddress, parsePrefix } from '@/lib/ip';
 import { audit } from '../../audit';
 import { requireRecentAuth } from '../../auth/context';
-import { can, requirePermission } from '../../authz/can';
+import { requirePermission } from '../../authz/can';
 import type { Actor } from '../../authz/types';
 import { type Visibility, systemVisibility, visibilityFor } from '../../authz/visibility';
 import {
@@ -203,12 +203,16 @@ async function occupancyConflicts(
         resolvable: false,
       };
     }
-    return {
-      address: address.addressText,
-      code: address.staffLocked ? 'staff_locked' : 'occupied',
-      existing: info,
-      resolvable: true,
-    };
+    if (address.staffLocked) {
+      // Vom Betrieb gesperrte Zeilen werden nicht überschrieben – erst die Sperre aufheben.
+      return {
+        address: address.addressText,
+        code: 'staff_locked',
+        existing: info,
+        resolvable: false,
+      };
+    }
+    return { address: address.addressText, code: 'occupied', existing: info, resolvable: true };
   });
   return { conflicts, rows };
 }
@@ -222,7 +226,9 @@ async function planEdit(
 ): Promise<EditPlan> {
   const network = rowPrefix(row);
   const state = await loadNetworkState(tx, row.id);
-  const siteId = await resolveSite(tx, actor, row, input.siteId);
+  // Unveränderte Standortangabe ⇒ der Standort bleibt, wie er ist (kein Blick auf die Hierarchie).
+  const siteId =
+    input.siteId === row.siteId ? row.siteId : await resolveSite(tx, actor, row, input.siteId);
 
   const target = validateTarget(network, input.settings);
   if (target.issues.length > 0) throw new ValidationError(target.issues);
@@ -237,7 +243,9 @@ async function planEdit(
     c.resolvable && confirmed.has(parseAddress(c.address).value);
   const takeovers = new Map<bigint, AddressRow>();
   for (const [value, address] of occupancy.rows) {
-    if (address.customerId === null && confirmed.has(value)) takeovers.set(value, address);
+    if (address.customerId === null && !address.staffLocked && confirmed.has(value)) {
+      takeovers.set(value, address);
+    }
   }
 
   const fields: FieldChange[] = [];
@@ -333,14 +341,18 @@ export const networkService: NetworkService = {
       if (!row || row.kind !== 'network') throw notFound();
       const plan = await planEdit(tx, actor, row, input);
 
-      const mayChangeGateways = can(actor, 'network.gateways', {
-        siteId: plan.siteId,
-        customerId: row.effectiveCustomerId,
-      });
+      // Die Vorschau scheitert an denselben Stellen wie `editNetwork` – außer an der Anmeldung
+      // (`requiresReauth`) und an Konflikten (`conflicts`), die die Prüfseite anzeigt.
+      if (row.version !== input.version) throw new VersionConflictError();
+      if (plan.diff.changed) {
+        requirePermission(actor, 'network.gateways', prefixRef(row));
+        requirePermission(actor, 'network.gateways', {
+          siteId: plan.siteId,
+          customerId: row.effectiveCustomerId,
+        });
+      }
       const warnings: string[] = [];
       if (plan.target.gateways.length === 0) warnings.push('no_gateway');
-      if (row.version !== input.version) warnings.push('version_conflict');
-      if (plan.diff.changed && !mayChangeGateways) warnings.push('gateways_forbidden');
 
       const staffView = (g: CurrentGateway) => ({
         id: g.id,
@@ -376,10 +388,7 @@ export const networkService: NetworkService = {
         requiresReauth: plan.diff.changed && !isRecentlyAuthenticated(actor),
         conflicts: plan.conflicts,
         warnings,
-        committable:
-          plan.blocking.length === 0 &&
-          row.version === input.version &&
-          (!plan.diff.changed || mayChangeGateways),
+        committable: plan.blocking.length === 0,
       };
     });
   },
@@ -400,11 +409,10 @@ export const networkService: NetworkService = {
       const resource = prefixRef(row);
       requirePermission(actor, 'network.edit', resource);
 
+      // Der Standort wurde zwischen Vorprüfung und Sperre geändert: ohne Adressraum-Sperre wird
+      // die Hierarchie nicht angefasst – der Aufrufer lädt neu.
+      if (row.siteId !== input.siteId && !siteMayChange) throw new VersionConflictError();
       const plan = await planEdit(tx, actor, row, input);
-      if (plan.siteId !== row.siteId && !siteMayChange) {
-        // Kann nur eintreten, wenn sich der Standort ohne Versionssprung geändert hätte.
-        throw new VersionConflictError();
-      }
 
       if (plan.diff.changed) {
         // Gateway-Liste ändert sich: eigenes Recht und frische Anmeldung (Gesamtplan §3).

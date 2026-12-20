@@ -144,7 +144,7 @@ describe('validateTarget', () => {
       'settings.dhcpRanges.0.end dhcp_range_reversed',
     ]);
     expect(issues([range('10.0.0.10', '10.0.0.20'), range('10.0.0.15', '10.0.0.30')])).toEqual([
-      'settings.dhcpRanges.1 dhcp_range_overlap',
+      'settings.dhcpRanges.1.start dhcp_range_overlap',
     ]);
     // Angrenzend ist keine Überlappung; ein Bereich aus einer Adresse ist zulässig.
     expect(issues([range('10.0.0.10', '10.0.0.20'), range('10.0.0.21', '10.0.0.21')])).toEqual([]);

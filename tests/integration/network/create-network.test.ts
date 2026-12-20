@@ -415,7 +415,7 @@ describe('Regeln aus A §1.2', () => {
         { start: '10.21.0.10', end: '10.21.0.50' },
         { start: '10.21.0.50', end: '10.21.0.60' },
       ]),
-    ).toEqual(['settings.dhcpRanges.1 dhcp_range_overlap']);
+    ).toEqual(['settings.dhcpRanges.1.start dhcp_range_overlap']);
     expect(await prefixByCidr('10.21.0.0/24')).toBeNull();
   });
 

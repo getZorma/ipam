@@ -29,8 +29,20 @@ import {
 import type { PrefixRow } from '../../repo/rows';
 import { toBlock, toPoints } from './shared';
 
-/** Höchstzahl einzelner `prefix.reparent`-Einträge je Vorgang; darüber nur die Summe. */
-export const REPARENT_AUDIT_LIMIT = 200;
+/**
+ * Höchstzahl einzelner `prefix.reparent`-Einträge je Vorgang (wie die Obergrenze beim Aufteilen).
+ * Hängt ein Vorgang mehr Prefixe um, nennt der Eintrag des Containers Anzahl und Kappung
+ * ({@link reparentSummary}) – die Transaktion unter Adressraum-Sperre bleibt so kurz.
+ */
+export const REPARENT_AUDIT_LIMIT = 1024;
+
+/** Zusatzfelder für den Audit-Eintrag des Containers. */
+export function reparentSummary(key: 'adoptedChildren' | 'movedChildren', count: number) {
+  return {
+    [key]: count,
+    ...(count > REPARENT_AUDIT_LIMIT ? { reparentEntriesLimitedTo: REPARENT_AUDIT_LIMIT } : {}),
+  };
+}
 
 export interface Placement {
   parent: PrefixRow | null;
@@ -67,38 +79,41 @@ export async function planPlacement(
     prefix.family,
     toPoints([prefix, ...candidateAncestors(prefix)]),
   );
-  if (hits.some((row) => row.prefixLen === prefix.prefixLen)) {
+  const ancestors = hits.filter((row) => row.prefixLen < prefix.prefixLen);
+  const parent = ancestors.reduce<PrefixRow | null>(
+    (best, row) => (best === null || row.prefixLen > best.prefixLen ? row : best),
+    null,
+  );
+  const parentSiteId = parent?.siteId ?? null;
+  const requested = options.requestedSiteId ?? null;
+  const siteId = parentSiteId ?? requested;
+  const effectiveCustomerId = parent?.effectiveCustomerId ?? null;
+
+  // Erst das Recht an der Stelle, an der der Prefix entstünde – danach die Konflikte. Wer dort
+  // nicht schreiben darf, erfährt nichts über bestehende Prefixe anderer Standorte.
+  options.authorize({ siteId, customerId: effectiveCustomerId });
+
+  if (hits.length > ancestors.length) {
     throw new ConflictError('prefix_overlap', {
       detail: `${cidr} existiert bereits.`,
       details: { cidr },
     });
   }
-  const blockingNetwork = hits.find((row) => row.kind === 'network');
+  const blockingNetwork = ancestors.find((row) => row.kind === 'network');
   if (blockingNetwork) {
     throw new ConflictError('prefix_parent_is_network', {
       detail: `${cidr} liegt innerhalb des Netzes ${blockingNetwork.cidr}.`,
       details: { cidr, network: blockingNetwork.cidr },
     });
   }
-  const parent = hits.reduce<PrefixRow | null>(
-    (best, row) => (best === null || row.prefixLen > best.prefixLen ? row : best),
-    null,
-  );
 
   const descendants = await findDescendants(tx, toBlock(prefix));
   if (options.kind === 'network' && descendants.length > 0) {
     throw new ConflictError('prefix_must_be_container', {
       detail: `${cidr} enthält bereits ${descendants.length} Prefixe.`,
-      details: { cidr, contains: descendants.slice(0, 20).map((d) => d.cidr) },
+      details: { cidr, contained: descendants.length },
     });
   }
-
-  const parentSiteId = parent?.siteId ?? null;
-  const requested = options.requestedSiteId ?? null;
-  const siteId = parentSiteId ?? requested;
-  const effectiveCustomerId = parent?.effectiveCustomerId ?? null;
-  options.authorize({ siteId, customerId: effectiveCustomerId });
-
   if (parentSiteId !== null && requested !== null && requested !== parentSiteId) {
     throw new ConflictError('prefix_site_mismatch', {
       detail: `Der Elternprefix ${parent!.cidr} gehört zu einem anderen Standort.`,
@@ -108,11 +123,11 @@ export async function planPlacement(
   // Kinder erben den Standort zwingend: Ein Container mit Standort nimmt keine Prefixe
   // anderer Standorte (oder standortlose) auf – sonst würde ihr Standort stillschweigend geändert.
   if (siteId !== null) {
-    const foreign = descendants.filter((d) => d.siteId !== siteId);
-    if (foreign.length > 0) {
+    const foreign = descendants.filter((d) => d.siteId !== siteId).length;
+    if (foreign > 0) {
       throw new ConflictError('prefix_site_mismatch', {
-        detail: `${cidr} enthält Prefixe mit abweichendem Standort.`,
-        details: { cidr, conflicts: foreign.slice(0, 20).map((d) => d.cidr) },
+        detail: `${cidr} enthält ${foreign} Prefixe mit abweichendem Standort.`,
+        details: { cidr, conflicts: foreign },
       });
     }
   }

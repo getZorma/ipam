@@ -94,7 +94,7 @@ export function validateTarget(network: IpPrefix, settings: NetworkSettingsInput
     if (!range) return;
     if (dhcpRanges.some((other) => range.start <= other.end && other.start <= range.end)) {
       issues.push({
-        path: `settings.dhcpRanges.${index}`,
+        path: `settings.dhcpRanges.${index}.start`,
         code: 'dhcp_range_overlap',
         message: 'DHCP-Bereiche dürfen sich nicht überlappen.',
       });
