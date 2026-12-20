@@ -55,7 +55,9 @@ export async function waitForMail(
       };
     }
     if (Date.now() > deadline) {
-      throw new Error(`Keine Mail an ${recipient} innerhalb der Wartezeit (Mailpit: ${MAILPIT_URL})`);
+      throw new Error(
+        `Keine Mail an ${recipient} innerhalb der Wartezeit (Mailpit: ${MAILPIT_URL})`,
+      );
     }
     await new Promise((resolve) => setTimeout(resolve, 300));
   }

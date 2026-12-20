@@ -217,7 +217,9 @@ test.describe('Netzadmin', () => {
       await expect(row.getByRole('button')).toHaveCount(0);
       await expect(row.getByRole('textbox')).toHaveCount(0);
     }
-    await expect(page.getByRole('button', { name: 'Aktionen für 10.30.0.1', exact: true })).toHaveCount(0);
+    await expect(
+      page.getByRole('button', { name: 'Aktionen für 10.30.0.1', exact: true }),
+    ).toHaveCount(0);
 
     // Auch an der Oberfläche vorbei: die API antwortet 409 gateway_protected.
     const network = await (await apiCall(page, 'GET', `/api/v1/networks/${networkId}`)).json();
@@ -283,7 +285,9 @@ test.describe('Operator', () => {
     // Kein Weg zu „Netz bearbeiten“ – weder als Link noch per URL.
     await expect(page.getByRole('link', { name: 'Netz bearbeiten' })).toHaveCount(0);
     await page.goto(`${networkPath()}/edit`);
-    await expect(page.getByRole('main').getByRole('alert')).toContainText('Sie dürfen dieses Netz nicht bearbeiten');
+    await expect(page.getByRole('main').getByRole('alert')).toContainText(
+      'Sie dürfen dieses Netz nicht bearbeiten',
+    );
     await expect(page.getByRole('button', { name: 'Weiter zur Prüfung' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Gateway hinzufügen' })).toHaveCount(0);
 
@@ -292,7 +296,9 @@ test.describe('Operator', () => {
     await expect(page.getByRole('button', { name: 'Container anlegen' })).toHaveCount(0);
     await expect(page.getByRole('link', { name: 'Netz anlegen' })).toHaveCount(0);
     await page.goto('/networks/new');
-    await expect(page.getByRole('main').getByRole('alert')).toContainText('Sie dürfen keine Netze anlegen');
+    await expect(page.getByRole('main').getByRole('alert')).toContainText(
+      'Sie dürfen keine Netze anlegen',
+    );
     await page.goto(`/prefixes/${world().container}`);
     await expect(page.getByRole('button', { name: 'Aufteilen' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'In den Papierkorb' })).toHaveCount(0);
@@ -443,10 +449,15 @@ for (const [label, getPage] of [
       };
       expect(own.capabilities.canEditNetwork).toBe(false);
       expect(own.capabilities.canEditGateways).toBe(false);
-      const gateway = await apiCall(page, 'PATCH', `/api/v1/addresses/${own.gateways[0]!.addressId}`, {
-        version: 1,
-        hostname: 'gw.kunde.example.test',
-      });
+      const gateway = await apiCall(
+        page,
+        'PATCH',
+        `/api/v1/addresses/${own.gateways[0]!.addressId}`,
+        {
+          version: 1,
+          hostname: 'gw.kunde.example.test',
+        },
+      );
       expect(gateway.status()).toBe(409);
       expect(await gateway.json()).toMatchObject({ code: 'gateway_protected' });
 
@@ -512,7 +523,9 @@ test.describe('Leser (Betreiber)', () => {
     await page.keyboard.press('Escape');
 
     await page.goto(`${networkPath()}/edit`);
-    await expect(page.getByRole('main').getByRole('alert')).toContainText('Sie dürfen dieses Netz nicht bearbeiten');
+    await expect(page.getByRole('main').getByRole('alert')).toContainText(
+      'Sie dürfen dieses Netz nicht bearbeiten',
+    );
     await page.goto(`/customers/${world().customers.alpha}`);
     await expect(page.getByRole('button', { name: 'Netz zuweisen' })).toHaveCount(0);
 

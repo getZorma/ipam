@@ -56,7 +56,11 @@ export async function seed(): Promise<World> {
     };
 
     try {
-      const fra = await post('/api/v1/sites', { code: 'FRA1', name: 'Frankfurt 1', city: 'Frankfurt' });
+      const fra = await post('/api/v1/sites', {
+        code: 'FRA1',
+        name: 'Frankfurt 1',
+        city: 'Frankfurt',
+      });
       const ber = await post('/api/v1/sites', { code: 'BER1', name: 'Berlin 1', city: 'Berlin' });
       const alpha = await post('/api/v1/customers', {
         customerNo: 'K-1001',
@@ -65,7 +69,11 @@ export async function seed(): Promise<World> {
         internalNote: 'intern: Rahmenvertrag 4711',
       });
       const beta = await post('/api/v1/customers', { customerNo: 'K-1002', name: 'Beta AG' });
-      const vlanAlpha = await post('/api/v1/vlans', { siteId: fra.id, vid: 110, name: 'Kunden Alpha' });
+      const vlanAlpha = await post('/api/v1/vlans', {
+        siteId: fra.id,
+        vid: 110,
+        name: 'Kunden Alpha',
+      });
 
       const container = await post('/api/v1/prefixes', {
         cidr: '10.20.0.0/16',
@@ -82,7 +90,9 @@ export async function seed(): Promise<World> {
           settings: {
             dnsDomain: 'example.test',
             dnsServers: ['10.20.0.53'],
-            gateways: [{ address: cidr.replace('.0/24', '.1'), role: 'primary', isDefaultRoute: true }],
+            gateways: [
+              { address: cidr.replace('.0/24', '.1'), role: 'primary', isDefaultRoute: true },
+            ],
           },
         });
         return { id: created.prefix.id };

@@ -68,10 +68,15 @@ export function serverEnv(): Record<string, string> {
 /** Ein Passwort für alle Testkonten – lang, nicht auf der Sperrliste, ohne Bezug zu den Namen. */
 export const PASSWORD = 'Tintenfisch-Geige-Morgen-41';
 
-export const AUTH_DIR = path.resolve(import.meta.dirname, '../.auth');
+/**
+ * Zustand eines Laufs (Sessions je Rolle, IDs des Seeds). Liegt im Cache unter `node_modules/`:
+ * von Git, Prettier und ESLint ohnehin ausgenommen, und Playwright räumt ihn nicht ab.
+ */
+export const AUTH_DIR = path.resolve(import.meta.dirname, '../../../node_modules/.cache/ipam-e2e');
 export const WORLD_FILE = path.join(AUTH_DIR, 'world.json');
 
-export type RoleKey = 'superadmin' | 'netadmin' | 'operator' | 'readonly' | 'kundeAdmin' | 'kundeBenutzer';
+export type RoleKey =
+  'superadmin' | 'netadmin' | 'operator' | 'readonly' | 'kundeAdmin' | 'kundeBenutzer';
 
 export interface TestUser {
   email: string;
@@ -83,7 +88,11 @@ export interface TestUser {
 
 /** Je Rolle ein Konto; die Tests melden sich damit über das echte Login-Formular an. */
 export const USERS: Record<RoleKey, TestUser> = {
-  superadmin: { email: 'sa@e2e.example.test', displayName: 'Sabine Superadmin', role: 'superadmin' },
+  superadmin: {
+    email: 'sa@e2e.example.test',
+    displayName: 'Sabine Superadmin',
+    role: 'superadmin',
+  },
   netadmin: { email: 'na@e2e.example.test', displayName: 'Nils Netzadmin', role: 'netadmin' },
   operator: { email: 'op@e2e.example.test', displayName: 'Olga Operator', role: 'operator' },
   readonly: { email: 'ro@e2e.example.test', displayName: 'Rolf Leser', role: 'readonly' },
@@ -110,7 +119,11 @@ export const EXTRA_USERS = {
     customerNo: 'K-1002',
   },
   totp: { email: 'totp@e2e.example.test', displayName: 'Theo Totp', role: 'netadmin' },
-  wirdGesperrt: { email: 'gesperrt@e2e.example.test', displayName: 'Gerd Gesperrt', role: 'operator' },
+  wirdGesperrt: {
+    email: 'gesperrt@e2e.example.test',
+    displayName: 'Gerd Gesperrt',
+    role: 'operator',
+  },
   reset: {
     email: 'reset@alpha.example.test',
     displayName: 'Rita Reset',

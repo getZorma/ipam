@@ -7,7 +7,10 @@ import { storageStatePath } from './support/env';
 import { apiCall } from './support/http';
 import { loadWorld } from './support/seed';
 
-async function download(page: Page, trigger: () => Promise<void>): Promise<{ name: string; text: string }> {
+async function download(
+  page: Page,
+  trigger: () => Promise<void>,
+): Promise<{ name: string; text: string }> {
   const [file] = await Promise.all([page.waitForEvent('download'), trigger()]);
   const path = await file.path();
   return { name: file.suggestedFilename(), text: await readFile(path, 'utf8') };
@@ -20,16 +23,23 @@ test.describe('CSV-Export', () => {
     test('exportiert alle sichtbaren Adressen; Formeln sind entschärft', async ({ page }) => {
       const world = loadWorld();
       // Eine Zelle, die Excel als Formel ausführen würde.
-      const created = await apiCall(page, 'POST', `/api/v1/networks/${world.networks.internal}/addresses`, {
-        address: '10.20.3.66',
-        hostname: 'formel.intern.example.test',
-        description: '=HYPERLINK("http://angreifer.example";"Klick")',
-      });
+      const created = await apiCall(
+        page,
+        'POST',
+        `/api/v1/networks/${world.networks.internal}/addresses`,
+        {
+          address: '10.20.3.66',
+          hostname: 'formel.intern.example.test',
+          description: '=HYPERLINK("http://angreifer.example";"Klick")',
+        },
+      );
       expect(created.ok(), await created.text()).toBe(true);
 
       await page.goto('/export');
       await page.getByLabel('Daten').selectOption({ label: 'IP-Adressen' });
-      const csv = await download(page, () => page.getByRole('link', { name: 'Exportieren' }).click());
+      const csv = await download(page, () =>
+        page.getByRole('link', { name: 'Exportieren' }).click(),
+      );
       expect(csv.name).toMatch(/addresses.*\.csv$/);
       // UTF-8 mit BOM, Semikolon als Trennzeichen, eine Kopfzeile.
       expect(csv.text.charCodeAt(0)).toBe(0xfeff);
@@ -145,7 +155,16 @@ test.describe('Suche', () => {
       // Treffer verweisen ins Portal, nicht in die Betreiber-Oberfläche.
       for (const hit of ownHits) expect(hit.href).toMatch(/^\/portal\//);
 
-      for (const q of ['beta', '10.20.2.10', '10.20.2.0/24', 'K-1002', 'mgmt', '10.20.3.10', 'Bestand 10.20.0.0/16', 'BER1']) {
+      for (const q of [
+        'beta',
+        '10.20.2.10',
+        '10.20.2.0/24',
+        'K-1002',
+        'mgmt',
+        '10.20.3.10',
+        'Bestand 10.20.0.0/16',
+        'BER1',
+      ]) {
         const response = await apiCall(page, 'GET', `/api/v1/search?q=${encodeURIComponent(q)}`);
         expect(response.status(), q).toBe(200);
         const { hits } = (await response.json()) as { hits: unknown[] };
@@ -162,7 +181,9 @@ test.describe('VPN-Tunnel', () => {
   test.describe('Netzadmin', () => {
     test.use({ storageState: storageStatePath('netadmin') });
 
-    test('legt einen Tunnel an; das Transfernetz kommt automatisch aus dem Pool', async ({ page }) => {
+    test('legt einen Tunnel an; das Transfernetz kommt automatisch aus dem Pool', async ({
+      page,
+    }) => {
       await page.goto('/vpn');
       await page.getByRole('link', { name: 'Neuer Tunnel' }).click();
       await expect(page.getByRole('heading', { name: 'Neuer Tunnel', level: 1 })).toBeVisible();
@@ -174,8 +195,14 @@ test.describe('VPN-Tunnel', () => {
       await page
         .getByLabel('Aufbewahrungsort des Schlüssels')
         .fill('Passwort-Tresor, Eintrag VPN/FRA1-BER1');
-      await page.getByLabel('Öffentlicher Endpunkt (FQDN oder IP)').first().fill('vpn-fra1.example.test');
-      await page.getByLabel('Öffentlicher Endpunkt (FQDN oder IP)').last().fill('vpn-ber1.example.test');
+      await page
+        .getByLabel('Öffentlicher Endpunkt (FQDN oder IP)')
+        .first()
+        .fill('vpn-fra1.example.test');
+      await page
+        .getByLabel('Öffentlicher Endpunkt (FQDN oder IP)')
+        .last()
+        .fill('vpn-ber1.example.test');
       await page.getByRole('button', { name: 'Speichern' }).click();
 
       await expect(page).toHaveURL(/\/vpn\/tunnels\/\d+$/);
@@ -196,7 +223,11 @@ test.describe('VPN-Tunnel', () => {
       await expect(row).toContainText('BER1');
 
       // Das Transfernetz ist ein echtes Netz in der Prefix-Hierarchie.
-      const transfer = await apiCall(page, 'GET', '/api/v1/prefixes?within=10.250.0.0/24&kind=network');
+      const transfer = await apiCall(
+        page,
+        'GET',
+        '/api/v1/prefixes?within=10.250.0.0/24&kind=network',
+      );
       expect(await transfer.text()).toContain('10.250.0.0/31');
       // Ein zweiter Tunnel erhält das nächste freie /31.
       const second = await apiCall(page, 'POST', '/api/v1/vpn/tunnels', {

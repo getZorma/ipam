@@ -24,7 +24,9 @@ async function freshPage(browser: Browser): Promise<Page> {
 }
 
 test.describe('Passwort-Login', () => {
-  test('Fehlversuche sehen gleich aus – falsches Passwort wie unbekanntes Konto', async ({ page }) => {
+  test('Fehlversuche sehen gleich aus – falsches Passwort wie unbekanntes Konto', async ({
+    page,
+  }) => {
     await fillLogin(page, USERS.readonly.email, 'ganz-falsches-passwort');
     const error = page.getByTestId('login-error');
     await expect(error).toContainText(LOGIN_FAILED);
@@ -63,7 +65,9 @@ test.describe('Passwort-Login', () => {
     expect(replay.status()).toBe(401);
   });
 
-  test('Rücksprungziel: nach der Anmeldung zur ursprünglich aufgerufenen Seite', async ({ page }) => {
+  test('Rücksprungziel: nach der Anmeldung zur ursprünglich aufgerufenen Seite', async ({
+    page,
+  }) => {
     await page.goto('/customers');
     await expect(page).toHaveURL(/\/login$/);
     await page.getByLabel('E-Mail-Adresse').fill(USERS.operator.email);
@@ -163,7 +167,9 @@ test.describe('Einladung per Mail', () => {
     await expect(guest.getByRole('heading', { name: 'Einladung annehmen' })).toBeVisible();
     const password = guest.getByLabel(/^(Neues )?Passwort$/);
     const repeat = guest.getByLabel(/wiederholen|bestätigen/i);
-    const submit = guest.getByRole('button', { name: /Passwort festlegen|Konto aktivieren|Speichern|annehmen/i });
+    const submit = guest.getByRole('button', {
+      name: /Passwort festlegen|Konto aktivieren|Speichern|annehmen/i,
+    });
 
     // Häufige Passwörter (gebündelte Top-100k-Sperrliste) und ein zu kurzes werden abgelehnt.
     for (const [weak, message] of [
@@ -192,7 +198,9 @@ test.describe('Einladung per Mail', () => {
     // Der Link ist verbraucht.
     const second = await freshPage(browser);
     await second.goto(invite);
-    await expect(second.locator('body')).toContainText('ungültig, abgelaufen oder wurde bereits verwendet');
+    await expect(second.locator('body')).toContainText(
+      'ungültig, abgelaufen oder wurde bereits verwendet',
+    );
     await second.context().close();
 
     // Anmeldung mit dem selbst gesetzten Passwort.
@@ -211,7 +219,10 @@ test.describe('Einladung per Mail', () => {
     await admin.goto('/portal/users');
     await admin.getByRole('button', { name: 'Benutzer einladen' }).click();
     const dialog = admin.getByRole('dialog');
-    await dialog.getByLabel(/Anzeigename|Name/).first().fill('Nora Neu');
+    await dialog
+      .getByLabel(/Anzeigename|Name/)
+      .first()
+      .fill('Nora Neu');
     await dialog.getByLabel('E-Mail-Adresse').fill(email);
     await dialog.getByRole('button', { name: /einladen|anlegen/i }).click();
     await expect(dialog).toBeHidden();
@@ -294,7 +305,9 @@ test.describe('Passwort-Reset', () => {
     // Der Link ist einmalig.
     await page.context().clearCookies();
     await page.goto(reset);
-    await expect(page.locator('body')).toContainText('ungültig, abgelaufen oder wurde bereits verwendet');
+    await expect(page.locator('body')).toContainText(
+      'ungültig, abgelaufen oder wurde bereits verwendet',
+    );
     await page.context().close();
   });
 });

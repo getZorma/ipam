@@ -237,7 +237,9 @@ test.describe('API-Antworten', () => {
         expect(headers['content-type'], path).toContain('application/problem+json');
         const problem = (await response.json()) as Record<string, unknown>;
         // Keine Interna in Fehlermeldungen.
-        expect(JSON.stringify(problem), path).not.toMatch(/stack|node_modules|\.ts:|SELECT |mysql/i);
+        expect(JSON.stringify(problem), path).not.toMatch(
+          /stack|node_modules|\.ts:|SELECT |mysql/i,
+        );
       }
     }
     const csv = await apiCall(page, 'GET', '/api/v1/export/addresses.csv');
@@ -275,11 +277,17 @@ test.describe('CSRF', () => {
     expect(await siteExists(page, 'CSRF1')).toBe(false);
 
     // Kontrolle: von der eigenen Herkunft gelingt derselbe Request.
-    const own = await apiCall(page, 'POST', '/api/v1/sites', { code: 'CSRF0', name: 'eigene Herkunft' });
+    const own = await apiCall(page, 'POST', '/api/v1/sites', {
+      code: 'CSRF0',
+      name: 'eigene Herkunft',
+    });
     expect(own.status()).toBe(201);
   });
 
-  test('Formular einer fremden Seite im selben Browser legt nichts an', async ({ page, context }) => {
+  test('Formular einer fremden Seite im selben Browser legt nichts an', async ({
+    page,
+    context,
+  }) => {
     const target = `${BASE_URL}/api/v1/sites`;
     // Klassischer Angriff: verstecktes Formular, dessen Text-Body wie JSON aussieht.
     await context.route(`${FOREIGN_ORIGIN}/**`, (route) =>
@@ -299,7 +307,12 @@ test.describe('CSRF', () => {
       }),
     );
     const [response] = await Promise.all([
-      page.waitForResponse((r) => r.url() === target && r.request().method() === 'POST' && r.request().isNavigationRequest()),
+      page.waitForResponse(
+        (r) =>
+          r.url() === target &&
+          r.request().method() === 'POST' &&
+          r.request().isNavigationRequest(),
+      ),
       page.goto(`${FOREIGN_ORIGIN}/gewinnspiel`).catch(() => null),
     ]);
     expect([401, 403]).toContain(response.status());
