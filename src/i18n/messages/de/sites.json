@@ -1,1 +1,90 @@
-{}
+{
+  "title": "Standorte",
+  "description": "Rechenzentren, Büros und andere Orte, denen Netze und VLANs zugeordnet sind.",
+  "deletedBadge": "Gelöscht",
+  "list": {
+    "search": "Suche nach Code, Name oder Ort",
+    "empty": "Es sind noch keine Standorte angelegt.",
+    "emptyFiltered": "Keine Standorte gefunden.",
+    "showDeleted": "Gelöschte anzeigen",
+    "next": "Weiter",
+    "first": "Erste Seite"
+  },
+  "columns": {
+    "code": "Code",
+    "name": "Name",
+    "city": "Ort",
+    "country": "Land",
+    "description": "Beschreibung"
+  },
+  "fields": {
+    "code": "Code",
+    "codeHint": "Kurzname in Großbuchstaben, z. B. FRA1",
+    "name": "Name",
+    "street": "Straße",
+    "zip": "PLZ",
+    "city": "Ort",
+    "country": "Land",
+    "countryHint": "Zwei Buchstaben nach ISO 3166, z. B. DE",
+    "description": "Beschreibung"
+  },
+  "actions": {
+    "create": "Standort anlegen",
+    "edit": "Bearbeiten",
+    "delete": "Löschen",
+    "restore": "Wiederherstellen",
+    "open": "Öffnen"
+  },
+  "dialog": {
+    "createTitle": "Standort anlegen",
+    "createDescription": "Der Code muss eindeutig sein und lässt sich später ändern.",
+    "editTitle": "Standort bearbeiten",
+    "deleteTitle": "Standort löschen?",
+    "deleteDescription": "Der Standort „{name}“ wird gelöscht und lässt sich später wiederherstellen. Der Code wird danach wieder frei.",
+    "restoreTitle": "Standort wiederherstellen?",
+    "restoreDescription": "Der Standort „{name}“ wird wieder aktiv."
+  },
+  "blocked": {
+    "intro": "Der Standort wird noch verwendet:",
+    "prefixes": "{count, plural, one {# Prefix bzw. Netz} other {# Prefixe bzw. Netze}}",
+    "vlans": "{count, plural, one {# VLAN} other {# VLANs}}",
+    "tunnels": "{count, plural, one {# VPN-Tunnel} other {# VPN-Tunnel}}",
+    "outro": "Entfernen oder verschieben Sie diese zuerst."
+  },
+  "toasts": {
+    "created": "Standort angelegt.",
+    "updated": "Standort gespeichert.",
+    "deleted": "Standort gelöscht.",
+    "restored": "Standort wiederhergestellt."
+  },
+  "tabs": {
+    "overview": "Übersicht",
+    "networks": "Netze",
+    "vlans": "VLANs",
+    "vpn": "VPN"
+  },
+  "overview": {
+    "address": "Anschrift",
+    "noAddress": "Keine Anschrift hinterlegt.",
+    "noDescription": "Keine Beschreibung.",
+    "created": "Angelegt am {date}",
+    "updated": "Zuletzt geändert am {date}"
+  },
+  "networks": {
+    "empty": "An diesem Standort hängen noch keine Netze.",
+    "cidr": "Netz",
+    "name": "Name",
+    "kind": "Art",
+    "customer": "Kunde",
+    "container": "Container",
+    "network": "Netz",
+    "all": "Alle Prefixe in der Prefix-Verwaltung ansehen"
+  },
+  "vlans": {
+    "empty": "An diesem Standort sind noch keine VLANs angelegt."
+  },
+  "vpn": {
+    "description": "Site-to-Site-Tunnel dieses Standorts sind in der VPN-Dokumentation hinterlegt.",
+    "open": "VPN-Tunnel dieses Standorts öffnen"
+  }
+}

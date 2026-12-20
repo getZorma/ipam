@@ -3,7 +3,7 @@
     "superadmin": "Superadmin",
     "netadmin": "Network admin",
     "operator": "Operator",
-    "readonly": "Read-only",
+    "readonly": "Read only",
     "customer_admin": "Customer admin",
     "customer_user": "Customer user"
   },
@@ -11,5 +11,153 @@
     "global": "Global",
     "site": "Site",
     "customer": "Customer"
+  },
+  "title": "Users and roles",
+  "description": "Operator accounts, customer users and their roles. Roles apply globally, to one site or to one customer.",
+  "status": {
+    "invited": "Invited",
+    "active": "Active",
+    "disabled": "Disabled"
+  },
+  "types": {
+    "staff": "Operator",
+    "customer": "Customer"
+  },
+  "locales": {
+    "de": "Deutsch",
+    "en": "English"
+  },
+  "list": {
+    "search": "Search by email, name or username",
+    "empty": "No users have been created yet.",
+    "emptyFiltered": "No users found.",
+    "allTypes": "All types",
+    "allStatuses": "All statuses",
+    "allCustomers": "All customers",
+    "next": "Next",
+    "first": "First page"
+  },
+  "columns": {
+    "name": "Name",
+    "email": "Email",
+    "type": "Type",
+    "customer": "Customer",
+    "roles": "Roles",
+    "status": "Status",
+    "lastLogin": "Last sign-in",
+    "actions": "Actions"
+  },
+  "never": "never",
+  "noRoles": "no role",
+  "fields": {
+    "type": "Account type",
+    "customer": "Customer",
+    "customerHint": "Home tenant of the user",
+    "email": "Email address",
+    "displayName": "Display name",
+    "username": "Username",
+    "usernameHint": "Optional; lowercase letters, digits and . _ -",
+    "locale": "Language",
+    "sendInvite": "Send invitation",
+    "sendInviteHint": "Without a mail server the system shows the invitation link once.",
+    "entraLinkPending": "Reserve for Entra linking",
+    "entraLinkPendingHint": "At the first Microsoft sign-in the account is linked to the Entra identity.",
+    "role": "Role",
+    "roles": "Roles"
+  },
+  "actions": {
+    "create": "Create user",
+    "edit": "Edit",
+    "disable": "Disable",
+    "enable": "Enable",
+    "delete": "Delete",
+    "resendInvite": "Resend invitation",
+    "saveRoles": "Save roles",
+    "addRole": "Add role",
+    "removeRole": "Remove",
+    "copy": "Copy link",
+    "open": "Open",
+    "resetTotp": "Reset 2FA"
+  },
+  "dialog": {
+    "createTitle": "Create user",
+    "createDescription": "The account is invited; the user sets their own password.",
+    "editTitle": "Edit user",
+    "deleteTitle": "Delete user?",
+    "deleteDescription": "The account of {name} will be deleted and all sign-ins end immediately. The email address becomes available again.",
+    "disableTitle": "Disable user?",
+    "disableDescription": "{name} can no longer sign in; running sessions end immediately.",
+    "enableTitle": "Enable user?",
+    "enableDescription": "{name} can sign in again.",
+    "resendTitle": "Resend invitation?",
+    "resendDescription": "A new invitation link for {name} will be created; older links become invalid.",
+    "resetTotpTitle": "Reset 2FA?",
+    "resetTotpDescription": "The second factor of {name} will be removed. At the next sign-in a new device can (or must, if enforced) be set up. A recent sign-in is required."
+  },
+  "rolesEditor": {
+    "role": "Role",
+    "scope": "Scope",
+    "site": "Site",
+    "customer": "Customer",
+    "empty": "No roles assigned. Without a role the account can see and do nothing.",
+    "pickSite": "Select site …",
+    "pickCustomer": "Select customer …",
+    "manual": "Manually assigned roles",
+    "entra": "Managed by Entra ID",
+    "entraNote": "These roles are synchronized from Entra at sign-in and cannot be changed here.",
+    "entraBadge": "Entra",
+    "superadminNote": "The superadmin is always global. The last local superadmin cannot be removed.",
+    "incomplete": "Please select the site or customer for every role."
+  },
+  "invite": {
+    "title": "Invitation link",
+    "description": "The link is shown only now. Pass it on to {name} through a secure channel; it is valid for 7 days and can be used once.",
+    "copied": "Link copied",
+    "mailed": "The invitation was sent by email.",
+    "close": "Close"
+  },
+  "blocked": {
+    "lastSuperadmin": "The last local superadmin must be kept."
+  },
+  "toasts": {
+    "created": "User created.",
+    "updated": "User saved.",
+    "rolesUpdated": "Roles saved.",
+    "deleted": "User deleted.",
+    "disabled": "User disabled.",
+    "enabled": "User enabled.",
+    "invited": "Invitation created.",
+    "roleChanged": "Role changed.",
+    "totpReset": "2FA reset."
+  },
+  "detail": {
+    "profile": "Profile",
+    "roles": "Roles",
+    "security": "Sign-in",
+    "identity": "Sign-in method",
+    "password": "Local password",
+    "passwordSet": "set",
+    "passwordNone": "not set",
+    "totp": "Two-factor (TOTP)",
+    "totpOn": "set up",
+    "totpOff": "not set up",
+    "entra": "Entra ID",
+    "entraLinked": "linked since {date}",
+    "entraNone": "not linked",
+    "created": "Created on {date}",
+    "customerLink": "Go to customer"
+  },
+  "portal": {
+    "title": "Users",
+    "description": "Manage the users of your company. You can invite users, change their role and disable accounts.",
+    "create": "Invite user",
+    "createTitle": "Invite user",
+    "createDescription": "The person receives an invitation link and sets their own password.",
+    "role": "Role",
+    "roleHint": "Customer admins manage users, customer users maintain addresses, read only sees everything but changes nothing.",
+    "selectCustomer": "Customer",
+    "empty": "No further users have been created yet.",
+    "emptyFiltered": "No users found.",
+    "you": "You"
   }
 }

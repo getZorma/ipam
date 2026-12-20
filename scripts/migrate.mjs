@@ -5,7 +5,7 @@
  *
  *   node scripts/migrate.mjs [--status] [--json] [--lock-timeout <s>] [--dir <pfad>]
  *
- * Idempotent; nimmt GET_LOCK('ipam_migrate'); gibt die Schemaversion aus.
+ * Idempotent; nimmt GET_LOCK('ipam_migrate:<datenbank>'); gibt die Schemaversion aus.
  * stdout: letzte Zeile `SCHEMA_VERSION=<n>` (mit --json genau ein JSON-Objekt),
  * Protokoll auf stderr. Exit-Codes: 0 ok · 1 Migration fehlgeschlagen · 2 Konfiguration/
  * Verbindung · 3 Lock-Timeout · 4 Schema neuer als App. Vertrag: docs/contracts/migrate.md

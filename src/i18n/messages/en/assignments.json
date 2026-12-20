@@ -1,1 +1,29 @@
-{}
+{
+  "dialog": {
+    "assignTitle": "Assign to customer",
+    "assignPrefixDescription": "The network {target} and everything below it will be assigned to the selected customer.",
+    "assignAddressDescription": "The address {target} will be assigned to the selected customer.",
+    "releaseTitle": "End assignment?",
+    "releasePrefixDescription": "The network {target} will no longer belong to any customer. The customer loses access immediately.",
+    "releaseAddressDescription": "The address {target} will no longer belong to any customer. The customer loses access immediately.",
+    "currentCustomer": "Currently assigned to {customer}.",
+    "customer": "Customer",
+    "customerPlaceholder": "Select customer …",
+    "note": "Note",
+    "noteHint": "Optional, shown in the assignment history.",
+    "noCustomers": "There are no customers."
+  },
+  "actions": {
+    "assign": "Assign to customer",
+    "reassign": "Assign to another customer",
+    "release": "End assignment"
+  },
+  "toasts": {
+    "assigned": "Assignment saved.",
+    "released": "Assignment ended."
+  },
+  "targets": {
+    "prefix": "Network",
+    "address": "Single IP"
+  }
+}

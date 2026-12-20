@@ -1,1 +1,117 @@
-{}
+{
+  "title": "Customers",
+  "description": "Tenants that networks and single IPs are assigned to.",
+  "deletedBadge": "Deleted",
+  "status": {
+    "active": "Active",
+    "suspended": "Suspended"
+  },
+  "list": {
+    "search": "Search by customer number or name",
+    "empty": "No customers have been created yet.",
+    "emptyFiltered": "No customers found.",
+    "allStatuses": "All statuses",
+    "showDeleted": "Show deleted",
+    "next": "Next",
+    "first": "First page"
+  },
+  "columns": {
+    "customerNo": "Customer no.",
+    "name": "Name",
+    "status": "Status",
+    "contact": "Contact",
+    "networks": "Networks",
+    "addresses": "Single IPs",
+    "users": "Users",
+    "require2fa": "2FA"
+  },
+  "fields": {
+    "customerNo": "Customer number",
+    "customerNoHint": "Letters, digits and . _ / -, unique",
+    "name": "Name",
+    "status": "Status",
+    "statusHint": "Suspended customers can no longer sign in; running sessions are ended.",
+    "contactEmail": "Contact email",
+    "require2fa": "Require two-factor sign-in",
+    "require2faHint": "All users of this customer must set up a second factor at their next login.",
+    "internalNote": "Internal note",
+    "internalNoteHint": "Visible to operators only."
+  },
+  "actions": {
+    "create": "Create customer",
+    "edit": "Edit",
+    "delete": "Delete",
+    "restore": "Restore"
+  },
+  "dialog": {
+    "createTitle": "Create customer",
+    "editTitle": "Edit customer",
+    "deleteTitle": "Delete customer?",
+    "deleteDescription": "The customer “{name}” will be deleted and its sign-ins end immediately. This can be undone.",
+    "restoreTitle": "Restore customer?",
+    "restoreDescription": "The customer “{name}” becomes active again."
+  },
+  "blocked": {
+    "intro": "Resources are still assigned to the customer:",
+    "prefixes": "{count, plural, one {# network} other {# networks}}",
+    "addresses": "{count, plural, one {# single IP} other {# single IPs}}",
+    "outro": "End these assignments first."
+  },
+  "toasts": {
+    "created": "Customer created.",
+    "updated": "Customer saved.",
+    "deleted": "Customer deleted.",
+    "restored": "Customer restored."
+  },
+  "tabs": {
+    "networks": "Networks",
+    "addresses": "Single IPs",
+    "users": "Users",
+    "history": "History"
+  },
+  "summary": {
+    "suspendedNotice": "This customer is suspended. Its users cannot sign in.",
+    "deletedNotice": "This customer is deleted.",
+    "noContact": "No contact address on file.",
+    "noNote": "No internal note.",
+    "twoFactorOn": "2FA required",
+    "twoFactorOff": "2FA optional"
+  },
+  "networks": {
+    "empty": "No networks are assigned to this customer.",
+    "range": "Network",
+    "assignedAt": "Assigned since",
+    "releasedAt": "Ended on",
+    "open": "Open network",
+    "history": "Ended assignments",
+    "active": "Current assignments"
+  },
+  "addresses": {
+    "empty": "No single IPs are assigned to this customer.",
+    "range": "Address"
+  },
+  "users": {
+    "empty": "No users have been created for this customer yet.",
+    "name": "Name",
+    "email": "Email",
+    "role": "Role",
+    "status": "Status",
+    "lastLogin": "Last sign-in",
+    "never": "never",
+    "manage": "Manage users"
+  },
+  "history": {
+    "time": "Time",
+    "empty": "No entries yet.",
+    "actor": "By",
+    "action": "Action",
+    "operator": "Operator",
+    "system": "System"
+  },
+  "assignNetwork": {
+    "title": "Assign network",
+    "description": "Enter the network as CIDR, e.g. 10.1.2.0/24. The network and everything below it will belong to this customer.",
+    "cidr": "Network (CIDR)",
+    "notFound": "No network with this CIDR was found."
+  }
+}

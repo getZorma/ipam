@@ -54,7 +54,12 @@ export const createCustomerInputSchema = z.strictObject({
 });
 export type CreateCustomerInput = z.infer<typeof createCustomerInputSchema>;
 
-export const updateCustomerInputSchema = createCustomerInputSchema.partial();
+// `.partial()` behält Defaults – ohne Überschreiben würde jedes Teil-Update den Kunden
+// entsperren und die 2FA-Pflicht löschen.
+export const updateCustomerInputSchema = createCustomerInputSchema.partial().extend({
+  status: z.enum(CUSTOMER_STATUSES).optional(),
+  require2fa: z.boolean().optional(),
+});
 export type UpdateCustomerInput = z.infer<typeof updateCustomerInputSchema>;
 
 export const customerListQuerySchema = pageQuerySchema.extend({
