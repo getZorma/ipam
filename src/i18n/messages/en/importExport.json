@@ -1,1 +1,68 @@
-{}
+{
+  "export": {
+    "title": "CSV export",
+    "description": "Exports only data you are allowed to see. The file is UTF-8 with BOM; cells starting with =, +, - or @ are neutralised with a leading '.",
+    "kind": "Data",
+    "kinds": {
+      "prefixes": "Prefixes and networks",
+      "addresses": "IP addresses",
+      "customers": "Customers",
+      "assignments": "Assignment history"
+    },
+    "delimiter": "Delimiter",
+    "delimiters": {
+      ";": "Semicolon (German Excel)",
+      ",": "Comma"
+    },
+    "family": "Address family",
+    "familyAll": "IPv4 and IPv6",
+    "prefixId": "Only within the prefix with ID",
+    "query": "Search text",
+    "download": "Export"
+  },
+  "import": {
+    "title": "CSV import",
+    "description": "Two steps: a dry run first checks the file and reports every row, then you commit it explicitly. Limits: 5 MB and 10,000 rows. Gateways and addresses locked by staff stay protected.",
+    "type": "Import type",
+    "types": {
+      "addresses": "IP addresses",
+      "prefixes": "Prefixes and networks"
+    },
+    "delimiter": "Delimiter",
+    "file": "CSV file",
+    "networkId": "Target network (prefix ID)",
+    "networkIdHint": "Leave empty to determine the network per address.",
+    "updateExisting": "Update existing addresses",
+    "reason": "Reason",
+    "reasonHint": "Required if the file contains gateways (as with “Edit network”).",
+    "columnsAddresses": "Columns: address (required), status, hostname, description, mac; staff additionally staff_locked, internal_note.",
+    "columnsPrefixes": "Columns: cidr (required), kind, name, description, status, site_code, internal_note; for networks additionally vlan_vid, dns_domain, dns_servers, dhcp_mode, dhcp_ranges (from-to, separated by |), gateways (address@role, separated by |).",
+    "validate": "Start dry run",
+    "validating": "Checking …",
+    "reportTitle": "Dry-run report",
+    "summary": "{total} rows: {ok} ok, {errors} errors, {conflicts} conflicts",
+    "onlyProblems": "Show problems only",
+    "line": "Row",
+    "label": "Object",
+    "result": "Result",
+    "message": "Note",
+    "results": {
+      "ok": "OK",
+      "error": "Error",
+      "conflict": "Conflict"
+    },
+    "skipInvalid": "Skip invalid rows and commit the rest",
+    "commit": "Commit import",
+    "committing": "Committing …",
+    "status": {
+      "validated": "Checked – not committed yet",
+      "committed": "Committed",
+      "failed": "Failed – only part of it was committed",
+      "expired": "Expired"
+    },
+    "expiresAt": "Valid until {date}",
+    "applied": "Committed",
+    "reauth": "Importing gateways needs a fresh sign-in. Please confirm your identity and try again.",
+    "chooseFile": "Please choose a file."
+  }
+}

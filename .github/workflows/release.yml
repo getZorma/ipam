@@ -1,0 +1,285 @@
+# Release (Plan B §4.3): Tag `vX.Y.Z` (stable) bzw. `vX.Y.Z-beta.N` (beta).
+#   1. CI-Pipeline vollständig grün
+#   2. Multi-Arch-Images (amd64/arm64) nach ghcr.io/getzorma/ipam-{app,updater}, SBOM + Provenance
+#   3. Manifest `release.json` mit Digests erzeugen, mit Ed25519 signieren (geschütztes
+#      Environment `release-signing` – dort allein liegt das Secret `RELEASE_SIGNING_KEY`),
+#      Signatur und Schema prüfen (auch mit `ipamctl verify-manifest`)
+#   4. GitHub-Release mit Assets, Kanal-Index (`channels`-Release) aktualisieren
+#   5. Upgrade-Test N-1 → N (nur wenn aktiviert)
+# Promotion beta → stable: promote.yml.
+name: Release
+
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+', 'v[0-9]+.[0-9]+.[0-9]+-beta.[0-9]+']
+  # Auch von promote.yml gestartet (Tags, die ein Workflow mit GITHUB_TOKEN setzt, lösen kein
+  # `push` aus). `ref` ist der Tag.
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release-Tag (vX.Y.Z oder vX.Y.Z-beta.N), muss bereits existieren'
+        required: true
+        type: string
+
+concurrency:
+  group: release-${{ github.event.inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  REGISTRY: ghcr.io
+  TAG: ${{ github.event.inputs.tag || github.ref_name }}
+
+jobs:
+  ci:
+    name: CI
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+      security-events: write
+
+  prepare:
+    name: Version und Kanal bestimmen
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.parse.outputs.version }}
+      channel: ${{ steps.parse.outputs.channel }}
+    steps:
+      - name: Tag prüfen
+        id: parse
+        run: |
+          if [[ "${TAG}" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
+            echo "version=${TAG#v}" >> "${GITHUB_OUTPUT}"
+            echo "channel=stable" >> "${GITHUB_OUTPUT}"
+          elif [[ "${TAG}" =~ ^v([0-9]+\.[0-9]+\.[0-9]+-beta\.[0-9]+)$ ]]; then
+            echo "version=${TAG#v}" >> "${GITHUB_OUTPUT}"
+            echo "channel=beta" >> "${GITHUB_OUTPUT}"
+          else
+            echo "::error::Ungültiger Release-Tag: ${TAG}"
+            exit 1
+          fi
+
+  images:
+    name: Image ${{ matrix.image }}
+    needs: [ci, prepare]
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - image: app
+            dockerfile: deploy/docker/app.Dockerfile
+          - image: updater
+            dockerfile: deploy/docker/updater.Dockerfile
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Bauen und veröffentlichen
+        id: build
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ${{ matrix.dockerfile }}
+          platforms: linux/amd64,linux/arm64
+          push: true
+          # Nur die Versionsmarke – die Installation läuft über Digests aus dem Manifest.
+          tags: ${{ env.REGISTRY }}/getzorma/ipam-${{ matrix.image }}:${{ needs.prepare.outputs.version }}
+          build-args: |
+            APP_VERSION=${{ needs.prepare.outputs.version }}
+          provenance: mode=max
+          sbom: true
+          cache-from: type=gha,scope=${{ matrix.image }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.image }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.version=${{ needs.prepare.outputs.version }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.licenses=AGPL-3.0-or-later
+      - name: Digest festhalten
+        id: digest
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+          IMAGE: ${{ matrix.image }}
+        run: |
+          # Matrix-Jobs teilen sich ihre Outputs; die Digests laufen deshalb als Artefakt weiter.
+          reference="${REGISTRY}/getzorma/ipam-${IMAGE}@${DIGEST}"
+          echo "reference=${reference}" >> "${GITHUB_OUTPUT}"
+          printf '%s\n' "${reference}" > "digest-${IMAGE}.txt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: digest-${{ matrix.image }}
+          path: digest-${{ matrix.image }}.txt
+          retention-days: 30
+      - name: Image-Scan (Trivy)
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: ${{ steps.digest.outputs.reference }}
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: '1'
+          format: table
+      - name: SBOM erzeugen
+        uses: anchore/sbom-action@v0
+        with:
+          image: ${{ steps.digest.outputs.reference }}
+          format: spdx-json
+          output-file: sbom-${{ matrix.image }}.spdx.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sbom-${{ matrix.image }}
+          path: sbom-${{ matrix.image }}.spdx.json
+          retention-days: 30
+
+  manifest:
+    name: Manifest erzeugen und signieren
+    needs: [prepare, images]
+    runs-on: ubuntu-latest
+    # Geschütztes Environment: erforderliche Prüfer, nur Tags `v*`. Nur hier existiert der
+    # private Signaturschlüssel.
+    environment: release-signing
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: digest-*
+          merge-multiple: true
+      - name: Offizielle Images zu Digests auflösen
+        run: scripts/ci/resolve-external-images.sh "$(cat digest-app.txt)" "$(cat digest-updater.txt)" images.json
+      - name: Vorgänger-Schemaversion ermitteln
+        id: previous
+        run: |
+          previous="$(git tag --list 'v[0-9]*' --sort=-v:refname | grep -Ev -- '-beta\.' | grep -Fvx "${TAG}" | head -n 1 || true)"
+          count=0
+          if [ -n "${previous}" ]; then
+            count="$(git ls-tree --name-only "${previous}" drizzle/ | grep -Ec '^drizzle/[0-9]{4}_.*\.sql$' || true)"
+          fi
+          echo "schema_version=${count}" >> "${GITHUB_OUTPUT}"
+      - name: Manifest erzeugen
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+          PREVIOUS_SCHEMA_VERSION: ${{ steps.previous.outputs.schema_version }}
+          MIN_UPGRADE_FROM: ${{ vars.MIN_UPGRADE_FROM }}
+        run: |
+          args=(--tag "${TAG}" --images images.json --out release.json
+                --previous-schema-version "${PREVIOUS_SCHEMA_VERSION}")
+          if [ -n "${MIN_UPGRADE_FROM}" ]; then args+=(--min-upgrade-from "${MIN_UPGRADE_FROM}"); fi
+          pnpm exec tsx scripts/ci/release.ts manifest "${args[@]}"
+          cat release.json
+      - name: Signieren (Ed25519)
+        env:
+          RELEASE_SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
+        run: pnpm exec tsx scripts/ci/release.ts sign --manifest release.json --out release.json.sig
+      - name: Signatur und Schema prüfen
+        env:
+          RELEASE_PUBLIC_KEYS: ${{ vars.RELEASE_PUBLIC_KEYS }}
+        run: |
+          # Öffentliche Schlüssel (primär + Reserve) als JSON-Liste in der Repository-Variable.
+          if [ -z "${RELEASE_PUBLIC_KEYS}" ]; then
+            echo "::error::Repository-Variable RELEASE_PUBLIC_KEYS fehlt"; exit 1
+          fi
+          printf '%s' "${RELEASE_PUBLIC_KEYS}" > public-keys.json
+          pnpm exec tsx scripts/ci/release.ts verify \
+            --manifest release.json --signature release.json.sig --keys public-keys.json
+      - name: ipamctl verify-manifest
+        run: |
+          pnpm --filter @zorma-ipam/updater build
+          node updater/dist/ipamctl.mjs verify-manifest \
+            --manifest release.json --signature release.json.sig
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-manifest
+          path: |
+            release.json
+            release.json.sig
+          retention-days: 30
+
+  publish:
+    name: GitHub-Release und Kanal-Index
+    needs: [prepare, manifest]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-manifest
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: sbom-*
+          merge-multiple: true
+      - name: GitHub-Release anlegen
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHANNEL: ${{ needs.prepare.outputs.channel }}
+        run: |
+          flags=(--title "${TAG}" --verify-tag)
+          if [ "${CHANNEL}" = "beta" ]; then flags+=(--prerelease); fi
+          gh release create "${TAG}" release.json release.json.sig sbom-*.spdx.json \
+            --notes-file <(jq -r .changelog release.json) "${flags[@]}" --repo "${GITHUB_REPOSITORY}"
+      - name: Kanal-Index aktualisieren
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p channels
+          if ! gh release view channels --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
+            gh release create channels --title "Kanal-Indizes" --prerelease \
+              --notes "Automatisch gepflegte Kanal-Indizes (stable.json, beta.json). Nicht manuell ändern." \
+              --repo "${GITHUB_REPOSITORY}"
+          fi
+          for channel in stable beta; do
+            gh release download channels --pattern "${channel}.json" --dir channels --repo "${GITHUB_REPOSITORY}" || true
+          done
+          pnpm exec tsx scripts/ci/release.ts index --manifest release.json \
+            --base-url "https://github.com/${GITHUB_REPOSITORY}/releases" --dir channels
+          gh release upload channels channels/stable.json channels/beta.json --clobber --repo "${GITHUB_REPOSITORY}"
+
+  upgrade-test:
+    name: Upgrade-Test N-1 → N
+    needs: [prepare, publish]
+    # Erst aktivieren, wenn setup.sh (B7) und der Stack (B5) im Repository liegen.
+    if: ${{ vars.UPGRADE_TEST_ENABLED == 'true' }}
+    uses: ./.github/workflows/upgrade-test.yml
+    with:
+      candidate_version: ${{ needs.prepare.outputs.version }}
