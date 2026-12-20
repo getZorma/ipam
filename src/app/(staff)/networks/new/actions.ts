@@ -8,10 +8,14 @@
 import { createNetworkInputSchema } from '@/server/contracts/networks';
 import { authedAction } from '@/server/http';
 import { networkService } from '@/server/services/network';
+import { vpnConflictsForPrefix } from '@/server/services/vpn/prefix-warnings';
 
 export const createNetworkAction = authedAction(
   { audience: 'staff', permission: 'prefix.write', input: createNetworkInputSchema },
-  async ({ actor }, input) => ({
-    value: { id: (await networkService.createNetwork(actor, input)).prefix.id },
-  }),
+  async ({ actor }, input) => {
+    const { prefix } = await networkService.createNetwork(actor, input);
+    // Überschneidung mit einem per VPN verbundenen Standort: Hinweis, kein Fehler.
+    const vpnConflicts = (await vpnConflictsForPrefix(actor, prefix)).length;
+    return { value: { id: prefix.id, vpnConflicts } };
+  },
 );

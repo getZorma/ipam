@@ -10,6 +10,7 @@ import {
 } from '@/server/contracts/prefixes';
 import { authedAction } from '@/server/http';
 import { prefixService } from '@/server/services';
+import { vpnConflictsForPrefix, withVpnWarnings } from '@/server/services/vpn/prefix-warnings';
 import { loadChildren } from './_lib/data';
 
 /*
@@ -37,7 +38,11 @@ export const loadChildrenAction = authedAction(
 
 export const createContainerAction = authedAction(
   { audience: 'staff', permission: 'prefix.write', input: createContainerInputSchema },
-  async ({ actor }, input) => prefixService.createContainer(actor, input),
+  async ({ actor }, input) => {
+    const prefix = await prefixService.createContainer(actor, input);
+    // Überschneidung mit einem per VPN verbundenen Standort: Hinweis, kein Fehler.
+    return withVpnWarnings(actor, prefix, prefix);
+  },
 );
 
 export const nextFreeAction = authedAction(
@@ -75,7 +80,11 @@ export const allocateAction = authedAction(
       strategy: input.strategy,
       network,
     });
-    return { id: created.prefix.id, cidr: created.prefix.cidr };
+    return {
+      id: created.prefix.id,
+      cidr: created.prefix.cidr,
+      vpnConflicts: (await vpnConflictsForPrefix(actor, created.prefix)).length,
+    };
   },
 );
 

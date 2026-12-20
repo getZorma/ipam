@@ -7,6 +7,11 @@
   "siteTitle": "VPN tunnels of site {site}",
   "noTunnels": "No tunnels yet.",
   "more": "Load more",
+  "createHint": {
+    "title": "{count, plural, one {Overlap with a site connected by VPN} other {# overlaps with sites connected by VPN}}",
+    "description": "The prefix was created anyway. The overlap stays listed under VPN → Overlaps until it is resolved or deliberately accepted on the tunnel.",
+    "show": "Show"
+  },
   "filter": {
     "status": "Status",
     "all": "All",

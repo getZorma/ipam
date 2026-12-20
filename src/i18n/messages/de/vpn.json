@@ -7,6 +7,11 @@
   "siteTitle": "VPN-Tunnel des Standorts {site}",
   "noTunnels": "Keine Tunnel vorhanden.",
   "more": "Weitere laden",
+  "createHint": {
+    "title": "{count, plural, one {Überschneidung mit einem per VPN verbundenen Standort} other {# Überschneidungen mit per VPN verbundenen Standorten}}",
+    "description": "Der Prefix wurde trotzdem angelegt. Die Überschneidung bleibt unter VPN → Überschneidungen sichtbar, bis sie behoben oder am Tunnel bewusst akzeptiert ist.",
+    "show": "Anzeigen"
+  },
   "filter": {
     "status": "Status",
     "all": "Alle",

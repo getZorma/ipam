@@ -14,6 +14,7 @@ import { CidrInput } from '@/components/common/ip-input';
 import { useProblemMessage } from '@/components/common/problem-message';
 import { useOutcomeAction } from '@/components/ipam/address/use-outcome-action';
 import type { Outcome } from '@/components/ipam/address/types';
+import { useVpnConflictHint } from '@/components/ipam/vpn/use-vpn-conflict-hint';
 import { DHCP_MODES, PREFIX_STATUSES } from '@/server/contracts/enums';
 import {
   type CreateNetworkInput,
@@ -59,7 +60,8 @@ export interface NetworkEditFormProps {
   /** Server Actions der Seite – die Komponente importiert keine Actions selbst. */
   onPreview?: (input: PreviewInput) => Promise<Outcome<EditNetworkPreviewDto>>;
   onEdit?: (input: EditSubmitInput) => Promise<Outcome<{ id: number }>>;
-  onCreate?: (input: CreateNetworkInput) => Promise<Outcome<{ id: number }>>;
+  /** `vpnConflicts`: Anzahl offener VPN-Überschneidungen des neuen Netzes (Hinweis, kein Fehler). */
+  onCreate?: (input: CreateNetworkInput) => Promise<Outcome<{ id: number; vpnConflicts?: number }>>;
 }
 
 type Step = 'form' | 'review';
@@ -85,13 +87,14 @@ export function NetworkEditForm({
   const issueText = useIssueText();
   const problemText = useProblemMessage();
   const previewAction = useOutcomeAction<EditNetworkPreviewDto>({ successMessage: false });
-  const saveAction = useOutcomeAction<{ id: number }>({
+  const saveAction = useOutcomeAction<{ id: number; vpnConflicts?: number }>({
     successMessage: mode === 'edit' ? t('toast.saved') : t('toast.created'),
     // Fehler zeigt das Formular selbst (Konfliktliste, Feldfehler, Meldung unter der Begründung).
     silentErrors: true,
   });
   const pending = previewAction.pending || saveAction.pending;
   const router = useRouter();
+  const vpnConflictHint = useVpnConflictHint();
 
   const [values, setValues] = useState<NetworkFormValues>(initial);
   const [step, setStep] = useState<Step>('form');
@@ -171,8 +174,9 @@ export function NetworkEditForm({
     afterSave(await saveAction.run(() => onCreate(parsed.data)));
   }
 
-  function afterSave(result: Outcome<{ id: number }>) {
+  function afterSave(result: Outcome<{ id: number; vpnConflicts?: number }>) {
     if (result.ok) {
+      vpnConflictHint(result.data.value.vpnConflicts);
       router.push(`/networks/${result.data.value.id}`);
       return;
     }
