@@ -41,6 +41,7 @@ import {
   MfaRequiredError,
   PayloadTooLargeError,
   PreconditionFailedError,
+  PreconditionRequiredError,
   UnauthenticatedError,
   ValidationError,
 } from '../errors';
@@ -505,9 +506,7 @@ export function created(data: unknown, location?: string): Response {
 export function requireVersion(bodyVersion: number | undefined, ifMatch: number | null): number {
   const version = bodyVersion ?? ifMatch;
   if (version == null) {
-    throw new ValidationError([
-      { path: 'version', code: 'precondition_required', message: 'version oder If-Match fehlt' },
-    ]);
+    throw new PreconditionRequiredError();
   }
   if (bodyVersion != null && ifMatch != null && bodyVersion !== ifMatch) {
     throw new PreconditionFailedError();

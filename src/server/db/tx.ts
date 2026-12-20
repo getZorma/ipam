@@ -8,7 +8,7 @@ import 'server-only';
 import { sql } from 'drizzle-orm';
 import type { IpFamily } from '../contracts/enums';
 import { type Tx, getDb } from './client';
-import { isDeadlock, isLockWaitTimeout } from './errors';
+import { isDeadlock, isLockWaitTimeout, isSnapshotConflict } from './errors';
 
 export type { Tx, Db, DbOrTx } from './client';
 
@@ -29,7 +29,10 @@ export async function withTx<T>(fn: (tx: Tx) => Promise<T>, options: TxOptions =
     try {
       return await getDb().transaction(fn);
     } catch (error) {
-      if (attempt < retries && (isDeadlock(error) || isLockWaitTimeout(error))) {
+      if (
+        attempt < retries &&
+        (isDeadlock(error) || isLockWaitTimeout(error) || isSnapshotConflict(error))
+      ) {
         await sleep(20 * 2 ** attempt + Math.random() * 20);
         continue;
       }

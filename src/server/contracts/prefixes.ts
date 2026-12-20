@@ -116,6 +116,7 @@ export const prefixListQuerySchema = pageQuerySchema.extend({
   contains: ipAddressStringSchema.optional(),
   /** Prefixe innerhalb dieses Blocks. */
   within: cidrStringSchema.optional(),
+  // Services erhalten einen echten Boolean; die Route liest die Query mit z.stringbool() (prefixListRouteQuerySchema).
   withUsage: z.coerce.boolean().optional(),
 });
 export type PrefixListQuery = z.infer<typeof prefixListQuerySchema>;

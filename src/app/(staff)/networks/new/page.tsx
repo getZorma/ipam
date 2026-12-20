@@ -8,6 +8,8 @@ import { can } from '@/server/authz/can';
 import type { SiteRef, VlanRef } from '@/server/contracts/sites';
 import { mockSites } from '@/server/mocks/fixtures';
 import { withMockFallback } from '@/server/mocks/fallback';
+import { idSchema } from '@/server/contracts/common';
+import { prefixService } from '@/server/services/prefix';
 import { siteService } from '@/server/services/site';
 import { vlanService } from '@/server/services/vlan';
 import { createNetworkAction } from './actions';
@@ -17,7 +19,7 @@ export async function generateMetadata() {
   return { title: t('newTitle') };
 }
 
-/** „Netz anlegen“ – gleiches Formular wie „Netz bearbeiten“. Vorbelegung über `?cidr=&siteId=`. */
+/** „Netz anlegen“ – gleiches Formular wie „Netz bearbeiten“. Vorbelegung über `?cidr=&siteId=&parent=`. */
 export default async function Page(props: PageProps<'/networks/new'>) {
   const t = await getTranslations('networks.page');
   const actor = await requireStaffPage();
@@ -54,7 +56,12 @@ export default async function Page(props: PageProps<'/networks/new'>) {
         ] as const,
     ),
   );
-  const siteId = first(query.siteId);
+  // `?parent=<id>` (Link aus der Container-Seite): Standort vom Container übernehmen.
+  const parentId = idSchema.safeParse(first(query.parent));
+  const parent = parentId.success
+    ? await prefixService.get(actor, parentId.data).catch(() => null)
+    : null;
+  const siteId = parent?.site ? String(parent.site.id) : first(query.siteId);
 
   return (
     <div className="flex flex-col gap-6">

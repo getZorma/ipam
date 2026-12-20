@@ -5,6 +5,8 @@ export const MYSQL_ERRNO = {
   DUP_ENTRY: 1062,
   LOCK_WAIT_TIMEOUT: 1205,
   DEADLOCK: 1213,
+  /** ER_CHECKREAD – innodb_snapshot_isolation (Standard ab MariaDB 11.6). */
+  RECORD_CHANGED: 1020,
   ROW_IS_REFERENCED: 1451,
   NO_REFERENCED_ROW: 1452,
   SIGNAL: 1644,
@@ -46,6 +48,8 @@ export function dbErrno(error: unknown): number | null {
 
 export const isDuplicateEntry = (error: unknown) => dbErrno(error) === MYSQL_ERRNO.DUP_ENTRY;
 export const isDeadlock = (error: unknown) => dbErrno(error) === MYSQL_ERRNO.DEADLOCK;
+/** Snapshot-Konflikt (MariaDB ≥ 11.6): Transaktion wiederholen wie bei Deadlocks. */
+export const isSnapshotConflict = (error: unknown) => dbErrno(error) === MYSQL_ERRNO.RECORD_CHANGED;
 export const isLockWaitTimeout = (error: unknown) =>
   dbErrno(error) === MYSQL_ERRNO.LOCK_WAIT_TIMEOUT;
 
