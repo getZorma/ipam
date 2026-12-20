@@ -11,18 +11,38 @@
  * - Kunde: nur Objekte des eigenen Mandanten.
  * - `readonly` mit Kunden-Scope entspricht dem Leseanteil von `customer_user`.
  * - API-Token: Schnittmenge aus Token-Scopes und Benutzerrechten; nie `tokenForbidden`-Rechte.
+ *
+ * Fail-closed: unbekannte Rechte, unbekannte Rollen und Grants, die nicht zum Benutzertyp
+ * passen (`isValidRoleScope()`), gewähren nichts – auch wenn sie durch einen Fehler in einen
+ * Actor gelangt sein sollten.
  */
 import { ForbiddenError } from '../errors';
-import { type Permission, PERMISSIONS, ROLE_PERMISSIONS, matrixRow } from './permissions';
+import {
+  type MatrixRow,
+  type Permission,
+  PERMISSIONS,
+  ROLE_PERMISSIONS,
+  isPermission,
+  matrixRow,
+} from './permissions';
+import { isValidRoleScope } from './roles';
 import type { Actor, Grant, ResourceRef } from './types';
 
-function grantAllows(grant: Grant, permission: Permission, resource?: ResourceRef): boolean {
-  const row = matrixRow(permission);
-  if (!ROLE_PERMISSIONS[grant.role].has(permission)) return false;
+function grantAllows(
+  actor: Actor,
+  grant: Grant,
+  row: MatrixRow,
+  permission: Permission,
+  resource?: ResourceRef,
+): boolean {
+  if (!ROLE_PERMISSIONS[grant.role]?.has(permission)) return false;
+  // Betreiberrollen nur an Betreiber-Konten (global/Standort), Kundenrollen nur an
+  // Kundenkonten (Kunden-Scope).
+  if (!isValidRoleScope(actor.type, grant.role, grant.scope.type)) return false;
 
   switch (grant.scope.type) {
     case 'global':
-      // Kundenrollen gibt es nur mit Kunden-Scope.
+      // Kundenrollen gibt es nur mit Kunden-Scope (bereits durch isValidRoleScope abgedeckt).
       return grant.role !== 'customer_admin' && grant.role !== 'customer_user';
 
     case 'site': {
@@ -42,6 +62,9 @@ function grantAllows(grant: Grant, permission: Permission, resource?: ResourceRe
       if (!resource) return true;
       return resource.customerId != null && resource.customerId === grant.scope.customerId;
     }
+
+    default:
+      return false;
   }
 }
 
@@ -53,6 +76,7 @@ function grantAllows(grant: Grant, permission: Permission, resource?: ResourceRe
  *   immer mit dem geladenen Objekt – nie mit IDs aus dem Client.
  */
 export function can(actor: Actor, permission: Permission, resource?: ResourceRef): boolean {
+  if (!isPermission(permission)) return false;
   const row = matrixRow(permission);
 
   if (actor.authMethod === 'api_token') {
@@ -65,9 +89,24 @@ export function can(actor: Actor, permission: Permission, resource?: ResourceRef
     ) {
       return false;
     }
+  } else if (actor.readOnlyToken) {
+    // Das Kennzeichen gibt es nur an API-Tokens; an einer Session wirkt es dennoch einschränkend.
+    if (row.access !== 'read') return false;
   }
 
-  return actor.grants.some((grant) => grantAllows(grant, permission, resource));
+  return actor.grants.some((grant) => grantAllows(actor, grant, row, permission, resource));
+}
+
+/**
+ * Mindestens eines der Rechte liegt vor (Grobprüfung der Wrapper bei mehreren zulässigen
+ * Rechten, z. B. `history.read` oder `audit.read`).
+ */
+export function canAny(
+  actor: Actor,
+  permissions: readonly Permission[],
+  resource?: ResourceRef,
+): boolean {
+  return permissions.some((permission) => can(actor, permission, resource));
 }
 
 /** Wie {@link can}, wirft aber `ForbiddenError` (403). */
