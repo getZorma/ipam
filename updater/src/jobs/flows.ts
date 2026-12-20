@@ -63,7 +63,11 @@ function rethrowHandoff(error: unknown): void {
 }
 
 /** Manifest nach (erneuter) Signaturprüfung parsen – nach einer Wiederaufnahme ohne Preflight. */
-async function trustedManifest(ctx: JobContext, raw: string, signature: string): Promise<ReleaseManifest> {
+async function trustedManifest(
+  ctx: JobContext,
+  raw: string,
+  signature: string,
+): Promise<ReleaseManifest> {
   const sig = verifySignature(raw, signature, await ctx.deps.trustedKeys(), ctx.deps.now());
   if (!sig.ok) throw new CodedError('manifest_signature_invalid', sig.message);
   return releaseManifestSchema.parse(JSON.parse(raw));
@@ -88,12 +92,17 @@ async function maintenanceOff(ctx: JobContext): Promise<boolean> {
 }
 
 async function dbSchemaVersion(ctx: JobContext, fallback: number): Promise<number> {
-  return withDatabase(ctx.deps.db, async (db) => (await db.getSchemaMeta())?.schemaVersion ?? fallback).catch(
-    () => fallback,
-  );
+  return withDatabase(
+    ctx.deps.db,
+    async (db) => (await db.getSchemaMeta())?.schemaVersion ?? fallback,
+  ).catch(() => fallback);
 }
 
-async function bestEffort(ctx: JobContext, label: string, fn: () => Promise<unknown>): Promise<void> {
+async function bestEffort(
+  ctx: JobContext,
+  label: string,
+  fn: () => Promise<unknown>,
+): Promise<void> {
   try {
     await fn();
   } catch (error) {
@@ -110,7 +119,8 @@ export async function runUpdate(ctx: JobContext, req: Req<'update'>): Promise<vo
   try {
     const pre = await ctx.step('preflight', async () => {
       const current = await readCurrent(deps.paths);
-      if (!current) throw new CodedError('usage', 'Keine Installation gefunden – zuerst `install` ausführen');
+      if (!current)
+        throw new CodedError('usage', 'Keine Installation gefunden – zuerst `install` ausführen');
       const dockerVersion = await checkDocker(deps);
       const outcome = verifyManifest({
         manifestRaw: req.manifest,
@@ -122,7 +132,9 @@ export async function runUpdate(ctx: JobContext, req: Req<'update'>): Promise<vo
       });
       if (!outcome.ok) throw new CodedError(outcome.code, outcome.message);
       if (!(await loadStoredRelease(deps.paths, current.version))) {
-        throw new Error(`Release-Daten der installierten Version ${current.version} fehlen (state/releases) – kein Rollback möglich`);
+        throw new Error(
+          `Release-Daten der installierten Version ${current.version} fehlen (state/releases) – kein Rollback möglich`,
+        );
       }
       await checkManager(deps);
       await checkDisk(deps);
@@ -179,7 +191,9 @@ export async function runUpdate(ctx: JobContext, req: Req<'update'>): Promise<vo
           `Migration fehlgeschlagen (Exit ${result.exitCode})${detail}`,
         );
       }
-      return { schemaVersion: result.output?.ok ? result.output.schemaVersion : manifest.db.schemaVersion };
+      return {
+        schemaVersion: result.output?.ok ? result.output.schemaVersion : manifest.db.schemaVersion,
+      };
     });
     schemaVersion = Number(migrated.schemaVersion);
   } catch (error) {
@@ -237,7 +251,10 @@ export async function runUpdate(ctx: JobContext, req: Req<'update'>): Promise<vo
         rollbackByImages: manifest.db.reversible && !manifest.db.contract,
         backupFile,
       });
-      await writeCurrent(deps.paths, installedFromManifest(manifest, req.manifest, from.channel, deps.now(), schemaVersion));
+      await writeCurrent(
+        deps.paths,
+        installedFromManifest(manifest, req.manifest, from.channel, deps.now(), schemaVersion),
+      );
       if (manifest.nextKeys) await persistNextKeys(deps.paths.rotatedKeys, manifest.nextKeys);
       await setMaintenance(deps, false, null, ctx.jobId);
       await bestEffort(ctx, 'Aufbewahrung', () => retention(deps));
@@ -302,7 +319,10 @@ export async function runInstall(ctx: JobContext, req: Req<'install'>): Promise<
         if (peek.success && peek.data.version === current.version) {
           throw new CodedError('noop', `Version ${current.version} ist bereits installiert`);
         }
-        throw new CodedError('usage', `Bereits installiert (${current.version}) – \`update\` verwenden`);
+        throw new CodedError(
+          'usage',
+          `Bereits installiert (${current.version}) – \`update\` verwenden`,
+        );
       }
       const dockerVersion = await checkDocker(deps);
       const outcome = verifyManifest({
@@ -342,7 +362,13 @@ export async function runInstall(ctx: JobContext, req: Req<'install'>): Promise<
         stackYaml: await deps.bundleStack(),
       });
       // Erst nur die Datenbank: App mit 0 Replikaten, bis das Schema steht.
-      await deployStack(ctx, { version: manifest.version, images: manifest.images, stackFile: stored.stackFile, appReplicas: 0, step: 'start_db' });
+      await deployStack(ctx, {
+        version: manifest.version,
+        images: manifest.images,
+        stackFile: stored.stackFile,
+        appReplicas: 0,
+        step: 'start_db',
+      });
       await waitForDbService(ctx);
     });
 
@@ -352,7 +378,11 @@ export async function runInstall(ctx: JobContext, req: Req<'install'>): Promise<
       for (;;) {
         const result = await runMigration(ctx, manifest.images.app);
         if (result.exitCode === MIGRATE_EXIT.OK) {
-          return { schemaVersion: result.output?.ok ? result.output.schemaVersion : manifest.db.schemaVersion };
+          return {
+            schemaVersion: result.output?.ok
+              ? result.output.schemaVersion
+              : manifest.db.schemaVersion,
+          };
         }
         // Frisch gestartete Datenbank nimmt noch keine Verbindungen an ⇒ erneut versuchen.
         if (result.exitCode !== MIGRATE_EXIT.CONFIG || deps.now().getTime() > deadline) {
@@ -381,7 +411,16 @@ export async function runInstall(ctx: JobContext, req: Req<'install'>): Promise<
     await ctx.step('verify', () => verifyHealthy(ctx, manifest.version, 'verify'));
 
     await ctx.step('finalize', async () => {
-      await writeCurrent(deps.paths, installedFromManifest(manifest, req.manifest, deps.config.channel, deps.now(), schemaVersion));
+      await writeCurrent(
+        deps.paths,
+        installedFromManifest(
+          manifest,
+          req.manifest,
+          deps.config.channel,
+          deps.now(),
+          schemaVersion,
+        ),
+      );
       await writePrevious(deps.paths, null);
       if (manifest.nextKeys) await persistNextKeys(deps.paths.rotatedKeys, manifest.nextKeys);
       return { version: manifest.version };
@@ -411,11 +450,20 @@ export async function runBackupJob(ctx: JobContext, req: Req<'backup'>): Promise
     });
     appVersion = String(pre.appVersion);
     await ctx.step('backup', async () => {
-      const meta = await runBackup(deps, req.requestedBy.via === 'scheduler' ? 'scheduled' : 'manual', {
-        jobId: ctx.jobId,
-        appVersion,
-      });
-      return { backupFile: meta.file, sha256: meta.sha256, sizeBytes: meta.sizeBytes, encrypted: meta.encrypted };
+      const meta = await runBackup(
+        deps,
+        req.requestedBy.via === 'scheduler' ? 'scheduled' : 'manual',
+        {
+          jobId: ctx.jobId,
+          appVersion,
+        },
+      );
+      return {
+        backupFile: meta.file,
+        sha256: meta.sha256,
+        sizeBytes: meta.sizeBytes,
+        encrypted: meta.encrypted,
+      };
     });
     await ctx.step('finalize', async () => ({ deleted: await retention(deps) }));
   } catch (error) {
@@ -438,14 +486,18 @@ export async function runRollback(ctx: JobContext, req: Req<'rollback'>): Promis
       const prev = await readPrevious(deps.paths);
       if (!cur || !prev) throw new CodedError('rollback_unavailable', 'Keine Vorversion vorhanden');
       if (req.expectedPreviousVersion !== null && req.expectedPreviousVersion !== prev.version) {
-        throw new CodedError('rollback_unavailable', `Vorversion ist ${prev.version}, nicht ${req.expectedPreviousVersion}`);
+        throw new CodedError(
+          'rollback_unavailable',
+          `Vorversion ist ${prev.version}, nicht ${req.expectedPreviousVersion}`,
+        );
       }
       if (!(await loadStoredRelease(deps.paths, prev.version))) {
         throw new CodedError('rollback_unavailable', `Release-Daten von ${prev.version} fehlen`);
       }
       if (!prev.rollbackByImages) {
         const meta = prev.backupFile ? await findBackup(deps.paths.backups, prev.backupFile) : null;
-        if (!meta) throw new CodedError('rollback_unavailable', 'Pre-Update-Backup für das Restore fehlt');
+        if (!meta)
+          throw new CodedError('rollback_unavailable', 'Pre-Update-Backup für das Restore fehlt');
         await verifyBackup(deps.paths.backups, meta);
       }
       await checkManager(deps);
@@ -463,7 +515,9 @@ export async function runRollback(ctx: JobContext, req: Req<'rollback'>): Promis
   }
 
   try {
-    await ctx.step('maintenance_on', () => setMaintenance(deps, true, `rollback ${current.version} → ${previous.version}`, ctx.jobId));
+    await ctx.step('maintenance_on', () =>
+      setMaintenance(deps, true, `rollback ${current.version} → ${previous.version}`, ctx.jobId),
+    );
   } catch (error) {
     rethrowHandoff(error);
     const off = await maintenanceOff(ctx);
@@ -493,11 +547,18 @@ export async function runRollback(ctx: JobContext, req: Req<'rollback'>): Promis
     await ctx.step('verify', () => verifyHealthy(ctx, previous.version, 'verify'));
     await ctx.step('finalize', async () => {
       const schemaVersion = await dbSchemaVersion(ctx, previous.schemaVersion);
-      await writeCurrent(deps.paths, { ...stripRollbackInfo(previous), installedAt: deps.now().toISOString(), schemaVersion });
+      await writeCurrent(deps.paths, {
+        ...stripRollbackInfo(previous),
+        installedAt: deps.now().toISOString(),
+        schemaVersion,
+      });
       await writePrevious(deps.paths, null);
       await setMaintenance(deps, false, null, ctx.jobId);
       await bestEffort(ctx, 'Aufräumen', () => cleanup(ctx));
-      return { version: previous.version, method: previous.rollbackByImages ? 'images' : 'restore' };
+      return {
+        version: previous.version,
+        method: previous.rollbackByImages ? 'images' : 'restore',
+      };
     });
   } catch (error) {
     rethrowHandoff(error);
@@ -521,17 +582,29 @@ export async function runRestoreJob(ctx: JobContext, req: Req<'restore'>): Promi
       if (!meta) throw new CodedError('usage', `Backup ${req.file} nicht gefunden`);
       await verifyBackup(deps.paths.backups, meta);
       if (meta.encrypted && !req.identityFile) {
-        throw new CodedError('usage', 'Backup ist verschlüsselt – Schlüsseldatei mit --identity angeben');
+        throw new CodedError(
+          'usage',
+          'Backup ist verschlüsselt – Schlüsseldatei mit --identity angeben',
+        );
       }
       const stored = await loadStoredRelease(deps.paths, meta.appVersion);
-      if (!stored) throw new Error(`Release-Daten der Backup-Version ${meta.appVersion} fehlen (state/releases)`);
+      if (!stored)
+        throw new Error(
+          `Release-Daten der Backup-Version ${meta.appVersion} fehlen (state/releases)`,
+        );
       const manifest = releaseManifestSchema.parse(JSON.parse(stored.manifestRaw));
       await checkManager(deps);
       await checkDisk(deps);
       await ctx.requireNetwork(deps.config.networks.db, 'Datenbankzugriff');
       await ctx.requireNetwork(deps.config.networks.updater, 'Health-Prüfung');
       await checkDb(deps);
-      const release = installedFromManifest(manifest, stored.manifestRaw, current.channel, deps.now(), meta.schemaVersion);
+      const release = installedFromManifest(
+        manifest,
+        stored.manifestRaw,
+        current.channel,
+        deps.now(),
+        meta.schemaVersion,
+      );
       return { target: release, currentVersion: current.version };
     });
     target = asInstalled(pre.target);
@@ -545,7 +618,10 @@ export async function runRestoreJob(ctx: JobContext, req: Req<'restore'>): Promi
   try {
     await ctx.step('scale_down', () => deps.docker.scaleService(`${deps.config.stackName}_app`, 0));
     await ctx.step('safety_backup', async () => {
-      const meta = await runBackup(deps, 'safety', { jobId: ctx.jobId, appVersion: currentVersion });
+      const meta = await runBackup(deps, 'safety', {
+        jobId: ctx.jobId,
+        appVersion: currentVersion,
+      });
       return { backupFile: meta.file };
     });
     await ctx.step('restore_db', async () => {

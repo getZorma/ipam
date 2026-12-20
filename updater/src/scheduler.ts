@@ -15,25 +15,48 @@ import type { Deps } from './deps';
 import { errorMessage } from './errors';
 import { runBackup } from './jobs/ops';
 
-export type Logger = (level: 'info' | 'warn' | 'error', message: string, extra?: Record<string, unknown>) => void;
+export type Logger = (
+  level: 'info' | 'warn' | 'error',
+  message: string,
+  extra?: Record<string, unknown>,
+) => void;
 
 /** Installierte Version: `IPAM_VERSION` (vom Stack gesetzt) oder `state/current.json`. */
-export async function installedVersion(deps: Deps, env: NodeJS.ProcessEnv = process.env): Promise<string> {
+export async function installedVersion(
+  deps: Deps,
+  env: NodeJS.ProcessEnv = process.env,
+): Promise<string> {
   const fromEnv = versionSchema.safeParse(env.IPAM_VERSION);
   if (fromEnv.success) return fromEnv.data;
   try {
-    return installedReleaseSchema.parse(JSON.parse(await readFile(deps.paths.current, 'utf8'))).version;
+    return installedReleaseSchema.parse(JSON.parse(await readFile(deps.paths.current, 'utf8')))
+      .version;
   } catch {
     throw new Error('Installierte Version unbekannt (IPAM_VERSION bzw. state/current.json fehlt)');
   }
 }
 
-export async function scheduledBackup(deps: Deps, log: Logger, env: NodeJS.ProcessEnv = process.env): Promise<void> {
-  const meta = await runBackup(deps, 'scheduled', { jobId: null, appVersion: await installedVersion(deps, env) });
-  log('info', 'Geplantes Backup erstellt', { file: meta.file, sizeBytes: meta.sizeBytes, encrypted: meta.encrypted });
+export async function scheduledBackup(
+  deps: Deps,
+  log: Logger,
+  env: NodeJS.ProcessEnv = process.env,
+): Promise<void> {
+  const meta = await runBackup(deps, 'scheduled', {
+    jobId: null,
+    appVersion: await installedVersion(deps, env),
+  });
+  log('info', 'Geplantes Backup erstellt', {
+    file: meta.file,
+    sizeBytes: meta.sizeBytes,
+    encrypted: meta.encrypted,
+  });
   const deleted = await applyRetention(
     deps.paths.backups,
-    { daily: deps.config.backup.retentionDaily, weekly: deps.config.backup.retentionWeekly, ...DEFAULT_RETENTION },
+    {
+      daily: deps.config.backup.retentionDaily,
+      weekly: deps.config.backup.retentionWeekly,
+      ...DEFAULT_RETENTION,
+    },
     new Set(),
     ['scheduled'] satisfies BackupKind[],
   );

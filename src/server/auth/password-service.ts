@@ -6,7 +6,8 @@
  * - `verify(null, …)` rechnet gegen einen Dummy-Hash, damit unbekannte Konten nicht an der
  *   Antwortzeit erkennbar sind.
  * - Richtlinie: Länge (Standard 12–128), keine Kompositionsregeln, Sperrliste häufiger
- *   Passwörter und Muster, Vergleich mit E-Mail/Name, optional HIBP (k-Anonymität).
+ *   Passwörter (gebündelte Top-100k-Liste aus `password-blocklist.ts` plus eigene Wortstämme)
+ *   und Muster, Vergleich mit E-Mail/Name, optional HIBP (k-Anonymität).
  */
 import 'server-only';
 import { createHash, randomBytes } from 'node:crypto';
@@ -18,6 +19,12 @@ import {
   type PasswordService,
 } from '../contracts/auth';
 import { logger } from '../log';
+import {
+  MAX_DECORATION_LENGTH,
+  MIN_STEM_LENGTH,
+  isCommonPassword,
+  isCommonPasswordExact,
+} from './password-blocklist';
 
 /** `Algorithm.Argon2id` – als Zahl, weil `const enum` mit `isolatedModules` nicht importierbar ist. */
 const ARGON2ID = 2 as Algorithm;
@@ -48,7 +55,8 @@ function getDummyHash(): Promise<string> {
 // --- Richtlinie -------------------------------------------------------------------------
 
 /**
- * Häufige Passwörter und Wortstämme (kleingeschrieben). Geprüft wird das Passwort selbst sowie
+ * Eigene Wortstämme (kleingeschrieben) – ergänzen die gebündelte Top-100k-Liste um deutsche
+ * Begriffe und solche aus dem Umfeld der Anwendung. Geprüft wird das Passwort selbst sowie
  * sein Stamm ohne angehängte Ziffern/Sonderzeichen und ohne Leetspeak – so fällt auch
  * `P@ssw0rd2024!` darunter. Reine Muster (Wiederholungen, Folgen, Tastaturläufe) erkennt
  * {@link isPattern} ohne Liste.
@@ -145,8 +153,22 @@ const unleet = (value: string): string => [...value].map((char) => LEET[char] ??
 /** Stamm ohne angehängte/vorangestellte Ziffern und Sonderzeichen. */
 const stem = (value: string): string => value.replace(/^[^a-zäöüß]+|[^a-zäöüß]+$/g, '');
 
+/**
+ * Treffer in der Top-100k-Liste: das Passwort selbst, ein Listeneintrag mit kurzem Anhängsel
+ * (`jennifer1234!`) oder dasselbe in Leetspeak (`J3nn!fer1234`). Für lange Anhängsel gilt die
+ * Liste bewusst nicht – ein Zufallspasswort darf mit einem häufigen Wort beginnen.
+ */
+function isCommon(lower: string): boolean {
+  if (isCommonPassword(lower) || isCommonPasswordExact(unleet(lower))) return true;
+  const core = stem(lower);
+  if (lower.length - core.length > MAX_DECORATION_LENGTH) return false;
+  const plain = stem(unleet(core));
+  return plain !== core && plain.length >= MIN_STEM_LENGTH && isCommonPasswordExact(plain);
+}
+
 export function isBlocklisted(password: string): boolean {
   const lower = password.toLowerCase();
+  if (isCommon(lower)) return true;
   const candidates = new Set([lower, stem(lower), unleet(lower), stem(unleet(stem(lower)))]);
   for (const candidate of candidates) {
     if (!candidate) continue;

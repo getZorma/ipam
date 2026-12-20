@@ -36,12 +36,15 @@ function sanitize(event: NewJournalEvent): NewJournalEvent {
   return e as NewJournalEvent;
 }
 
-export async function readJournalEvents(file: string): Promise<{ events: JournalEvent[]; validBytes: number; totalBytes: number }> {
+export async function readJournalEvents(
+  file: string,
+): Promise<{ events: JournalEvent[]; validBytes: number; totalBytes: number }> {
   let text: string;
   try {
     text = await readFile(file, 'utf8');
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return { events: [], validBytes: 0, totalBytes: 0 };
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT')
+      return { events: [], validBytes: 0, totalBytes: 0 };
     throw error;
   }
   const events: JournalEvent[] = [];
@@ -83,7 +86,11 @@ export class Journal {
     this.now = now;
   }
 
-  static async open(paths: Paths, jobId: string, options: { now?: () => Date } = {}): Promise<Journal> {
+  static async open(
+    paths: Paths,
+    jobId: string,
+    options: { now?: () => Date } = {},
+  ): Promise<Journal> {
     const file = journalPath(paths, jobId);
     await mkdir(path.dirname(file), { recursive: true, mode: 0o750 });
     const { events, validBytes, totalBytes } = await readJournalEvents(file);
@@ -104,7 +111,9 @@ export class Journal {
   }
 
   get started(): Extract<JournalEvent, { type: 'job.started' }> | undefined {
-    return this.list.find((e): e is Extract<JournalEvent, { type: 'job.started' }> => e.type === 'job.started');
+    return this.list.find(
+      (e): e is Extract<JournalEvent, { type: 'job.started' }> => e.type === 'job.started',
+    );
   }
 
   get terminal(): JournalEvent | undefined {
@@ -115,7 +124,10 @@ export class Journal {
   stepOutcome(step: JobStep): JournalEvent | undefined {
     for (let i = this.list.length - 1; i >= 0; i--) {
       const e = this.list[i]!;
-      if ((e.type === 'step.succeeded' || e.type === 'step.failed' || e.type === 'step.skipped') && e.step === step) {
+      if (
+        (e.type === 'step.succeeded' || e.type === 'step.failed' || e.type === 'step.skipped') &&
+        e.step === step
+      ) {
         return e;
       }
     }
@@ -142,13 +154,21 @@ export class Journal {
     return full;
   }
 
-  log(level: 'debug' | 'info' | 'warn' | 'error', message: string, step: JobStep | null = null): Promise<JournalEvent> {
+  log(
+    level: 'debug' | 'info' | 'warn' | 'error',
+    message: string,
+    step: JobStep | null = null,
+  ): Promise<JournalEvent> {
     return this.append({ type: 'log', level, step, message });
   }
 }
 
 /** Hängt ein Ereignis ohne offene Journal-Instanz an (z. B. Abschluss durch den Recovery-Lauf). */
-export async function appendToJournal(paths: Paths, jobId: string, event: NewJournalEvent): Promise<void> {
+export async function appendToJournal(
+  paths: Paths,
+  jobId: string,
+  event: NewJournalEvent,
+): Promise<void> {
   const journal = await Journal.open(paths, jobId);
   if (!journal.terminal) await journal.append(event);
 }
@@ -163,7 +183,8 @@ export function summarizeJob(events: readonly JournalEvent[]): JobDetail | null 
 
   const stepState = new Map<JobStep, JobDetail['steps'][number]>();
   const order: JobStep[] = [...JOB_PLAN[kind]];
-  for (const step of order) stepState.set(step, { step, status: 'pending', startedAt: null, finishedAt: null });
+  for (const step of order)
+    stepState.set(step, { step, status: 'pending', startedAt: null, finishedAt: null });
   let currentStep: JobStep | null = null;
 
   for (const e of events) {

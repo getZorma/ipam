@@ -51,10 +51,18 @@ export function jobServiceName(jobId: string): string {
   return `${JOB_SERVICE_PREFIX}${jobId}`;
 }
 
-export async function prepareJob(deps: Deps, request: JobRequest, image: string | null): Promise<string> {
+export async function prepareJob(
+  deps: Deps,
+  request: JobRequest,
+  image: string | null,
+): Promise<string> {
   const now = deps.now();
   const jobId = newJobId(request.kind, now);
-  await acquireLock(deps.paths, { jobId, kind: request.kind, createdAt: now.toISOString(), image }, now);
+  await acquireLock(
+    deps.paths,
+    { jobId, kind: request.kind, createdAt: now.toISOString(), image },
+    now,
+  );
   try {
     await writeJobRequest(deps.paths, jobId, request);
   } catch (error) {
@@ -100,7 +108,13 @@ export async function launchJobService(deps: Deps, jobId: string): Promise<void>
 }
 
 /** Schließt einen Job ab, der nicht gestartet werden konnte bzw. aufgegeben wird. */
-export async function abandonJob(deps: Deps, jobId: string, kind: JobRequest['kind'], request: JobRequest | null, error: string): Promise<void> {
+export async function abandonJob(
+  deps: Deps,
+  jobId: string,
+  kind: JobRequest['kind'],
+  request: JobRequest | null,
+  error: string,
+): Promise<void> {
   const { events } = await readJournalEvents(journalPath(deps.paths, jobId));
   if (!events.some((e) => e.type === 'job.started')) {
     await appendToJournal(deps.paths, jobId, {
@@ -122,7 +136,13 @@ export async function startJob(deps: Deps, request: JobRequest, image: string): 
   try {
     await launchJobService(deps, jobId);
   } catch (error) {
-    await abandonJob(deps, jobId, request.kind, request, `Job konnte nicht gestartet werden: ${errorMessage(error)}`);
+    await abandonJob(
+      deps,
+      jobId,
+      request.kind,
+      request,
+      `Job konnte nicht gestartet werden: ${errorMessage(error)}`,
+    );
   }
   return jobId;
 }
@@ -138,7 +158,10 @@ export async function superviseJob(deps: Deps, jobId: string): Promise<Supervise
   const name = jobServiceName(jobId);
   const exists = await deps.docker.serviceExists(name);
   const task = exists ? await deps.docker.latestTask(name) : null;
-  const finished = !exists || (task !== null && task.exitCode !== null) || (task !== null && ['failed', 'rejected', 'orphaned', 'shutdown'].includes(task.state));
+  const finished =
+    !exists ||
+    (task !== null && task.exitCode !== null) ||
+    (task !== null && ['failed', 'rejected', 'orphaned', 'shutdown'].includes(task.state));
   if (!finished) return 'running';
 
   // Doppelt prüfen: Der Job kann zwischen den Abfragen fertig geworden sein.
@@ -146,14 +169,26 @@ export async function superviseJob(deps: Deps, jobId: string): Promise<Supervise
   if (again.events.some(isTerminalEvent)) return 'terminal';
 
   if (lock.launches >= MAX_LAUNCHES) {
-    await abandonJob(deps, jobId, lock.kind, null, `Job-Container wurde ${lock.launches}× beendet, ohne den Job abzuschließen (${task?.error ?? task?.state ?? 'Dienst fehlt'})`);
+    await abandonJob(
+      deps,
+      jobId,
+      lock.kind,
+      null,
+      `Job-Container wurde ${lock.launches}× beendet, ohne den Job abzuschließen (${task?.error ?? task?.state ?? 'Dienst fehlt'})`,
+    );
     return 'abandoned';
   }
   try {
     await launchJobService(deps, jobId);
     return 'relaunched';
   } catch (error) {
-    await abandonJob(deps, jobId, lock.kind, null, `Neustart des Jobs fehlgeschlagen: ${errorMessage(error)}`);
+    await abandonJob(
+      deps,
+      jobId,
+      lock.kind,
+      null,
+      `Neustart des Jobs fehlgeschlagen: ${errorMessage(error)}`,
+    );
     return 'abandoned';
   }
 }
@@ -165,7 +200,11 @@ export async function superviseJob(deps: Deps, jobId: string): Promise<Supervise
 export async function followJob(
   deps: Deps,
   jobId: string,
-  options: { onEvent?: (event: JournalEvent) => void; pollMs?: number; superviseEveryMs?: number } = {},
+  options: {
+    onEvent?: (event: JournalEvent) => void;
+    pollMs?: number;
+    superviseEveryMs?: number;
+  } = {},
 ): Promise<number> {
   const pollMs = options.pollMs ?? 1000;
   const superviseEvery = options.superviseEveryMs ?? 5000;

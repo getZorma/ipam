@@ -30,7 +30,9 @@ import { verifyManifest } from './trust/verify';
 export const BACKUP_RATE_LIMIT_MS = 5 * 60 * 1000;
 const MAX_JOBS = 50;
 
-export async function rollbackInfo(deps: Deps): Promise<StatusResponse['rollback'] & { previousVersion: string | null }> {
+export async function rollbackInfo(
+  deps: Deps,
+): Promise<StatusResponse['rollback'] & { previousVersion: string | null }> {
   const previous = await readPrevious(deps.paths);
   if (!previous) return { available: false, method: null, previousVersion: null };
   const method = previous.rollbackByImages ? 'images' : 'restore';
@@ -76,12 +78,16 @@ export class UpdaterCore implements UpdaterApi {
 
   private async assertIdle(): Promise<void> {
     const lock = await activeLock(this.deps.paths, this.deps.now());
-    if (lock) throw new UpdaterError('busy', `Es läuft bereits ein Job (${lock.jobId})`, { jobId: lock.jobId });
+    if (lock)
+      throw new UpdaterError('busy', `Es läuft bereits ein Job (${lock.jobId})`, {
+        jobId: lock.jobId,
+      });
   }
 
   async startUpdate(request: StartUpdateRequest): Promise<JobAcceptedResponse> {
     const { deps } = this;
-    if (request.requestedBy.via !== 'web') throw new UpdaterError('invalid_request', 'Nur Web-Auslöser über die API');
+    if (request.requestedBy.via !== 'web')
+      throw new UpdaterError('invalid_request', 'Nur Web-Auslöser über die API');
     const current = await readCurrent(deps.paths);
     if (!current) throw new UpdaterError('invalid_request', 'Keine Installation vorhanden');
     await this.assertIdle();
@@ -134,7 +140,11 @@ export class UpdaterCore implements UpdaterApi {
       const fresh = events.filter((e) => e.seq > since);
       const done = events.some(isTerminalEvent);
       if (fresh.length > 0 || done || this.deps.now().getTime() >= deadline) {
-        return { events: fresh, lastSeq: fresh.at(-1)?.seq ?? Math.min(since, events.at(-1)!.seq), done };
+        return {
+          events: fresh,
+          lastSeq: fresh.at(-1)?.seq ?? Math.min(since, events.at(-1)!.seq),
+          done,
+        };
       }
       await this.deps.sleep(500);
     }
@@ -146,7 +156,8 @@ export class UpdaterCore implements UpdaterApi {
 
   async startBackup(request: StartBackupRequest): Promise<JobAcceptedResponse> {
     const { deps } = this;
-    if (request.requestedBy.via !== 'web') throw new UpdaterError('invalid_request', 'Nur Web-Auslöser über die API');
+    if (request.requestedBy.via !== 'web')
+      throw new UpdaterError('invalid_request', 'Nur Web-Auslöser über die API');
     const current = await readCurrent(deps.paths);
     if (!current) throw new UpdaterError('invalid_request', 'Keine Installation vorhanden');
     await this.assertIdle();
@@ -167,7 +178,8 @@ export class UpdaterCore implements UpdaterApi {
 
   async rollback(request: RollbackRequest): Promise<JobAcceptedResponse> {
     const { deps } = this;
-    if (request.requestedBy.via !== 'web') throw new UpdaterError('invalid_request', 'Nur Web-Auslöser über die API');
+    if (request.requestedBy.via !== 'web')
+      throw new UpdaterError('invalid_request', 'Nur Web-Auslöser über die API');
     const current = await readCurrent(deps.paths);
     if (!current) throw new UpdaterError('rollback_unavailable', 'Keine Installation vorhanden');
     await this.assertIdle();
@@ -179,7 +191,10 @@ export class UpdaterCore implements UpdaterApi {
       throw new UpdaterError('rollback_unavailable', `Vorversion ist ${info.previousVersion}`);
     }
     if (compareVersions(info.previousVersion, current.version) >= 0) {
-      throw new UpdaterError('rollback_unavailable', 'Vorversion ist nicht älter als die installierte Version');
+      throw new UpdaterError(
+        'rollback_unavailable',
+        'Vorversion ist nicht älter als die installierte Version',
+      );
     }
     const jobId = await startJob(
       deps,

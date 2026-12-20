@@ -7,12 +7,24 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { Readable } from 'node:stream';
-import type { HealthReady, MaintenanceState, ReleaseManifest, SchemaMeta } from '@zorma-ipam/updater-contract';
+import type {
+  HealthReady,
+  MaintenanceState,
+  ReleaseManifest,
+  SchemaMeta,
+} from '@zorma-ipam/updater-contract';
 import { DUMP_TRAILER, type DumpTool } from '../backup/backup';
 import { buildConfig, type Config } from '../config';
 import type { Database } from '../db';
 import type { Deps } from '../deps';
-import type { DockerClient, JobServiceSpec, ServiceStatus, StackDeployOptions, SwarmInfo, TaskStatus } from '../docker/client';
+import type {
+  DockerClient,
+  JobServiceSpec,
+  ServiceStatus,
+  StackDeployOptions,
+  SwarmInfo,
+  TaskStatus,
+} from '../docker/client';
 import { installedFromManifest, pathsFor, storeRelease, writeCurrent } from '../state';
 import { rawPublicKeyBase64, type TrustedKey } from '../trust/keys';
 
@@ -27,13 +39,17 @@ export function images(tag: string): ReleaseManifest['images'] {
   };
 }
 
-export function manifestFor(version: string, overrides: Partial<ReleaseManifest> = {}, imageTag = version.replace(/\D/g, '').slice(-1) || '0'): ReleaseManifest {
+export function manifestFor(
+  version: string,
+  overrides: Partial<ReleaseManifest> = {},
+  imageTag = version.replace(/\D/g, '').slice(-1) || '0',
+): ReleaseManifest {
   return {
     schema: 1,
     version,
     channel: version.includes('-beta') ? 'beta' : 'stable',
     publishedAt: '2026-12-01T10:00:00.000Z',
-    images: images(String((Number(imageTag) % 10) || 1)),
+    images: images(String(Number(imageTag) % 10 || 1)),
     minUpgradeFrom: '1.0.0',
     minDockerVersion: '24.0.0',
     db: { schemaVersion: 2, reversible: true, contract: false },
@@ -50,14 +66,20 @@ export interface SigningKey {
 
 export function signingKey(id = 'test-primary', validUntil?: string): SigningKey {
   const { privateKey, publicKey } = generateKeyPairSync('ed25519');
-  return { privateKey, trusted: { id, key: rawPublicKeyBase64(publicKey), ...(validUntil ? { validUntil } : {}) } };
+  return {
+    privateKey,
+    trusted: { id, key: rawPublicKeyBase64(publicKey), ...(validUntil ? { validUntil } : {}) },
+  };
 }
 
 export function signRaw(raw: string, key: SigningKey): string {
   return sign(null, Buffer.from(raw, 'utf8'), key.privateKey).toString('base64');
 }
 
-export function signedManifest(manifest: ReleaseManifest, key: SigningKey): { raw: string; signature: string } {
+export function signedManifest(
+  manifest: ReleaseManifest,
+  key: SigningKey,
+): { raw: string; signature: string } {
   const raw = `${JSON.stringify(manifest, null, 2)}\n`;
   return { raw, signature: signRaw(raw, key) };
 }
@@ -122,7 +144,9 @@ export class FakeDocker implements DockerClient {
       : '';
     this.services.set(spec.name, {
       spec,
-      task: isMigrate ? { state: exit === 0 ? 'complete' : 'failed', exitCode: exit, error: null } : { state: 'running', exitCode: null, error: null },
+      task: isMigrate
+        ? { state: exit === 0 ? 'complete' : 'failed', exitCode: exit, error: null }
+        : { state: 'running', exitCode: null, error: null },
       logs,
     });
   }
@@ -140,7 +164,9 @@ export class FakeDocker implements DockerClient {
     return this.services.get(name)?.logs ?? '';
   }
   async listServices(filter: { label?: string; namePrefix?: string }) {
-    return [...this.services.keys()].filter((n) => !filter.namePrefix || n.startsWith(filter.namePrefix));
+    return [...this.services.keys()].filter(
+      (n) => !filter.namePrefix || n.startsWith(filter.namePrefix),
+    );
   }
   async stackDeploy(options: StackDeployOptions) {
     this.record('stackDeploy', options);
@@ -182,7 +208,12 @@ export class FakeDocker implements DockerClient {
 export class FakeDbState {
   maintenance: MaintenanceState | null = null;
   maintenanceHistory: boolean[] = [];
-  schemaMeta: SchemaMeta | null = { schemaVersion: 2, tag: null, minAppVersion: '0.1.0', migratedAt: '2026-12-01T00:00:00.000Z' };
+  schemaMeta: SchemaMeta | null = {
+    schemaVersion: 2,
+    tag: null,
+    minAppVersion: '0.1.0',
+    migratedAt: '2026-12-01T00:00:00.000Z',
+  };
   pingFails = false;
   purged: number[] = [];
   /** Aktueller „Inhalt“ der Datenbank – Dump/Restore spielen damit. */
@@ -250,7 +281,13 @@ export interface TestEnv {
   cleanup: () => Promise<void>;
 }
 
-export async function createTestEnv(options: { config?: Record<string, string>; docker?: FakeDockerOptions; attached?: string[] } = {}): Promise<TestEnv> {
+export async function createTestEnv(
+  options: {
+    config?: Record<string, string>;
+    docker?: FakeDockerOptions;
+    attached?: string[];
+  } = {},
+): Promise<TestEnv> {
   const home = await mkdtemp(path.join(os.tmpdir(), 'ipamctl-test-'));
   const config: Config = buildConfig(home, { IPAM_MIN_FREE_BYTES: '0', ...options.config }, {});
   const docker = new FakeDocker(options.docker);
@@ -308,9 +345,19 @@ export async function createTestEnv(options: { config?: Record<string, string>; 
 }
 
 /** Simuliert eine bestehende Installation (current.json + releases/<version>/). */
-export async function installRelease(env: TestEnv, manifest: ReleaseManifest): Promise<{ raw: string; signature: string }> {
+export async function installRelease(
+  env: TestEnv,
+  manifest: ReleaseManifest,
+): Promise<{ raw: string; signature: string }> {
   const signed = signedManifest(manifest, env.key);
-  await storeRelease(env.deps.paths, manifest.version, { manifestRaw: signed.raw, signature: signed.signature, stackYaml: 'services: {}\n' });
-  await writeCurrent(env.deps.paths, installedFromManifest(manifest, signed.raw, 'stable', new Date('2026-12-01T00:00:00Z')));
+  await storeRelease(env.deps.paths, manifest.version, {
+    manifestRaw: signed.raw,
+    signature: signed.signature,
+    stackYaml: 'services: {}\n',
+  });
+  await writeCurrent(
+    env.deps.paths,
+    installedFromManifest(manifest, signed.raw, 'stable', new Date('2026-12-01T00:00:00Z')),
+  );
   return signed;
 }

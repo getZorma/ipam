@@ -56,7 +56,17 @@ const AGE = `age1${'q'.repeat(58)}`;
 
 describe('createBackup', () => {
   it('schreibt zstd-Dump, Prüfsumme und Metadaten', async () => {
-    const meta = await createBackup({ dir, kind: 'pre_update', tool, appVersion: '1.2.0', schemaVersion: 2, fromVersion: '1.2.0', toVersion: '1.3.0', jobId: 'upd-20261219T101500Z-ab12cd', now });
+    const meta = await createBackup({
+      dir,
+      kind: 'pre_update',
+      tool,
+      appVersion: '1.2.0',
+      schemaVersion: 2,
+      fromVersion: '1.2.0',
+      toVersion: '1.3.0',
+      jobId: 'upd-20261219T101500Z-ab12cd',
+      now,
+    });
     expect(meta).toMatchObject({
       file: 'pre-update-1.2.0-1.3.0-20261219T101500Z.sql.zst',
       kind: 'pre_update',
@@ -65,16 +75,23 @@ describe('createBackup', () => {
       schemaVersion: 2,
     });
     const files = (await readdir(dir)).sort();
-    expect(files).toEqual(['pre-update-1.2.0-1.3.0-20261219T101500Z.meta.json', 'pre-update-1.2.0-1.3.0-20261219T101500Z.sql.zst']);
+    expect(files).toEqual([
+      'pre-update-1.2.0-1.3.0-20261219T101500Z.meta.json',
+      'pre-update-1.2.0-1.3.0-20261219T101500Z.sql.zst',
+    ]);
     const sql = zlib.zstdDecompressSync(await readFile(path.join(dir, meta.file))).toString('utf8');
     expect(sql).toContain('INSERT INTO t VALUES (1)');
-    expect(JSON.parse(await readFile(path.join(dir, metaFileFor(meta.file)), 'utf8'))).toEqual(meta);
+    expect(JSON.parse(await readFile(path.join(dir, metaFileFor(meta.file)), 'utf8'))).toEqual(
+      meta,
+    );
     await expect(verifyBackup(dir, meta)).resolves.toBeUndefined();
   });
 
   it('verwirft unvollständige Dumps (ohne Abschlusszeile) und hinterlässt keine Datei', async () => {
     tool.truncate = true;
-    await expect(createBackup({ dir, kind: 'manual', tool, appVersion: '1.2.0', schemaVersion: 2, now })).rejects.toThrow(/unvollständig/);
+    await expect(
+      createBackup({ dir, kind: 'manual', tool, appVersion: '1.2.0', schemaVersion: 2, now }),
+    ).rejects.toThrow(/unvollständig/);
     expect(await readdir(dir)).toEqual([]);
   });
 
@@ -84,28 +101,70 @@ describe('createBackup', () => {
       setTimeout(() => stream.destroy(new Error('mariadb-dump Exit 2')), 5);
       return { stream, done: Promise.reject(new Error('mariadb-dump Exit 2')) };
     };
-    await expect(createBackup({ dir, kind: 'manual', tool, appVersion: '1.2.0', schemaVersion: 2, now })).rejects.toThrow();
+    await expect(
+      createBackup({ dir, kind: 'manual', tool, appVersion: '1.2.0', schemaVersion: 2, now }),
+    ).rejects.toThrow();
     expect(await readdir(dir)).toEqual([]);
   });
 
   it('verschlüsselt geplante/manuelle Backups mit age, Pre-Update-Backups nicht', async () => {
     const enc = new XorEncryptor();
-    const manual = await createBackup({ dir, kind: 'manual', tool, appVersion: '1.2.0', schemaVersion: 2, ageRecipients: [AGE], encryptor: enc, now });
+    const manual = await createBackup({
+      dir,
+      kind: 'manual',
+      tool,
+      appVersion: '1.2.0',
+      schemaVersion: 2,
+      ageRecipients: [AGE],
+      encryptor: enc,
+      now,
+    });
     expect(manual.file).toMatch(/\.sql\.zst\.age$/);
     expect(manual.encrypted).toBe(true);
     expect(enc.recipients).toEqual([AGE]);
-    const pre = await createBackup({ dir, kind: 'pre_update', tool, appVersion: '1.2.0', schemaVersion: 2, ageRecipients: [AGE], encryptor: enc, now });
+    const pre = await createBackup({
+      dir,
+      kind: 'pre_update',
+      tool,
+      appVersion: '1.2.0',
+      schemaVersion: 2,
+      ageRecipients: [AGE],
+      encryptor: enc,
+      now,
+    });
     expect(pre.encrypted).toBe(false);
 
     // Restore eines verschlüsselten Backups braucht die Schlüsseldatei.
-    await expect(restoreBackup({ dir, meta: manual, tool, encryptor: enc })).rejects.toThrow(/identity/);
-    await restoreBackup({ dir, meta: manual, tool, encryptor: enc, identityFile: '/run/secrets/age' });
+    await expect(restoreBackup({ dir, meta: manual, tool, encryptor: enc })).rejects.toThrow(
+      /identity/,
+    );
+    await restoreBackup({
+      dir,
+      meta: manual,
+      tool,
+      encryptor: enc,
+      identityFile: '/run/secrets/age',
+    });
     expect(tool.restores.at(-1)).toContain('INSERT INTO t VALUES (1)');
   });
 
   it('vergibt eindeutige Namen bei mehreren Backups in derselben Sekunde', async () => {
-    const a = await createBackup({ dir, kind: 'manual', tool, appVersion: '1.2.0', schemaVersion: 2, now });
-    const b = await createBackup({ dir, kind: 'manual', tool, appVersion: '1.2.0', schemaVersion: 2, now });
+    const a = await createBackup({
+      dir,
+      kind: 'manual',
+      tool,
+      appVersion: '1.2.0',
+      schemaVersion: 2,
+      now,
+    });
+    const b = await createBackup({
+      dir,
+      kind: 'manual',
+      tool,
+      appVersion: '1.2.0',
+      schemaVersion: 2,
+      now,
+    });
     expect(a.file).not.toBe(b.file);
     expect(await listBackups(dir)).toHaveLength(2);
   });
@@ -113,7 +172,14 @@ describe('createBackup', () => {
 
 describe('restoreBackup', () => {
   it('prüft die Prüfsumme vor dem Einspielen', async () => {
-    const meta = await createBackup({ dir, kind: 'manual', tool, appVersion: '1.2.0', schemaVersion: 2, now });
+    const meta = await createBackup({
+      dir,
+      kind: 'manual',
+      tool,
+      appVersion: '1.2.0',
+      schemaVersion: 2,
+      now,
+    });
     const file = path.join(dir, meta.file);
     const bytes = await readFile(file);
     bytes[bytes.length - 1] ^= 0xff;
@@ -144,9 +210,18 @@ describe('Aufbewahrung', () => {
     const metas: BackupMeta[] = [];
     for (let d = 1; d <= 30; d++) {
       const day = String(d).padStart(2, '0');
-      metas.push(meta('scheduled', `2026-11-${day}T02:00:00.000Z`), meta('scheduled', `2026-11-${day}T14:00:00.000Z`, 1));
+      metas.push(
+        meta('scheduled', `2026-11-${day}T02:00:00.000Z`),
+        meta('scheduled', `2026-11-${day}T14:00:00.000Z`, 1),
+      );
     }
-    const doomed = selectForDeletion(metas, { daily: 7, weekly: 4, manual: 10, preUpdate: 5, safety: 3 });
+    const doomed = selectForDeletion(metas, {
+      daily: 7,
+      weekly: 4,
+      manual: 10,
+      preUpdate: 5,
+      safety: 3,
+    });
     const kept = metas.filter((m) => !doomed.includes(m));
     // 7 Tage (je das 14-Uhr-Backup) + bis zu 4 Wochen-Backups, teils identisch mit den Tagen.
     expect(kept.length).toBeGreaterThanOrEqual(7);
@@ -156,9 +231,15 @@ describe('Aufbewahrung', () => {
   });
 
   it('schützt Pre-Update-Backups, die ein Rollback braucht', () => {
-    const metas = Array.from({ length: 8 }, (_, i) => meta('pre_update', `2026-11-${String(i + 1).padStart(2, '0')}T02:00:00.000Z`));
+    const metas = Array.from({ length: 8 }, (_, i) =>
+      meta('pre_update', `2026-11-${String(i + 1).padStart(2, '0')}T02:00:00.000Z`),
+    );
     const oldest = metas[0]!.file;
-    const doomed = selectForDeletion(metas, { daily: 0, weekly: 0, manual: 10, preUpdate: 5, safety: 3 }, new Set([oldest]));
+    const doomed = selectForDeletion(
+      metas,
+      { daily: 0, weekly: 0, manual: 10, preUpdate: 5, safety: 3 },
+      new Set([oldest]),
+    );
     expect(doomed.map((m) => m.file)).not.toContain(oldest);
     expect(doomed).toHaveLength(2);
   });
@@ -166,7 +247,10 @@ describe('Aufbewahrung', () => {
 
 describe('withBackupLock', () => {
   it('serialisiert und lässt denselben Besitzer nach einem Absturz übernehmen', async () => {
-    await writeFile(path.join(dir, '.backup.lock'), JSON.stringify({ owner: 'upd-1', at: now.toISOString() }));
+    await writeFile(
+      path.join(dir, '.backup.lock'),
+      JSON.stringify({ owner: 'upd-1', at: now.toISOString() }),
+    );
     await expect(withBackupLock(dir, 'upd-1', async () => 'ok')).resolves.toBe('ok');
     expect(await readdir(dir)).toEqual([]);
   });

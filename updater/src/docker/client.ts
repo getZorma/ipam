@@ -128,7 +128,10 @@ export function jobServiceArgs(spec: JobServiceSpec): string[] {
   }
   for (const m of spec.mounts) {
     assert(SAFE_PATH.test(m.source) && SAFE_PATH.test(m.target), `Mount ${m.source}:${m.target}`);
-    args.push('--mount', `type=bind,source=${m.source},target=${m.target}${m.readonly ? ',readonly' : ''}`);
+    args.push(
+      '--mount',
+      `type=bind,source=${m.source},target=${m.target}${m.readonly ? ',readonly' : ''}`,
+    );
   }
   for (const s of spec.secrets) {
     assert(NAME.test(s.source) && NAME.test(s.target), `Secret ${s.source}`);
@@ -183,7 +186,15 @@ export class CliDockerClient implements DockerClient {
     const env = options.env ?? process.env;
     // Nur, was die CLI braucht – keine Konfigurations- oder Secret-Variablen durchreichen.
     this.baseEnv = Object.fromEntries(
-      ['PATH', 'HOME', 'DOCKER_HOST', 'DOCKER_CONFIG', 'DOCKER_CONTEXT', 'DOCKER_TLS_VERIFY', 'DOCKER_CERT_PATH']
+      [
+        'PATH',
+        'HOME',
+        'DOCKER_HOST',
+        'DOCKER_CONFIG',
+        'DOCKER_CONTEXT',
+        'DOCKER_TLS_VERIFY',
+        'DOCKER_CERT_PATH',
+      ]
         .filter((k) => env[k] !== undefined)
         .map((k) => [k, env[k]!]),
     );
@@ -207,7 +218,10 @@ export class CliDockerClient implements DockerClient {
   async swarmInfo(): Promise<SwarmInfo> {
     const out = (await this.run(['info', '--format', '{{json .Swarm}}'])).stdout;
     const swarm = JSON.parse(out) as { LocalNodeState?: string; ControlAvailable?: boolean };
-    return { localNodeState: swarm.LocalNodeState ?? 'inactive', controlAvailable: swarm.ControlAvailable === true };
+    return {
+      localNodeState: swarm.LocalNodeState ?? 'inactive',
+      controlAvailable: swarm.ControlAvailable === true,
+    };
   }
 
   async pullImage(ref: string): Promise<void> {
@@ -219,7 +233,10 @@ export class CliDockerClient implements DockerClient {
   }
 
   async networkExists(name: string): Promise<boolean> {
-    return (await this.tryRun(['network', 'inspect', '--format', '{{.Name}}', assertName(name)])).code === 0;
+    return (
+      (await this.tryRun(['network', 'inspect', '--format', '{{.Name}}', assertName(name)]))
+        .code === 0
+    );
   }
 
   async createJobService(spec: JobServiceSpec): Promise<void> {
@@ -227,7 +244,10 @@ export class CliDockerClient implements DockerClient {
   }
 
   async serviceExists(name: string): Promise<boolean> {
-    return (await this.tryRun(['service', 'inspect', '--format', '{{.ID}}', assertName(name)])).code === 0;
+    return (
+      (await this.tryRun(['service', 'inspect', '--format', '{{.ID}}', assertName(name)])).code ===
+      0
+    );
   }
 
   async removeService(name: string): Promise<void> {
@@ -235,9 +255,19 @@ export class CliDockerClient implements DockerClient {
   }
 
   async latestTask(name: string): Promise<TaskStatus | null> {
-    const ps = await this.tryRun(['service', 'ps', '--no-trunc', '--format', '{{.ID}}', assertName(name)]);
+    const ps = await this.tryRun([
+      'service',
+      'ps',
+      '--no-trunc',
+      '--format',
+      '{{.ID}}',
+      assertName(name),
+    ]);
     if (ps.code !== 0) return null;
-    const ids = ps.stdout.split('\n').map((l) => l.trim()).filter(Boolean);
+    const ids = ps.stdout
+      .split('\n')
+      .map((l) => l.trim())
+      .filter(Boolean);
     if (ids.length === 0) return null;
     const inspect = await this.run(['inspect', '--format', '{{json .Status}}', ...ids]);
     const statuses = inspect.stdout
@@ -254,7 +284,9 @@ export class CliDockerClient implements DockerClient {
       )
       .sort((a, b) => (b.Timestamp ?? '').localeCompare(a.Timestamp ?? ''));
     const s = statuses[0]!;
-    const terminal = ['complete', 'failed', 'shutdown', 'rejected', 'orphaned', 'remove'].includes(s.State ?? '');
+    const terminal = ['complete', 'failed', 'shutdown', 'rejected', 'orphaned', 'remove'].includes(
+      s.State ?? '',
+    );
     return {
       state: s.State ?? 'unknown',
       exitCode: terminal ? (s.ContainerStatus?.ExitCode ?? null) : null,
@@ -295,7 +327,10 @@ export class CliDockerClient implements DockerClient {
       '{{.Name}}',
     ]);
     if (ls.code !== 0) return [];
-    const names = ls.stdout.split('\n').map((l) => l.trim()).filter(Boolean);
+    const names = ls.stdout
+      .split('\n')
+      .map((l) => l.trim())
+      .filter(Boolean);
     const result: ServiceStatus[] = [];
     for (const name of names) {
       const inspect = JSON.parse(
@@ -340,9 +375,17 @@ export class CliDockerClient implements DockerClient {
       '--format',
       '{{.ID}}',
     ]);
-    const id = ps.stdout.split('\n').map((l) => l.trim()).find(Boolean);
+    const id = ps.stdout
+      .split('\n')
+      .map((l) => l.trim())
+      .find(Boolean);
     if (!id) return 'starting';
-    const out = await this.tryRun(['inspect', '--format', '{{if .State.Health}}{{.State.Health.Status}}{{end}}', id]);
+    const out = await this.tryRun([
+      'inspect',
+      '--format',
+      '{{if .State.Health}}{{.State.Health.Status}}{{end}}',
+      id,
+    ]);
     const status = out.stdout.trim();
     if (status === 'healthy' || status === 'unhealthy' || status === 'starting') return status;
     return null;

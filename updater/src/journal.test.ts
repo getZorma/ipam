@@ -24,7 +24,13 @@ afterEach(async () => {
 describe('Journal', () => {
   it('schreibt gültige JSONL-Zeilen mit fortlaufender seq', async () => {
     const j = await Journal.open(paths, JOB);
-    await j.append({ type: 'job.started', kind: 'update', fromVersion: '1.2.0', toVersion: '1.3.0', requestedBy });
+    await j.append({
+      type: 'job.started',
+      kind: 'update',
+      fromVersion: '1.2.0',
+      toVersion: '1.3.0',
+      requestedBy,
+    });
     await j.append({ type: 'step.started', step: 'preflight' });
     await j.append({ type: 'step.succeeded', step: 'preflight' });
     const lines = (await readFile(j.file, 'utf8')).trim().split('\n');
@@ -34,7 +40,13 @@ describe('Journal', () => {
 
   it('setzt nach einem Neustart die Zählung fort und verwirft eine abgebrochene Zeile', async () => {
     const j = await Journal.open(paths, JOB);
-    await j.append({ type: 'job.started', kind: 'update', fromVersion: '1.2.0', toVersion: '1.3.0', requestedBy });
+    await j.append({
+      type: 'job.started',
+      kind: 'update',
+      fromVersion: '1.2.0',
+      toVersion: '1.3.0',
+      requestedBy,
+    });
     await j.append({ type: 'step.started', step: 'preflight' });
     await appendFile(j.file, '{"seq":3,"ts":"2026-12-19T10:1'); // Absturz mitten im Schreiben
 
@@ -49,7 +61,13 @@ describe('Journal', () => {
 
   it('nimmt nach dem Abschluss keine Ereignisse mehr an', async () => {
     const j = await Journal.open(paths, JOB);
-    await j.append({ type: 'job.started', kind: 'backup', fromVersion: null, toVersion: null, requestedBy });
+    await j.append({
+      type: 'job.started',
+      kind: 'backup',
+      fromVersion: null,
+      toVersion: null,
+      requestedBy,
+    });
     await j.append({ type: 'job.succeeded' });
     await expect(j.log('info', 'zu spät')).rejects.toThrow();
   });
@@ -57,10 +75,20 @@ describe('Journal', () => {
   it('schreibt nie Secrets ins Journal', async () => {
     registerSecret('S3cr3t-DB-Passw0rd');
     const j = await Journal.open(paths, JOB);
-    await j.append({ type: 'job.started', kind: 'update', fromVersion: null, toVersion: null, requestedBy });
+    await j.append({
+      type: 'job.started',
+      kind: 'update',
+      fromVersion: null,
+      toVersion: null,
+      requestedBy,
+    });
     await j.log('error', 'mysql://ipam_migrate:S3cr3t-DB-Passw0rd@mariadb/ipam abgelehnt');
     await j.log('error', 'password=hunter22 token: abc123def');
-    await j.append({ type: 'step.failed', step: 'migrate', error: 'Access denied using S3cr3t-DB-Passw0rd' });
+    await j.append({
+      type: 'step.failed',
+      step: 'migrate',
+      error: 'Access denied using S3cr3t-DB-Passw0rd',
+    });
     const text = await readFile(j.file, 'utf8');
     expect(text).not.toContain('S3cr3t-DB-Passw0rd');
     expect(text).not.toContain('hunter22');
@@ -75,7 +103,13 @@ describe('Journal', () => {
 describe('summarizeJob', () => {
   it('leitet Status, Schritte und aktuellen Schritt ab', async () => {
     const j = await Journal.open(paths, JOB);
-    await j.append({ type: 'job.started', kind: 'update', fromVersion: '1.2.0', toVersion: '1.3.0', requestedBy });
+    await j.append({
+      type: 'job.started',
+      kind: 'update',
+      fromVersion: '1.2.0',
+      toVersion: '1.3.0',
+      requestedBy,
+    });
     await j.append({ type: 'step.started', step: 'preflight' });
     await j.append({ type: 'step.succeeded', step: 'preflight' });
     await j.append({ type: 'step.started', step: 'pull_images' });
@@ -104,7 +138,13 @@ describe('summarizeJob', () => {
 
   it('nimmt Schritte des Fehlerpfads in die Liste auf', async () => {
     const j = await Journal.open(paths, JOB);
-    await j.append({ type: 'job.started', kind: 'update', fromVersion: '1.2.0', toVersion: '1.3.0', requestedBy });
+    await j.append({
+      type: 'job.started',
+      kind: 'update',
+      fromVersion: '1.2.0',
+      toVersion: '1.3.0',
+      requestedBy,
+    });
     await j.append({ type: 'step.started', step: 'restore_db' });
     await j.append({ type: 'step.succeeded', step: 'restore_db' });
     await j.append({ type: 'job.rolled_back', method: 'restore', error: 'migrate kaputt' });
@@ -114,9 +154,19 @@ describe('summarizeJob', () => {
   });
 
   it('listet Jobs neueste zuerst', async () => {
-    for (const id of ['bak-20261219T090000Z-aaaaaa', 'upd-20261219T101500Z-ab12cd', 'rbk-20261218T101500Z-zzzzzz']) {
+    for (const id of [
+      'bak-20261219T090000Z-aaaaaa',
+      'upd-20261219T101500Z-ab12cd',
+      'rbk-20261218T101500Z-zzzzzz',
+    ]) {
       const j = await Journal.open(paths, id);
-      await j.append({ type: 'job.started', kind: 'backup', fromVersion: null, toVersion: null, requestedBy });
+      await j.append({
+        type: 'job.started',
+        kind: 'backup',
+        fromVersion: null,
+        toVersion: null,
+        requestedBy,
+      });
     }
     expect(await listJobIds(paths)).toEqual([
       'upd-20261219T101500Z-ab12cd',

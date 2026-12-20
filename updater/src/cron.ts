@@ -26,7 +26,8 @@ function parseField(field: string, min: number, max: number): Set<number> {
       lo = a;
       hi = b ?? (m[2] ? max : a);
     }
-    if (lo < min || hi > max || lo > hi) throw new Error(`Cron-Wert außerhalb des Bereichs: ${field}`);
+    if (lo < min || hi > max || lo > hi)
+      throw new Error(`Cron-Wert außerhalb des Bereichs: ${field}`);
     for (let v = lo; v <= hi; v += step) out.add(v);
   }
   return out;

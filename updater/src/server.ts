@@ -104,8 +104,15 @@ function send(res: ServerResponse, status: number, body: unknown): void {
   res.end(text);
 }
 
-function sendError(res: ServerResponse, code: UpdaterErrorCode, message: string, jobId?: string): void {
-  send(res, UPDATER_ERROR_STATUS[code], { error: { code, message: redact(message), ...(jobId ? { jobId } : {}) } });
+function sendError(
+  res: ServerResponse,
+  code: UpdaterErrorCode,
+  message: string,
+  jobId?: string,
+): void {
+  send(res, UPDATER_ERROR_STATUS[code], {
+    error: { code, message: redact(message), ...(jobId ? { jobId } : {}) },
+  });
 }
 
 async function readBody(req: IncomingMessage): Promise<Buffer | null> {
@@ -129,7 +136,10 @@ function parseJson<S extends z.ZodType>(body: Buffer, schema: S): z.infer<S> {
   const parsed = schema.safeParse(json);
   if (!parsed.success) {
     const issue = parsed.error.issues[0];
-    throw new UpdaterError('invalid_request', `Ungültige Anfrage: ${issue?.path.join('.') ?? ''} ${issue?.message ?? ''}`.trim());
+    throw new UpdaterError(
+      'invalid_request',
+      `Ungültige Anfrage: ${issue?.path.join('.') ?? ''} ${issue?.message ?? ''}`.trim(),
+    );
   }
   return parsed.data;
 }
@@ -138,7 +148,8 @@ export function createRequestHandler(options: ServerOptions) {
   const nonces = options.nonces ?? new NonceCache();
   const now = options.now ?? (() => new Date());
   const log = options.log ?? (() => {});
-  if (options.secret.length < 32) throw new Error('Updater-Token muss mindestens 32 Zeichen lang sein');
+  if (options.secret.length < 32)
+    throw new Error('Updater-Token muss mindestens 32 Zeichen lang sein');
 
   return async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
     const method = (req.method ?? 'GET').toUpperCase();
@@ -156,11 +167,20 @@ export function createRequestHandler(options: ServerOptions) {
 
       const headers: Record<string, string | undefined> = {};
       for (const [k, v] of Object.entries(req.headers)) headers[k] = Array.isArray(v) ? v[0] : v;
-      const verified = verifyRequest(options.secret, { method, path: rawPath, body }, headers, { now: now() });
+      const verified = verifyRequest(options.secret, { method, path: rawPath, body }, headers, {
+        now: now(),
+      });
       if (!verified.ok) {
-        const code: UpdaterErrorCode = verified.reason === 'timestamp_skew' ? 'timestamp_skew' : 'unauthorized';
+        const code: UpdaterErrorCode =
+          verified.reason === 'timestamp_skew' ? 'timestamp_skew' : 'unauthorized';
         log(`401 ${method} ${rawPath.split('?')[0]} (${verified.reason})`);
-        sendError(res, code, verified.reason === 'timestamp_skew' ? 'Zeitstempel außerhalb des Fensters' : 'Signatur ungültig');
+        sendError(
+          res,
+          code,
+          verified.reason === 'timestamp_skew'
+            ? 'Zeitstempel außerhalb des Fensters'
+            : 'Signatur ungültig',
+        );
         return;
       }
       if (!/^[A-Za-z0-9_-]{16,128}$/.test(verified.nonce)) {
@@ -188,7 +208,8 @@ export function createRequestHandler(options: ServerOptions) {
       if (route.name !== 'jobEvents' && queryKeys.length > 0) {
         throw new UpdaterError('invalid_request', 'Query-Parameter sind hier nicht erlaubt');
       }
-      if (method === 'GET' && body.length > 0) throw new UpdaterError('invalid_request', 'GET ohne Körper');
+      if (method === 'GET' && body.length > 0)
+        throw new UpdaterError('invalid_request', 'GET ohne Körper');
 
       log(`${method} ${url.pathname}`);
       switch (route.name) {
@@ -202,7 +223,10 @@ export function createRequestHandler(options: ServerOptions) {
           send(res, 200, await options.api.getJob(route.jobId!));
           return;
         case 'jobEvents': {
-          if (queryKeys.some((k) => k !== 'since' && k !== 'wait') || new Set(queryKeys).size !== queryKeys.length) {
+          if (
+            queryKeys.some((k) => k !== 'since' && k !== 'wait') ||
+            new Set(queryKeys).size !== queryKeys.length
+          ) {
             throw new UpdaterError('invalid_request', 'Nur since und wait sind erlaubt');
           }
           const query = jobEventsQuerySchema.safeParse(Object.fromEntries(url.searchParams));

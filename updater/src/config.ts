@@ -159,8 +159,16 @@ export function buildConfig(
     appReplicas: int(get('APP_REPLICAS'), 1, 'APP_REPLICAS', 1),
     backup: {
       cron: get(IPAMCTL_ENV.backupCron) ?? '0 2 * * *',
-      retentionDaily: int(get(IPAMCTL_ENV.backupRetentionDaily), 14, IPAMCTL_ENV.backupRetentionDaily),
-      retentionWeekly: int(get(IPAMCTL_ENV.backupRetentionWeekly), 8, IPAMCTL_ENV.backupRetentionWeekly),
+      retentionDaily: int(
+        get(IPAMCTL_ENV.backupRetentionDaily),
+        14,
+        IPAMCTL_ENV.backupRetentionDaily,
+      ),
+      retentionWeekly: int(
+        get(IPAMCTL_ENV.backupRetentionWeekly),
+        8,
+        IPAMCTL_ENV.backupRetentionWeekly,
+      ),
       ageRecipients,
     },
     auditRetentionDays: int(get('AUDIT_RETENTION_DAYS'), 0, 'AUDIT_RETENTION_DAYS'),

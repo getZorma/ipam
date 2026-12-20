@@ -15,5 +15,10 @@ export const fetchHealth: HealthProbe = async (url) => {
 };
 
 export function isReadyFor(health: HealthReady | null, version: string): boolean {
-  return health !== null && health.status === 'ok' && health.schemaCompatible && health.version === version;
+  return (
+    health !== null &&
+    health.status === 'ok' &&
+    health.schemaCompatible &&
+    health.version === version
+  );
 }

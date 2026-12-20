@@ -4,7 +4,11 @@ import { mkdir, open, readFile, rename, rm, stat } from 'node:fs/promises';
 import path from 'node:path';
 import type { z } from 'zod';
 
-export async function writeFileAtomic(file: string, data: string | Uint8Array, mode = 0o640): Promise<void> {
+export async function writeFileAtomic(
+  file: string,
+  data: string | Uint8Array,
+  mode = 0o640,
+): Promise<void> {
   await mkdir(path.dirname(file), { recursive: true });
   const tmp = `${file}.${randomBytes(4).toString('hex')}.tmp`;
   const handle = await open(tmp, 'w', mode);
@@ -26,7 +30,10 @@ export async function writeJsonAtomic(file: string, value: unknown, mode = 0o640
   await writeFileAtomic(file, `${JSON.stringify(value, null, 2)}\n`, mode);
 }
 
-export async function readJsonFile<S extends z.ZodType>(file: string, schema: S): Promise<z.infer<S> | null> {
+export async function readJsonFile<S extends z.ZodType>(
+  file: string,
+  schema: S,
+): Promise<z.infer<S> | null> {
   let text: string;
   try {
     text = await readFile(file, 'utf8');
@@ -48,5 +55,8 @@ export async function pathExists(file: string): Promise<boolean> {
 
 /** Zeitstempel im Format `20261219T101500Z` (Job-IDs, Backup-Namen). */
 export function compactTimestamp(date: Date): string {
-  return date.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
+  return date
+    .toISOString()
+    .replace(/[-:]/g, '')
+    .replace(/\.\d{3}Z$/, 'Z');
 }

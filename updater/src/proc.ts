@@ -18,13 +18,21 @@ export interface RunOptions {
   cwd?: string;
 }
 
-export type CommandRunner = (command: string, args: readonly string[], options?: RunOptions) => Promise<RunResult>;
+export type CommandRunner = (
+  command: string,
+  args: readonly string[],
+  options?: RunOptions,
+) => Promise<RunResult>;
 
 export class CommandError extends Error {
   readonly result: RunResult;
   constructor(command: string, args: readonly string[], result: RunResult) {
     const tail = (result.stderr || result.stdout).trim().split('\n').slice(-5).join(' | ');
-    super(redact(`${command} ${args.slice(0, 3).join(' ')} … fehlgeschlagen (Exit ${result.code}): ${tail}`));
+    super(
+      redact(
+        `${command} ${args.slice(0, 3).join(' ')} … fehlgeschlagen (Exit ${result.code}): ${tail}`,
+      ),
+    );
     this.name = 'CommandError';
     this.result = result;
   }
