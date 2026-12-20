@@ -223,7 +223,9 @@ export async function api(
   if (subject.bearer) headers.set('authorization', `Bearer ${subject.bearer}`);
 
   let body: BodyInit | undefined;
-  if (options.form) {
+  if (method === 'GET') {
+    // GET hat keinen Body – Aufrufer dürfen für alle Methoden dieselben Optionen übergeben.
+  } else if (options.form) {
     body = options.form;
   } else if (options.body !== undefined) {
     body = typeof options.body === 'string' ? options.body : JSON.stringify(options.body);
@@ -277,3 +279,20 @@ export const actionCode = (result: ActionResult<unknown>): string =>
   result.ok ? 'ok' : result.error.code;
 export const actionStatus = (result: ActionResult<unknown>): number =>
   result.ok ? 200 : result.error.status;
+
+// --- Re-Authentifizierung ---------------------------------------------------------------
+
+/** Setzt den Zeitpunkt der letzten Authentifizierung der Session um `minutes` zurück. */
+export async function ageReauth(subject: Subject, minutes: number): Promise<void> {
+  if (!subject.sessionId) throw new Error('ageReauth: Subjekt ohne Session');
+  const { getDb } = await import('@/server/db/client');
+  const { sql } = await import('drizzle-orm');
+  await getDb().execute(
+    sql`UPDATE sessions SET reauth_at = UTC_TIMESTAMP(3) - INTERVAL ${minutes} MINUTE WHERE id = ${subject.sessionId}`,
+  );
+}
+
+/** Als hätte sich der Benutzer gerade erneut ausgewiesen. */
+export async function refreshReauth(subject: Subject): Promise<void> {
+  await ageReauth(subject, 0);
+}
