@@ -115,6 +115,16 @@ function normalizeEmail(value: unknown): string | null {
   return /^[^\s@]+@[^\s@]+$/.test(email) && email.length <= 254 ? email : null;
 }
 
+/** Domains klein, ohne führendes `@`, ohne Dubletten; Einträge, die keine Domain sind, entfallen. */
+export function normalizeDomainHints(hints: readonly string[]): string[] {
+  const domains = hints
+    .map((hint) => hint.trim().toLowerCase().replace(/^@/, ''))
+    .filter((domain) =>
+      /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/.test(domain),
+    );
+  return [...new Set(domains)];
+}
+
 function assertInteractiveStaff(actor: Actor): void {
   if (actor.authMethod === 'api_token') throw new ForbiddenError();
   requirePermission(actor, 'system.settings');
@@ -545,6 +555,20 @@ export const entraService: EntraService = {
       // Lokaler Login muss immer funktionieren – ein defekter Entra-Eintrag blendet nur den Button aus.
       logger.error({ err: error }, 'Entra: Konfiguration nicht lesbar');
       return false;
+    }
+  },
+
+  async domainHints() {
+    try {
+      await ensureProviderFromEnv();
+      const row = await findAuthProvider(readDb(), 'entra');
+      // Wie `isEnabled()`: ohne aktive, vollständige Konfiguration gibt es keine Weiterleitung.
+      if (!row || !row.enabled || !row.clientSecretEnc) return [];
+      return normalizeDomainHints(parseSettings(row.settings).domainHints);
+    } catch (error) {
+      // Lokaler Login muss immer funktionieren – ohne lesbare Konfiguration keine Weiterleitung.
+      logger.error({ err: error }, 'Entra: Domain-Hinweise nicht lesbar');
+      return [];
     }
   },
 

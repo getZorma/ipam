@@ -4,13 +4,15 @@ import { redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { getAuthContext } from '@/server/auth/context';
+import { entraService } from '@/server/auth/entra-service';
 import { RETURN_TO_COOKIE, safeReturnTo } from '@/server/auth/csrf';
 import { isDevAuthEnabled } from '@/server/auth/dev-auth';
 import { homePathFor, loginService } from '@/server/auth/login-service';
 import { LoginForm } from './login-form';
 
 // Login-Seite (AP-B1): lokaler Login ist immer möglich; „Mit Microsoft anmelden“ erscheint nur
-// bei aktivem Entra.
+// bei aktivem Entra. Bei einer E-Mail-Domain aus den Domain-Hinweisen leitet das Formular direkt
+// zu Microsoft (mit Rückweg zum Passwort-Login – Notfallzugang).
 export const dynamic = 'force-dynamic';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -52,6 +54,8 @@ export default async function LoginPage({ searchParams }: PageProps<'/login'>) {
   if (context && !context.devGrants) redirect(returnTo ?? homePathFor(context.userType));
 
   const devAuth = isDevAuthEnabled();
+  // Domains mit direkter Weiterleitung zu Microsoft (leer, wenn Entra aus ist).
+  const entraDomainHints = options.entra ? await entraService.domainHints() : [];
 
   return (
     <div className="flex flex-col gap-6">
@@ -66,7 +70,11 @@ export default async function LoginPage({ searchParams }: PageProps<'/login'>) {
         </Alert>
       ) : null}
 
-      <LoginForm returnTo={returnTo} entraEnabled={options.entra} />
+      <LoginForm
+        returnTo={returnTo}
+        entraEnabled={options.entra}
+        entraDomainHints={entraDomainHints}
+      />
 
       {devAuth ? (
         <div className="flex flex-col gap-2 border-t pt-4" data-testid="dev-login">

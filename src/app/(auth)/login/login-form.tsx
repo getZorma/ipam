@@ -10,6 +10,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
 import { loginAction } from './actions';
+import { entraStartUrl, matchesDomainHint } from './domain-hint';
 
 /** Ziel nach einem Login, der noch einen Schritt verlangt (2FA einrichten, Passwort ändern). */
 const ACCOUNT_SECURITY_PATH = '/account/security';
@@ -17,15 +18,35 @@ const ACCOUNT_SECURITY_PATH = '/account/security';
 export function LoginForm({
   returnTo,
   entraEnabled,
+  entraDomainHints = [],
+  navigate = (url) => window.location.assign(url),
 }: {
   /** Bereits geprüfter relativer Pfad; der Server prüft ihn beim Login erneut. */
   returnTo?: string;
   entraEnabled: boolean;
+  /** E-Mail-Domains, bei denen die Anmeldung direkt zu Microsoft führt (nur bei aktivem Entra). */
+  entraDomainHints?: readonly string[];
+  /** Vollständiger Seitenwechsel zum Entra-Start (Route Handler); in Tests ersetzbar. */
+  navigate?: (url: string) => void;
 }) {
   const t = useTranslations('auth.login');
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  const [email, setEmail] = useState('');
+  /** Microsoft-Modus: Passwortfeld entfällt, Absenden leitet zu Entra. */
+  const [sso, setSso] = useState(false);
+  /** Ausdrücklich Passwort-Login gewählt (z. B. lokales Notfallkonto in einer Entra-Domain). */
+  const [forceLocal, setForceLocal] = useState(false);
+
+  const hinted = (value: string) =>
+    entraEnabled && !forceLocal && matchesDomainHint(value, entraDomainHints);
+
+  function onEmailChange(value: string) {
+    setEmail(value);
+    // Während des Tippens nur verlassen, nie betreten – sonst springt das Formular mitten im Wort.
+    if (sso && !hinted(value)) setSso(false);
+  }
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -33,6 +54,14 @@ export function LoginForm({
     const email = String(form.get('email') ?? '');
     const password = String(form.get('password') ?? '');
     setError(null);
+
+    // Domain aus den Entra-Hinweisen: direkt zu Microsoft. Ein (z. B. vom Passwortmanager)
+    // ausgefülltes Passwort gilt als Wunsch nach dem lokalen Login.
+    if (hinted(email) && (sso || password === '')) {
+      setSso(true);
+      navigate(entraStartUrl({ loginHint: email, returnTo }));
+      return;
+    }
 
     startTransition(async () => {
       let result: Awaited<ReturnType<typeof loginAction>>;
@@ -106,32 +135,51 @@ export function LoginForm({
             autoFocus
             disabled={pending}
             aria-invalid={error ? true : undefined}
+            value={email}
+            onChange={(event) => onEmailChange(event.target.value)}
+            onBlur={() => setSso(hinted(email))}
           />
         </div>
 
-        <div className="flex flex-col gap-2">
-          <div className="flex items-center justify-between gap-2">
-            <Label htmlFor="login-password">{t('password')}</Label>
-            <Link
-              href="/forgot-password"
-              className="text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+        {sso ? (
+          <div className="flex flex-col gap-2 text-sm" data-testid="login-sso-hint">
+            <p className="text-muted-foreground">{t('entraHint')}</p>
+            <button
+              type="button"
+              className="self-start text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+              onClick={() => {
+                setForceLocal(true);
+                setSso(false);
+              }}
             >
-              {t('forgotPassword')}
-            </Link>
+              {t('useLocal')}
+            </button>
           </div>
-          <Input
-            id="login-password"
-            name="password"
-            type="password"
-            autoComplete="current-password"
-            required
-            disabled={pending}
-            aria-invalid={error ? true : undefined}
-          />
-        </div>
+        ) : (
+          <div className="flex flex-col gap-2">
+            <div className="flex items-center justify-between gap-2">
+              <Label htmlFor="login-password">{t('password')}</Label>
+              <Link
+                href="/forgot-password"
+                className="text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+              >
+                {t('forgotPassword')}
+              </Link>
+            </div>
+            <Input
+              id="login-password"
+              name="password"
+              type="password"
+              autoComplete="current-password"
+              required
+              disabled={pending}
+              aria-invalid={error ? true : undefined}
+            />
+          </div>
+        )}
 
-        <Button type="submit" size="lg" disabled={pending}>
-          {pending ? t('submitting') : t('submit')}
+        <Button type="submit" size="lg" disabled={pending} data-testid="login-submit">
+          {sso ? t('entraContinue') : pending ? t('submitting') : t('submit')}
         </Button>
       </form>
 
@@ -144,14 +192,7 @@ export function LoginForm({
           </div>
           <Button asChild variant="outline" size="lg">
             {/* Kein <Link>: Der Route Handler leitet zu Microsoft weiter (kein Prefetch). */}
-            <a
-              href={
-                returnTo
-                  ? `/api/auth/entra/start?returnTo=${encodeURIComponent(returnTo)}`
-                  : '/api/auth/entra/start'
-              }
-              data-testid="login-entra"
-            >
+            <a href={entraStartUrl({ returnTo })} data-testid="login-entra">
               {t('entra')}
             </a>
           </Button>

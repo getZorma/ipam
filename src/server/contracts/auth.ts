@@ -372,6 +372,12 @@ export type EntraCallbackResult =
 
 export interface EntraService {
   isEnabled(): Promise<boolean>;
+  /**
+   * E-Mail-Domains (klein geschrieben, ohne `@`), bei denen die Login-Seite direkt zu Entra
+   * leitet (`auth_providers.settings.domainHints`). Ohne Akteur aufrufbar – die Login-Seite ist
+   * öffentlich. Leer, wenn Entra nicht konfiguriert oder abgeschaltet ist.
+   */
+  domainHints(): Promise<string[]>;
   getProvider(actor: Actor): Promise<EntraProviderDto>;
   /** Recht `system.settings`; Secret wird verschlüsselt gespeichert. Abschalten jederzeit möglich. */
   saveProvider(actor: Actor, input: EntraProviderInput): Promise<EntraProviderDto>;
