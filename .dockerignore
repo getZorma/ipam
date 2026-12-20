@@ -1,0 +1,24 @@
+# Build-Kontext für deploy/docker/{app,updater}.Dockerfile (Kontext = Repository-Root).
+# tests/ bleibt drin: `next build` prüft die Typen aller *.ts-Dateien (inkl. Tests).
+**/node_modules
+**/.next
+**/dist
+**/coverage
+**/*.tsbuildinfo
+.git
+.github
+.env
+.env.*
+!.env.example
+test-results
+playwright-report
+docs
+deploy
+!deploy/stack.yml
+!deploy/caddy
+!deploy/mariadb
+!deploy/docker/ipamctl.sh
+**/*.log
+.DS_Store
+.vscode
+.idea

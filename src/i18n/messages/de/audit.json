@@ -1,1 +1,224 @@
-{}
+{
+  "title": "Audit-Log",
+  "description": "Alle Änderungen und sicherheitsrelevanten Ereignisse – unveränderlich protokolliert.",
+  "forbidden": "Für das Audit-Log fehlt Ihnen die Berechtigung.",
+  "invalidFilter": "Die Filterangaben sind ungültig und wurden ignoriert.",
+  "operator": "Betreiber",
+  "empty": "Keine Einträge gefunden.",
+  "more": "Ältere Einträge",
+  "newest": "Zu den neuesten",
+  "filters": {
+    "legend": "Filter",
+    "q": "Suche (Objekt, Akteur)",
+    "action": "Aktion (z. B. auth.*)",
+    "entityType": "Objekttyp",
+    "entityId": "Objekt-ID",
+    "actorUserId": "Benutzer-ID",
+    "customerId": "Kunden-ID",
+    "siteId": "Standort-ID",
+    "from": "Von",
+    "to": "Bis",
+    "any": "Alle",
+    "apply": "Filtern",
+    "reset": "Zurücksetzen"
+  },
+  "columns": {
+    "ts": "Zeitpunkt",
+    "actor": "Akteur",
+    "action": "Aktion",
+    "entity": "Objekt",
+    "details": "Änderungen"
+  },
+  "actorTypes": {
+    "user": "Benutzer",
+    "token": "API-Token",
+    "system": "System"
+  },
+  "meta": {
+    "reason": "Begründung",
+    "ip": "IP-Adresse",
+    "requestId": "Request-ID",
+    "authMethod": "Anmeldeart"
+  },
+  "history": {
+    "title": "Verlauf",
+    "empty": "Noch keine Änderungen protokolliert.",
+    "more": "Ältere Einträge laden"
+  },
+  "diff": {
+    "show": "Änderungen anzeigen",
+    "field": "Feld",
+    "before": "Vorher",
+    "after": "Nachher",
+    "created": "Angelegt mit",
+    "snapshot": "Zustand vor dem Löschen",
+    "none": "Keine Details",
+    "null": "—"
+  },
+  "entityTypes": {
+    "site": "Standort",
+    "vlan": "VLAN",
+    "customer": "Kunde",
+    "prefix": "Prefix",
+    "network": "Netz",
+    "address": "Adresse",
+    "user": "Benutzer",
+    "session": "Sitzung",
+    "api_token": "API-Token",
+    "auth_provider": "Login-Anbieter",
+    "entra_mapping": "Entra-Zuordnung",
+    "vpn_pool": "Transfernetz-Pool",
+    "vpn_tunnel": "VPN-Tunnel",
+    "import_job": "Import",
+    "export": "Export",
+    "system": "System"
+  },
+  "actions": {
+    "site": {
+      "create": "Standort angelegt",
+      "update": "Standort geändert",
+      "delete": "Standort gelöscht",
+      "restore": "Standort wiederhergestellt"
+    },
+    "vlan": {
+      "create": "VLAN angelegt",
+      "update": "VLAN geändert",
+      "delete": "VLAN gelöscht",
+      "restore": "VLAN wiederhergestellt"
+    },
+    "customer": {
+      "create": "Kunde angelegt",
+      "update": "Kunde geändert",
+      "delete": "Kunde gelöscht",
+      "restore": "Kunde wiederhergestellt"
+    },
+    "prefix": {
+      "create": "Prefix angelegt",
+      "update": "Prefix geändert",
+      "reparent": "Prefix umgehängt",
+      "delete": "Prefix gelöscht",
+      "restore": "Prefix wiederhergestellt",
+      "split": "Prefix aufgeteilt",
+      "allocate": "Netz zugeteilt"
+    },
+    "network": {
+      "create": "Netz angelegt",
+      "update": "Netz bearbeitet",
+      "gateways": {
+        "update": "Gateways geändert"
+      },
+      "delete": "Netz gelöscht"
+    },
+    "address": {
+      "create": "Adresse angelegt",
+      "update": "Adresse geändert",
+      "release": "Adresse freigegeben",
+      "allocate": "Adresse belegt",
+      "bulk_update": "Adressen gesammelt geändert",
+      "bulk_release": "Adressen gesammelt freigegeben"
+    },
+    "assignment": {
+      "prefix": {
+        "assign": "Netz dem Kunden zugewiesen",
+        "release": "Netz-Zuweisung entzogen"
+      },
+      "address": {
+        "assign": "Einzel-IP dem Kunden zugewiesen",
+        "release": "Einzel-IP-Zuweisung entzogen"
+      }
+    },
+    "user": {
+      "create": "Benutzer angelegt",
+      "update": "Benutzer geändert",
+      "disable": "Benutzer deaktiviert",
+      "enable": "Benutzer aktiviert",
+      "delete": "Benutzer gelöscht",
+      "roles": {
+        "update": "Rollen geändert"
+      },
+      "invited": "Benutzer eingeladen"
+    },
+    "auth": {
+      "login": {
+        "success": "Anmeldung erfolgreich",
+        "failure": "Anmeldung fehlgeschlagen"
+      },
+      "logout": "Abgemeldet",
+      "password": {
+        "changed": "Passwort geändert",
+        "reset": "Passwort zurückgesetzt",
+        "reset_requested": "Passwort-Reset angefordert"
+      },
+      "2fa": {
+        "enabled": "2FA eingerichtet",
+        "disabled": "2FA deaktiviert",
+        "recovery_used": "Wiederherstellungscode verwendet"
+      },
+      "identity": {
+        "linked": "Identität verknüpft",
+        "unlinked": "Identität getrennt"
+      },
+      "token": {
+        "created": "API-Token erstellt",
+        "revoked": "API-Token widerrufen"
+      },
+      "session": {
+        "revoked": "Sitzung beendet"
+      },
+      "account": {
+        "locked": "Konto gesperrt"
+      },
+      "email": {
+        "changed": "E-Mail-Adresse geändert"
+      },
+      "provider": {
+        "changed": "Login-Anbieter geändert"
+      },
+      "mapping": {
+        "changed": "Rollenzuordnung geändert"
+      },
+      "entra": {
+        "denied": "Entra-Anmeldung abgelehnt"
+      }
+    },
+    "system": {
+      "settings": {
+        "changed": "Einstellungen geändert"
+      },
+      "maintenance": {
+        "changed": "Wartungsmodus geändert"
+      },
+      "update": {
+        "started": "Update gestartet",
+        "succeeded": "Update erfolgreich",
+        "failed": "Update fehlgeschlagen",
+        "rolled_back": "Update zurückgerollt"
+      },
+      "backup": {
+        "created": "Backup erstellt"
+      }
+    },
+    "vpn": {
+      "pool": {
+        "create": "Transfernetz-Pool angelegt",
+        "update": "Transfernetz-Pool geändert",
+        "delete": "Transfernetz-Pool gelöscht"
+      },
+      "tunnel": {
+        "create": "Tunnel angelegt",
+        "update": "Tunnel geändert",
+        "delete": "Tunnel gelöscht"
+      },
+      "overlap": {
+        "overridden": "VPN-Überschneidung übersteuert"
+      }
+    },
+    "import": {
+      "validated": "Import geprüft",
+      "committed": "Import übernommen"
+    },
+    "export": {
+      "created": "Export erstellt"
+    }
+  }
+}

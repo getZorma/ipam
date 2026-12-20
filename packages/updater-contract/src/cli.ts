@@ -14,6 +14,8 @@ export const IPAMCTL_COMMANDS = [
   'backup-scheduler',
   'job-run',
   'version',
+  /** Audit-Löschlauf (Koordinator-Entscheidung 5.1/4), vom `backup`-Dienst nach Zeitplan. */
+  'audit-purge',
 ] as const;
 export type IpamctlCommand = (typeof IPAMCTL_COMMANDS)[number];
 
@@ -50,6 +52,7 @@ export const IPAMCTL_ENV = {
   backupRetentionWeekly: 'BACKUP_RETENTION_WEEKLY',
   backupCron: 'BACKUP_CRON',
   backupAgeRecipients: 'BACKUP_AGE_RECIPIENTS',
+  auditRetentionDays: 'AUDIT_RETENTION_DAYS',
 } as const;
 
 /** Name des einmaligen Swarm-Jobs je Lauf: `ipam-job-<jobId>`. */

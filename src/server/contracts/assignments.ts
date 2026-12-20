@@ -58,7 +58,7 @@ export type AssignmentDtoFor<A extends Actor> = DtoFor<
 export const customerAssignmentQuerySchema = pageQuerySchema.extend({
   targetType: z.enum(ASSIGNMENT_TARGET_TYPES).optional(),
   /** `true` = nur laufende, `false` = nur beendete Zuweisungen. */
-  active: z.coerce.boolean().optional(),
+  active: z.stringbool().optional(),
 });
 export type CustomerAssignmentQuery = z.infer<typeof customerAssignmentQuerySchema>;
 

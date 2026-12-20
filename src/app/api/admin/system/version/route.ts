@@ -1,5 +1,16 @@
-// Platzhalter aus AP-00 – Besitzer: AP-B8 (siehe src/server/contracts/api-routes.ts).
-import { notImplementedRoute } from '@/server/http/stub';
+import { withApi } from '@/server/http';
+import { updateService } from '@/server/services/update';
 
 /** Installierte Version, Kanal */
-export const GET = notImplementedRoute('AP-B8', 'system.update');
+export const GET = withApi(
+  { permission: 'system.update', audience: 'staff', allowToken: false },
+  async ({ actor }) => {
+    const overview = await updateService.overview(actor);
+    return {
+      installedVersion: overview.installedVersion,
+      channel: overview.channel,
+      updaterReachable: overview.updaterReachable,
+      busy: overview.busy,
+    };
+  },
+);

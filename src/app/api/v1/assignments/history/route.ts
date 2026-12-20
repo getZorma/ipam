@@ -1,5 +1,9 @@
-// Platzhalter aus AP-00 – Besitzer: AP-10 (siehe src/server/contracts/api-routes.ts).
-import { notImplementedRoute } from '@/server/http/stub';
+/** „Wem gehörte Adresse X am Datum Y?“ (AP-10, Recht `audit.read`, nur Betreiber). */
+import { assignmentHistoryQuerySchema } from '@/server/contracts/assignments';
+import { withApi } from '@/server/http';
+import { assignmentService } from '@/server/services';
 
-/** Wem gehörte Adresse X am Datum Y? */
-export const GET = notImplementedRoute('AP-10', 'audit.read');
+export const GET = withApi(
+  { permission: 'audit.read', audience: 'staff', query: assignmentHistoryQuerySchema },
+  ({ actor, query }) => assignmentService.history(actor, query),
+);

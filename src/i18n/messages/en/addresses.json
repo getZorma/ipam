@@ -1,1 +1,115 @@
-{}
+{
+  "status": {
+    "reserved": "Reserved",
+    "assigned": "Assigned",
+    "dhcp": "DHCP",
+    "gateway": "Gateway"
+  },
+  "gatewayRole": {
+    "primary": "Primary",
+    "secondary": "Secondary",
+    "vrrp_vip": "VRRP VIP",
+    "hsrp_vip": "HSRP VIP",
+    "fhrp_member": "FHRP member",
+    "anycast": "Anycast"
+  },
+  "fields": {
+    "address": "IP address",
+    "status": "Status",
+    "hostname": "Hostname",
+    "description": "Description",
+    "mac": "MAC address",
+    "staffLocked": "Lock for customers",
+    "internalNote": "Internal note",
+    "network": "Network",
+    "customer": "Customer"
+  },
+  "actions": {
+    "cancel": "Cancel",
+    "save": "Save",
+    "close": "Close"
+  },
+  "toast": {
+    "created": "Address created.",
+    "allocated": "Address(es) allocated.",
+    "updated": "Address saved.",
+    "released": "Address(es) released.",
+    "bulkUpdated": "Changes applied."
+  },
+  "toolbar": {
+    "search": "Search hostname, IP or MAC",
+    "statusFilter": "Filter by status",
+    "allStatuses": "All statuses",
+    "viewMode": "View",
+    "list": "List",
+    "grid": "Grid",
+    "nextFree": "Next free IP",
+    "create": "Add address"
+  },
+  "table": {
+    "selectAll": "Select all",
+    "select": "Select {address}",
+    "actions": "Actions",
+    "empty": "No addresses.",
+    "free": "free: {start} – {end} ({count})",
+    "assign": "Assign",
+    "dhcpBand": "DHCP range",
+    "gatewayLocked": "Gateway – can only be changed via “Edit network”",
+    "locked": "Locked",
+    "rowActions": "Actions for {address}",
+    "details": "Details and history",
+    "edit": "Edit hostname/description",
+    "release": "Release",
+    "more": "Load more addresses"
+  },
+  "create": {
+    "title": "Add address",
+    "description": "Creates a single address in this network.",
+    "descriptionRange": "Free range {range}: choose the address and its details.",
+    "submit": "Create"
+  },
+  "nextFree": {
+    "title": "Next free IP",
+    "description": "Allocates the next free addresses. Gateways and DHCP ranges are skipped.",
+    "count": "Count",
+    "preview": "Preview",
+    "previewFailed": "The preview could not be loaded.",
+    "loading": "Calculating …",
+    "none": "No free address left.",
+    "submit": "{count, plural, one {Allocate address} other {Allocate # addresses}}"
+  },
+  "bulk": {
+    "region": "Multi-selection",
+    "selected": "{count, plural, one {# address selected} other {# addresses selected}}",
+    "edit": "Edit …",
+    "release": "Release …",
+    "clear": "Clear selection",
+    "title": "{count, plural, one {Edit # address} other {Edit # addresses}}",
+    "description": "Only filled-in fields are changed. Gateway addresses are excluded.",
+    "unchanged": "unchanged",
+    "lock": "Lock",
+    "unlock": "Unlock",
+    "submit": "{count, plural, one {Apply change} other {Apply changes}}"
+  },
+  "release": {
+    "title": "{count, plural, one {Release address?} other {Release # addresses?}}",
+    "descriptionOne": "{address} will be released and counts as free afterwards.",
+    "descriptionMany": "{count} addresses will be released and count as free afterwards.",
+    "confirm": "Release"
+  },
+  "detail": {
+    "gatewayNote": "Gateway addresses can only be changed via “Edit network”.",
+    "editNetwork": "Edit network",
+    "lockedNote": "This address was locked by the operator and cannot be changed.",
+    "updatedAt": "Last changed",
+    "version": "Version",
+    "history": "History"
+  },
+  "grid": {
+    "legend": "Legend",
+    "free": "Free",
+    "unusable": "Network/broadcast address",
+    "unknown": "Not loaded",
+    "truncated": "The view is incomplete – there are more rows than were loaded. Please use the list."
+  }
+}

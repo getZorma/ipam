@@ -1,5 +1,10 @@
-// Platzhalter aus AP-00 – Besitzer: AP-10 (siehe src/server/contracts/api-routes.ts).
-import { notImplementedRoute } from '@/server/http/stub';
+/** Zuweisungen eines Kunden (AP-10). Kundenakteure: nur eigene Mandanten, sonst 404. */
+import { customerAssignmentQuerySchema } from '@/server/contracts/assignments';
+import { idParamsSchema } from '@/server/contracts/common';
+import { withApi } from '@/server/http';
+import { assignmentService } from '@/server/services';
 
-/** Zuweisungen eines Kunden */
-export const GET = notImplementedRoute('AP-10', 'customer.read');
+export const GET = withApi(
+  { permission: 'customer.read', params: idParamsSchema, query: customerAssignmentQuerySchema },
+  ({ actor, params, query }) => assignmentService.listForCustomer(actor, params.id, query),
+);

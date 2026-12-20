@@ -1,5 +1,11 @@
-// Platzhalter aus AP-00 – Besitzer: AP-B5 (siehe src/server/contracts/api-routes.ts).
-import { notImplementedPublicRoute } from '@/server/http/stub';
+/**
+ * Liveness (AP-B5): Der Prozess läuft und beantwortet Anfragen. Bewusst ohne Datenbank,
+ * Anmeldung und Sitzung – der Container-Healthcheck (`scripts/healthcheck.mjs`) und Swarm
+ * stützen sich darauf. Von außen blockt der Proxy `/api/health/*`.
+ */
+import { publicApi } from '@/server/http';
+import type { HealthLive } from '@/server/contracts/system';
 
-/** Prozess läuft */
-export const GET = notImplementedPublicRoute('AP-B5');
+export const dynamic = 'force-dynamic';
+
+export const GET = publicApi({ csrf: false }, async (): Promise<HealthLive> => ({ status: 'ok' }));

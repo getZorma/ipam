@@ -1,5 +1,14 @@
-// Platzhalter aus AP-00 – Besitzer: AP-16 (siehe src/server/contracts/api-routes.ts).
-import { notImplementedRoute } from '@/server/http/stub';
+import { idParamsSchema } from '@/server/contracts/common';
+import { commitImportInputSchema } from '@/server/contracts/import-export';
+import { withApi } from '@/server/http';
+import { importService } from '@/server/services/import';
 
-/** Import übernehmen */
-export const POST = notImplementedRoute('AP-16', ['import.addresses', 'import.prefixes']);
+/** Import übernehmen (ganz oder – mit `skipInvalid` – nur die fehlerfreien Zeilen) */
+export const POST = withApi(
+  {
+    permission: ['import.addresses', 'import.prefixes'],
+    params: idParamsSchema,
+    body: commitImportInputSchema,
+  },
+  ({ actor, params, body }) => importService.commit(actor, params.id, body),
+);

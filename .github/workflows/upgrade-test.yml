@@ -1,0 +1,68 @@
+# Upgrade-Test N-1 → N (Plan B §4.3, Gerüst): nightly, vor der Promotion und nach jedem Release.
+# Installiert das letzte stabile Release mit `setup.sh --non-interactive` auf einem frischen
+# Single-Node-Swarm, aktualisiert auf den Kandidaten, prüft Health, testet Rollback und Restore.
+#
+# Aktivierung: Repository-Variable `UPGRADE_TEST_ENABLED=true`, sobald `setup.sh` (AP-B7), Stack
+# und Images (AP-B5) und `ipamctl` (AP-B6) im Repository liegen. Bis dahin läuft nur das Nightly
+# und endet sofort mit einem Hinweis.
+name: Upgrade test
+
+on:
+  schedule:
+    - cron: '17 2 * * *'
+  workflow_dispatch:
+    inputs:
+      candidate_version:
+        description: 'Kandidat (Standard: neueste Beta/Stable laut Tags)'
+        required: false
+        type: string
+  workflow_call:
+    inputs:
+      candidate_version:
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  upgrade:
+    name: Upgrade N-1 → N
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    if: ${{ vars.UPGRADE_TEST_ENABLED == 'true' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Kandidat bestimmen
+        id: candidate
+        env:
+          INPUT_VERSION: ${{ inputs.candidate_version }}
+        run: |
+          version="${INPUT_VERSION#v}"
+          if [ -z "${version}" ]; then
+            version="$(git tag --list 'v[0-9]*' --sort=-v:refname | head -n 1 | sed 's/^v//')"
+          fi
+          if [ -z "${version}" ]; then echo "::notice::Kein Release vorhanden – nichts zu testen."; fi
+          echo "version=${version}" >> "${GITHUB_OUTPUT}"
+      - name: Swarm initialisieren
+        if: ${{ steps.candidate.outputs.version != '' }}
+        run: docker swarm init --advertise-addr 127.0.0.1
+      - name: Test ausführen
+        if: ${{ steps.candidate.outputs.version != '' }}
+        env:
+          CANDIDATE_VERSION: ${{ steps.candidate.outputs.version }}
+          IPAM_HOME: /opt/zorma-ipam
+          IPAM_BASE_URL: https://localhost
+        run: sudo --preserve-env scripts/ci/upgrade-test.sh
+      - name: Journale sichern
+        if: ${{ failure() }}
+        run: sudo tar -C /opt/zorma-ipam -czf "${RUNNER_TEMP}/ipam-state.tgz" state || true
+      - uses: actions/upload-artifact@v4
+        if: ${{ failure() }}
+        with:
+          name: upgrade-test-journals
+          path: ${{ runner.temp }}/ipam-state.tgz
+          if-no-files-found: ignore
