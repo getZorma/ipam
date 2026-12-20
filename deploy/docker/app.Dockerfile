@@ -14,6 +14,8 @@
 ARG NODE_IMAGE=node:26-slim
 
 # --- Abhängigkeiten + Build ---------------------------------------------------------------
+# Tag steht im ARG-Default oben.
+# hadolint ignore=DL3006
 FROM ${NODE_IMAGE} AS build
 ARG PNPM_VERSION=12.8.1
 ENV NEXT_TELEMETRY_DISABLED=1 \
@@ -39,6 +41,8 @@ RUN pnpm exec next build
 RUN mkdir /out && cp -a node_modules/.pnpm/@node-rs+argon2* /out/
 
 # --- Laufzeit -----------------------------------------------------------------------------
+# Tag steht im ARG-Default oben.
+# hadolint ignore=DL3006
 FROM ${NODE_IMAGE} AS runtime
 ARG APP_VERSION=
 ARG VCS_REF=

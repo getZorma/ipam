@@ -23,6 +23,8 @@ ARG NODE_IMAGE=node:26-bookworm-slim
 ARG DOCKER_CLI_IMAGE=docker:29-cli
 
 # --- ipamctl bauen -------------------------------------------------------------------------
+# Tag steht im ARG-Default oben.
+# hadolint ignore=DL3006
 FROM ${NODE_IMAGE} AS build
 ARG PNPM_VERSION=12.8.1
 ENV CI=true
@@ -43,9 +45,13 @@ ARG IPAM_TRUSTED_KEYS_JSON=
 WORKDIR /src/updater
 RUN IPAM_UPDATER_VERSION="${APP_VERSION}" IPAM_TRUSTED_KEYS_JSON="${IPAM_TRUSTED_KEYS_JSON}" node build.mjs
 
+# Tag steht im ARG-Default oben.
+# hadolint ignore=DL3006
 FROM ${DOCKER_CLI_IMAGE} AS dockercli
 
 # --- Laufzeit ------------------------------------------------------------------------------
+# Tag steht im ARG-Default oben.
+# hadolint ignore=DL3006
 FROM ${NODE_IMAGE} AS runtime
 ARG APP_VERSION=0.0.0
 ARG VCS_REF=
