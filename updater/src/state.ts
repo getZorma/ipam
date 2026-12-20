@@ -100,10 +100,17 @@ export async function storeRelease(
   await writeFileAtomic(path.join(dir, MANIFEST_FILENAME), files.manifestRaw);
   await writeFileAtomic(path.join(dir, MANIFEST_SIGNATURE_FILENAME), `${files.signature}\n`);
   await writeFileAtomic(path.join(dir, 'stack.yml'), files.stackYaml);
-  return { manifestRaw: files.manifestRaw, signature: files.signature, stackFile: path.join(dir, 'stack.yml') };
+  return {
+    manifestRaw: files.manifestRaw,
+    signature: files.signature,
+    stackFile: path.join(dir, 'stack.yml'),
+  };
 }
 
-export async function loadStoredRelease(paths: Paths, version: string): Promise<StoredRelease | null> {
+export async function loadStoredRelease(
+  paths: Paths,
+  version: string,
+): Promise<StoredRelease | null> {
   const dir = releaseDir(paths, version);
   try {
     const [manifestRaw, signature] = await Promise.all([

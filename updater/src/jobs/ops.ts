@@ -32,7 +32,13 @@ import type { Deps } from '../deps';
 import type { ServiceStatus } from '../docker/client';
 import { isReadyFor } from '../health';
 import { listJobIds, readJournalEvents } from '../journal';
-import { journalPath, listStoredVersions, loadStoredRelease, readCurrent, readPrevious } from '../state';
+import {
+  journalPath,
+  listStoredVersions,
+  loadStoredRelease,
+  readCurrent,
+  readPrevious,
+} from '../state';
 import { compareLooseVersion } from '../trust/verify';
 import { redact } from '../redact';
 import { CodedError, type JobContext } from './context';
@@ -61,7 +67,9 @@ export async function checkDisk(deps: Deps): Promise<void> {
   const last = (await listBackups(deps.paths.backups))[0];
   const needed = Math.max(deps.config.minFreeBytes, (last?.sizeBytes ?? 0) * 3);
   if (free < needed) {
-    throw new Error(`Zu wenig freier Plattenplatz unter backups/: ${free} Byte frei, ${needed} Byte benötigt`);
+    throw new Error(
+      `Zu wenig freier Plattenplatz unter backups/: ${free} Byte frei, ${needed} Byte benötigt`,
+    );
   }
 }
 
@@ -80,7 +88,12 @@ export async function pullImages(ctx: JobContext, images: Images): Promise<void>
 
 // --- Wartungsmodus ----------------------------------------------------------------------
 
-export async function setMaintenance(deps: Deps, enabled: boolean, reason: string | null, jobId: string): Promise<void> {
+export async function setMaintenance(
+  deps: Deps,
+  enabled: boolean,
+  reason: string | null,
+  jobId: string,
+): Promise<void> {
   await withDatabase(deps.db, async (db) => {
     const current = await db.getMaintenance();
     if (!enabled && current && !current.enabled) return;
@@ -99,10 +112,18 @@ export async function setMaintenance(deps: Deps, enabled: boolean, reason: strin
 export async function runBackup(
   deps: Deps,
   kind: BackupKind,
-  options: { jobId: string | null; appVersion: string; fromVersion?: string | null; toVersion?: string | null },
+  options: {
+    jobId: string | null;
+    appVersion: string;
+    fromVersion?: string | null;
+    toVersion?: string | null;
+  },
 ): Promise<BackupMeta> {
   await mkdir(deps.paths.backups, { recursive: true, mode: 0o750 });
-  const schemaVersion = await withDatabase(deps.db, async (db) => (await db.getSchemaMeta())?.schemaVersion ?? 0);
+  const schemaVersion = await withDatabase(
+    deps.db,
+    async (db) => (await db.getSchemaMeta())?.schemaVersion ?? 0,
+  );
   return withBackupLock(deps.paths.backups, options.jobId ?? kind, () =>
     createBackup({
       dir: deps.paths.backups,
@@ -120,11 +141,22 @@ export async function runBackup(
   );
 }
 
-export async function runRestore(deps: Deps, file: string, owner: string, identityFile?: string): Promise<BackupMeta> {
+export async function runRestore(
+  deps: Deps,
+  file: string,
+  owner: string,
+  identityFile?: string,
+): Promise<BackupMeta> {
   const meta = await findBackup(deps.paths.backups, file);
   if (!meta) throw new Error(`Backup ${file} nicht gefunden`);
   await withBackupLock(deps.paths.backups, owner, () =>
-    restoreBackup({ dir: deps.paths.backups, meta, tool: deps.dumpTool, encryptor: deps.encryptor, identityFile }),
+    restoreBackup({
+      dir: deps.paths.backups,
+      meta,
+      tool: deps.dumpTool,
+      encryptor: deps.encryptor,
+      identityFile,
+    }),
   );
   return meta;
 }
@@ -138,7 +170,11 @@ export async function protectedBackups(deps: Deps): Promise<Set<string>> {
 export async function retention(deps: Deps): Promise<string[]> {
   return applyRetention(
     deps.paths.backups,
-    { daily: deps.config.backup.retentionDaily, weekly: deps.config.backup.retentionWeekly, ...DEFAULT_RETENTION },
+    {
+      daily: deps.config.backup.retentionDaily,
+      weekly: deps.config.backup.retentionWeekly,
+      ...DEFAULT_RETENTION,
+    },
     await protectedBackups(deps),
   );
 }
@@ -155,7 +191,10 @@ export function migrateServiceName(jobId: string): string {
 }
 
 function parseMigrateOutput(logs: string): MigrateOutput | null {
-  const lines = logs.split('\n').map((l) => l.trim()).filter((l) => l.startsWith('{'));
+  const lines = logs
+    .split('\n')
+    .map((l) => l.trim())
+    .filter((l) => l.startsWith('{'));
   for (const line of lines.reverse()) {
     try {
       const parsed = migrateOutputSchema.safeParse(JSON.parse(line));
@@ -197,7 +236,11 @@ export async function runMigration(ctx: JobContext, appImage: string): Promise<M
     });
     await ctx.log('info', `Migrations-Job ${name} gestartet`, 'migrate');
   } else {
-    await ctx.log('info', `Migrations-Job ${name} existiert bereits – Ergebnis wird übernommen`, 'migrate');
+    await ctx.log(
+      'info',
+      `Migrations-Job ${name} existiert bereits – Ergebnis wird übernommen`,
+      'migrate',
+    );
   }
 
   const deadline = deps.now().getTime() + deps.config.timeouts.migrateMs;
@@ -209,12 +252,19 @@ export async function runMigration(ctx: JobContext, appImage: string): Promise<M
     task = await deps.docker.latestTask(name);
   }
   const logs = await deps.docker.serviceLogs(name).catch(() => '');
-  for (const line of logs.split('\n').filter((l) => l.startsWith('[migrate]')).slice(-40)) {
+  for (const line of logs
+    .split('\n')
+    .filter((l) => l.startsWith('[migrate]'))
+    .slice(-40)) {
     await ctx.log('debug', redact(line), 'migrate');
   }
   const exitCode = task.exitCode ?? MIGRATE_EXIT.MIGRATION_FAILED;
   if (task.exitCode === null) {
-    await ctx.log('error', `Migrations-Job endete ohne Exit-Code (${task.state}: ${task.error ?? ''})`, 'migrate');
+    await ctx.log(
+      'error',
+      `Migrations-Job endete ohne Exit-Code (${task.state}: ${task.error ?? ''})`,
+      'migrate',
+    );
   }
   await deps.docker.removeService(name).catch(() => {});
   return { exitCode, output: parseMigrateOutput(logs) };
@@ -223,7 +273,12 @@ export async function runMigration(ctx: JobContext, appImage: string): Promise<M
 // --- Stack-Deploy -----------------------------------------------------------------------
 
 /** Variablen für die Interpolation von `stack.yml` (Vertrag mit AP-B5, siehe README). */
-export function stackEnv(deps: Deps, version: string, images: Images, appReplicas: number): Record<string, string> {
+export function stackEnv(
+  deps: Deps,
+  version: string,
+  images: Images,
+  appReplicas: number,
+): Record<string, string> {
   const env: Record<string, string> = {};
   for (const [k, v] of Object.entries(deps.config.stackEnv)) {
     if (/^[A-Z_][A-Z0-9_]*$/.test(k)) env[k] = v;
@@ -252,7 +307,12 @@ function digestOf(ref: string): string | null {
   return /@(sha256:[a-f0-9]{64})$/.exec(ref)?.[1] ?? null;
 }
 
-const FAILED_UPDATE_STATES = ['paused', 'rollback_started', 'rollback_paused', 'rollback_completed'];
+const FAILED_UPDATE_STATES = [
+  'paused',
+  'rollback_started',
+  'rollback_paused',
+  'rollback_completed',
+];
 
 /**
  * `docker stack deploy` und Warten, bis alle Dienste konvergiert sind: Spezifikation zeigt
@@ -261,7 +321,13 @@ const FAILED_UPDATE_STATES = ['paused', 'rollback_started', 'rollback_paused', '
  */
 export async function deployStack(
   ctx: JobContext,
-  options: { version: string; images: Images; stackFile: string; appReplicas: number; step: 'deploy' | 'redeploy_previous' | 'start_db' },
+  options: {
+    version: string;
+    images: Images;
+    stackFile: string;
+    appReplicas: number;
+    step: 'deploy' | 'redeploy_previous' | 'start_db';
+  },
 ): Promise<void> {
   const { deps } = ctx;
   const stack = deps.config.stackName;
@@ -271,8 +337,17 @@ export async function deployStack(
     env: stackEnv(deps, options.version, options.images, options.appReplicas),
     resolveImage: deps.config.resolveImage,
   });
-  await ctx.log('info', `Stack ${stack} mit Version ${options.version} ausgerollt – warte auf Konvergenz`, options.step);
-  await waitForStack(ctx, options.images, options.step, options.step === 'start_db' ? ['mariadb'] : null);
+  await ctx.log(
+    'info',
+    `Stack ${stack} mit Version ${options.version} ausgerollt – warte auf Konvergenz`,
+    options.step,
+  );
+  await waitForStack(
+    ctx,
+    options.images,
+    options.step,
+    options.step === 'start_db' ? ['mariadb'] : null,
+  );
 }
 
 export async function waitForStack(
@@ -293,7 +368,9 @@ export async function waitForStack(
     for (const s of services) {
       const short = s.name.slice(stack.length + 1);
       if (s.updateState && FAILED_UPDATE_STATES.includes(s.updateState)) {
-        throw new Error(`Dienst ${s.name}: Swarm-Update ${s.updateState}${s.updateMessage ? ` (${s.updateMessage})` : ''}`);
+        throw new Error(
+          `Dienst ${s.name}: Swarm-Update ${s.updateState}${s.updateMessage ? ` (${s.updateMessage})` : ''}`,
+        );
       }
       const imageService = SERVICE_IMAGE[short];
       if (imageService && digestOf(s.image) !== digestOf(images[imageService])) {
@@ -326,7 +403,8 @@ export async function waitForDbService(ctx: JobContext): Promise<void> {
   for (;;) {
     const health = await deps.docker.serviceHealth(name);
     if (health === 'healthy' || health === null) return;
-    if (deps.now().getTime() > deadline) throw new Error(`Datenbankdienst ${name} wird nicht gesund (${health})`);
+    if (deps.now().getTime() > deadline)
+      throw new Error(`Datenbankdienst ${name} wird nicht gesund (${health})`);
     await deps.sleep(3000);
   }
 }
@@ -334,7 +412,12 @@ export async function waitForDbService(ctx: JobContext): Promise<void> {
 // --- Verifikation -----------------------------------------------------------------------
 
 /** `/api/health/ready` muss mehrfach in Folge die Zielversion mit kompatiblem Schema melden. */
-export async function verifyHealthy(ctx: JobContext, version: string, step: 'verify' | 'redeploy_previous', consecutive = 3): Promise<void> {
+export async function verifyHealthy(
+  ctx: JobContext,
+  version: string,
+  step: 'verify' | 'redeploy_previous',
+  consecutive = 3,
+): Promise<void> {
   const { deps } = ctx;
   const deadline = deps.now().getTime() + deps.config.timeouts.verifyMs;
   let streak = 0;
@@ -364,7 +447,10 @@ export async function cleanup(ctx: JobContext): Promise<void> {
   const { deps } = ctx;
   const current = await readCurrent(deps.paths);
   const previous = await readPrevious(deps.paths);
-  const keep = new Set<string>([...Object.values(current?.images ?? {}), ...Object.values(previous?.images ?? {})]);
+  const keep = new Set<string>([
+    ...Object.values(current?.images ?? {}),
+    ...Object.values(previous?.images ?? {}),
+  ]);
   if (deps.selfImage) keep.add(deps.selfImage);
   for (const version of await listStoredVersions(deps.paths)) {
     if (version === current?.version || version === previous?.version) continue;
@@ -379,7 +465,9 @@ export async function cleanup(ctx: JobContext): Promise<void> {
     }
   }
   // Beendete Job-Dienste früherer Läufe (der eigene läuft noch und bleibt).
-  const services = await deps.docker.listServices({ namePrefix: JOB_SERVICE_PREFIX }).catch(() => [] as string[]);
+  const services = await deps.docker
+    .listServices({ namePrefix: JOB_SERVICE_PREFIX })
+    .catch(() => [] as string[]);
   const jobIds = new Set(await listJobIds(deps.paths));
   for (const name of services) {
     const id = name.slice(JOB_SERVICE_PREFIX.length).replace(/-mig$/, '');

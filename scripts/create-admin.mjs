@@ -16,6 +16,9 @@
  * `superadmin` (global) und wird – falls deaktiviert – reaktiviert. Ein Einmal-Link ersetzt alle
  * offenen Einladungen; Sessions und 2FA bleiben unberührt (TOTP-Reset über die Oberfläche).
  *
+ * Ein Passwort aus --password-file muss die Mindestlänge haben, darf E-Mail/Name nicht enthalten
+ * und nicht auf der gebündelten Sperrliste häufiger Passwörter stehen (Exit-Code 2).
+ *
  * Läuft ohne Build im App-Image (nur mysql2 und @node-rs/argon2). Das Einladungs-Token ist
  * dasselbe Format wie in `accountService.createInvite()`: 32 Byte base64url, in der DB SHA-256.
  */
@@ -25,6 +28,7 @@ import { parseArgs } from 'node:util';
 import { Algorithm, hash } from '@node-rs/argon2';
 import mysql from 'mysql2/promise';
 import { EXIT, MigrationError, resolveDbConfig } from './lib/migrator.mjs';
+import { isCommonPassword, loadPasswordBlocklist } from './lib/password-blocklist.mjs';
 
 const INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const PASSWORD_MAX = 128;
@@ -78,6 +82,18 @@ function readPassword(file, who) {
   const lower = password.toLowerCase();
   if (lower.includes(who.email) || lower === who.name.toLowerCase()) {
     throw new UsageError('Passwort darf E-Mail-Adresse oder Namen nicht enthalten');
+  }
+  // Dieselbe Top-100k-Sperrliste wie in der App (`passwordService.checkPolicy`).
+  let blocklist;
+  try {
+    blocklist = loadPasswordBlocklist();
+  } catch (error) {
+    console.error(
+      `[create-admin] WARNUNG: Sperrliste häufiger Passwörter nicht ladbar – Prüfung entfällt (${error instanceof Error ? error.message : error})`,
+    );
+  }
+  if (blocklist && isCommonPassword(password, blocklist)) {
+    throw new UsageError('Passwort steht auf der Sperrliste häufiger Passwörter');
   }
   return password;
 }

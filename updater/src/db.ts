@@ -125,7 +125,10 @@ export function mariaDatabaseFactory(db: DbConfig): DatabaseFactory {
 }
 
 /** Öffnet eine Verbindung, führt `fn` aus und schließt sie wieder. */
-export async function withDatabase<T>(factory: DatabaseFactory, fn: (db: Database) => Promise<T>): Promise<T> {
+export async function withDatabase<T>(
+  factory: DatabaseFactory,
+  fn: (db: Database) => Promise<T>,
+): Promise<T> {
   const db = await factory();
   try {
     return await fn(db);

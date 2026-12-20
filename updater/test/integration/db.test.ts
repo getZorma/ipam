@@ -39,7 +39,9 @@ beforeAll(async () => {
     password: decodeURIComponent(adminUrl.password),
     multipleStatements: true,
   });
-  await admin.query(`CREATE DATABASE \`${dbName}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`);
+  await admin.query(
+    `CREATE DATABASE \`${dbName}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`,
+  );
   await admin.query(`CREATE USER '${user}'@'%' IDENTIFIED BY '${password}'`);
   await admin.query(`GRANT ALL PRIVILEGES ON \`${dbName}\`.* TO '${user}'@'%'`);
 
@@ -47,7 +49,10 @@ beforeAll(async () => {
   url.username = user;
   url.password = password;
   url.pathname = `/${dbName}`;
-  await run('node', ['scripts/migrate.mjs'], { cwd: repoRoot, env: { ...process.env, MIGRATE_DATABASE_URL: url.toString() } });
+  await run('node', ['scripts/migrate.mjs'], {
+    cwd: repoRoot,
+    env: { ...process.env, MIGRATE_DATABASE_URL: url.toString() },
+  });
 
   tmp = await mkdtemp(path.join(os.tmpdir(), 'ipamctl-int-'));
   const pwFile = path.join(tmp, 'pw');
@@ -83,11 +88,18 @@ describe('MariaDatabase', () => {
   it('setzt den Wartungsmodus nach maintenanceStateSchema (idempotent)', async () => {
     const db = await MariaDatabase.connect(await connectionOptions(dbConfig));
     try {
-      const on = { enabled: true, reason: 'update 1.2.0 → 1.3.0', since: '2026-12-19T10:15:00.000Z', jobId: 'upd-20261219T101500Z-ab12cd' };
+      const on = {
+        enabled: true,
+        reason: 'update 1.2.0 → 1.3.0',
+        since: '2026-12-19T10:15:00.000Z',
+        jobId: 'upd-20261219T101500Z-ab12cd',
+      };
       await db.setMaintenance(on);
       await db.setMaintenance(on);
       expect(await db.getMaintenance()).toEqual(on);
-      const [rows] = await admin.query<mysql.RowDataPacket[]>(`SELECT value FROM \`${dbName}\`.system_state WHERE state_key = 'maintenance'`);
+      const [rows] = await admin.query<mysql.RowDataPacket[]>(
+        `SELECT value FROM \`${dbName}\`.system_state WHERE state_key = 'maintenance'`,
+      );
       expect(maintenanceStateSchema.parse(JSON.parse(rows[0]!.value as string))).toEqual(on);
       await db.setMaintenance({ enabled: false, reason: null, since: null, jobId: null });
       expect((await db.getMaintenance())?.enabled).toBe(false);
@@ -105,7 +117,9 @@ describe('MariaDatabase', () => {
     );
     // Ohne Kontextvariable verhindert der Trigger jedes Löschen – auch für den Migrationsbenutzer.
     const direct = await mysql.createConnection(await connectionOptions(dbConfig));
-    await expect(direct.query("DELETE FROM audit_log WHERE action = 'test.old'")).rejects.toThrow(/audit_immutable/);
+    await expect(direct.query("DELETE FROM audit_log WHERE action = 'test.old'")).rejects.toThrow(
+      /audit_immutable/,
+    );
     await direct.end();
 
     const db = await MariaDatabase.connect(await connectionOptions(dbConfig));
@@ -114,7 +128,9 @@ describe('MariaDatabase', () => {
     } finally {
       await db.close();
     }
-    const [rows] = await admin.query<mysql.RowDataPacket[]>(`SELECT action FROM \`${dbName}\`.audit_log ORDER BY id`);
+    const [rows] = await admin.query<mysql.RowDataPacket[]>(
+      `SELECT action FROM \`${dbName}\`.audit_log ORDER BY id`,
+    );
     expect(rows.map((r) => r.action)).toEqual(['test.new', 'system.audit.purged']);
     await expect(db.purgeAudit(0)).rejects.toThrow();
   });
@@ -122,23 +138,41 @@ describe('MariaDatabase', () => {
 
 /** Optional: Verzeichnis mit `mariadb-dump`/`mariadb` (z. B. Wrapper um `docker run mariadb`). */
 const binDir = process.env.IPAM_TEST_MARIADB_BIN_DIR;
-const bins = binDir ? { dump: path.join(binDir, 'mariadb-dump'), client: path.join(binDir, 'mariadb') } : { dump: 'mariadb-dump', client: 'mariadb' };
+const bins = binDir
+  ? { dump: path.join(binDir, 'mariadb-dump'), client: path.join(binDir, 'mariadb') }
+  : { dump: 'mariadb-dump', client: 'mariadb' };
 
 describe.runIf(await hasBinary(bins.dump))('MariaDumpTool (benötigt mariadb-client)', () => {
   it('Dump → zstd → Restore stellt den Stand wieder her', async () => {
     const tool = new MariaDumpTool(dbConfig, bins);
     const dir = path.join(tmp, 'backups');
     await mkdir(dir);
-    await admin.query(`INSERT INTO \`${dbName}\`.system_state (state_key, value) VALUES ('b6_marker', '"vorher"')`);
-    const meta = await createBackup({ dir, kind: 'manual', tool, appVersion: '1.2.0', schemaVersion: 2 });
-    await admin.query(`UPDATE \`${dbName}\`.system_state SET value = '"nachher"' WHERE state_key = 'b6_marker'`);
+    await admin.query(
+      `INSERT INTO \`${dbName}\`.system_state (state_key, value) VALUES ('b6_marker', '"vorher"')`,
+    );
+    const meta = await createBackup({
+      dir,
+      kind: 'manual',
+      tool,
+      appVersion: '1.2.0',
+      schemaVersion: 2,
+    });
+    await admin.query(
+      `UPDATE \`${dbName}\`.system_state SET value = '"nachher"' WHERE state_key = 'b6_marker'`,
+    );
     await admin.query(`CREATE TABLE \`${dbName}\`.leftover (id int)`);
     await restoreBackup({ dir, meta, tool });
-    const [tables] = await admin.query<mysql.RowDataPacket[]>(`SHOW TABLES FROM \`${dbName}\` LIKE 'leftover'`);
+    const [tables] = await admin.query<mysql.RowDataPacket[]>(
+      `SHOW TABLES FROM \`${dbName}\` LIKE 'leftover'`,
+    );
     expect(tables).toHaveLength(0);
-    const [marker] = await admin.query<mysql.RowDataPacket[]>(`SELECT value FROM \`${dbName}\`.system_state WHERE state_key = 'b6_marker'`);
+    const [marker] = await admin.query<mysql.RowDataPacket[]>(
+      `SELECT value FROM \`${dbName}\`.system_state WHERE state_key = 'b6_marker'`,
+    );
     expect(marker[0]!.value).toBe('"vorher"');
     // Trigger sind mitgesichert: Audit-Log bleibt unveränderlich.
-    await expect(admin.query(`DELETE FROM \`${dbName}\`.audit_log`)).rejects.toThrow(/audit_immutable/);
+    await expect(admin.query(`DELETE FROM \`${dbName}\`.audit_log`)).rejects.toThrow(
+      /audit_immutable/,
+    );
   });
 });

@@ -1,10 +1,16 @@
-# Upgrade-Test N-1 → N (Plan B §4.3, Gerüst): nightly, vor der Promotion und nach jedem Release.
-# Installiert das letzte stabile Release mit `setup.sh --non-interactive` auf einem frischen
-# Single-Node-Swarm, aktualisiert auf den Kandidaten, prüft Health, testet Rollback und Restore.
+# Upgrade-Test N-1 → N (Plan B §4.3): nachts, auf Abruf, vor der Promotion und nach jedem Release.
 #
-# Aktivierung: Repository-Variable `UPGRADE_TEST_ENABLED=true`, sobald `setup.sh` (AP-B7), Stack
-# und Images (AP-B5) und `ipamctl` (AP-B6) im Repository liegen. Bis dahin läuft nur das Nightly
-# und endet sofort mit einem Hinweis.
+# Zwei Wege, derselbe Ablauf (setup.sh install → Health → update → rollback → backup → restore):
+#
+#   dind       Ohne veröffentlichte Releases: deploy/e2e/dind.sh baut beide Versionen selbst und
+#              stellt sie über eine lokale Registry in docker:dind bereit (isolierter
+#              Single-Node-Swarm, echte Images, echtes Caddy und MariaDB, signierte Manifeste mit
+#              Wegwerf-Schlüsseln). Die Vorversion N-1 kommt aus `previous_ref` – Standard: der
+#              letzte stabile Tag, ohne Tags der Stand von `main` bzw. derselbe Commit. Langsam
+#              (vier Image-Builds), deshalb nicht in der PR-Pipeline.
+#   published  Mit veröffentlichten Releases: scripts/ci/upgrade-test.sh installiert das letzte
+#              stabile Release aus GHCR auf dem Runner und aktualisiert auf den Kandidaten.
+#              Aktivierung: Repository-Variable `UPGRADE_TEST_ENABLED=true`.
 name: Upgrade test
 
 on:
@@ -12,8 +18,12 @@ on:
     - cron: '17 2 * * *'
   workflow_dispatch:
     inputs:
+      previous_ref:
+        description: 'dind: Git-Stand der Vorversion N-1 (Tag, Branch, Commit; leer = letzter stabiler Tag)'
+        required: false
+        type: string
       candidate_version:
-        description: 'Kandidat (Standard: neueste Beta/Stable laut Tags)'
+        description: 'published: Kandidat (Standard: neueste Beta/Stable laut Tags)'
         required: false
         type: string
   workflow_call:
@@ -21,19 +31,77 @@ on:
       candidate_version:
         required: true
         type: string
+      previous_ref:
+        required: false
+        type: string
 
 permissions:
   contents: read
   packages: read
 
 jobs:
-  upgrade:
-    name: Upgrade N-1 → N
+  dind:
+    name: Stack-E2E und Upgrade N-1 → N (dind, lokale Registry)
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          # Tags und Verlauf: die Vorversion wird aus einem anderen Git-Stand gebaut.
+          fetch-depth: 0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: .node-version
+      - name: Vorversion bestimmen
+        id: previous
+        env:
+          INPUT_REF: ${{ inputs.previous_ref }}
+        run: |
+          ref="${INPUT_REF}"
+          if [ -z "${ref}" ]; then
+            # Letzter stabiler Tag, der nicht der aktuelle Commit ist.
+            head="$(git rev-parse HEAD)"
+            while read -r tag; do
+              [ "$(git rev-list -n 1 "${tag}")" = "${head}" ] && continue
+              ref="${tag}"
+              break
+            done < <(git tag --list 'v[0-9]*' --sort=-v:refname | grep -Ev -- '-beta\.' || true)
+          fi
+          if [ -z "${ref}" ] && git rev-parse -q --verify origin/main >/dev/null \
+            && [ "$(git rev-parse origin/main)" != "$(git rev-parse HEAD)" ]; then
+            ref="origin/main"
+          fi
+          if [ -n "${ref}" ]; then
+            git rev-parse -q --verify "${ref}^{commit}" >/dev/null \
+              || { echo "::error::Unbekannter Git-Stand: ${ref}"; exit 1; }
+            # Stände ohne setup.sh bzw. Stack (vor AP-B5/B7) lassen sich nicht installieren.
+            if ! git cat-file -e "${ref}:setup.sh" 2>/dev/null \
+              || ! git cat-file -e "${ref}:deploy/docker/app.Dockerfile" 2>/dev/null; then
+              echo "::notice::${ref} enthält noch kein setup.sh – Test mit demselben Stand für beide Versionen."
+              ref=""
+            fi
+          fi
+          echo "ref=${ref}" >> "${GITHUB_OUTPUT}"
+          echo "Vorversion N-1: ${ref:-<derselbe Stand wie der Kandidat>}"
+      - name: Basis-Images laden
+        run: |
+          # dind.sh löst die offiziellen Images über das lokale Docker zu Digests auf.
+          for image in caddy:2-alpine mariadb:11.8 registry:2 docker:dind; do docker pull -q "${image}"; done
+      - name: deploy/e2e/dind.sh
+        env:
+          PREVIOUS_REF: ${{ steps.previous.outputs.ref }}
+          DIND_NAME: ipam-ci-dind
+          IMAGE_PREFIX: ipam-ci-e2e
+          WORK: ${{ runner.temp }}/ipam-dind
+        run: bash deploy/e2e/dind.sh
+
+  published:
+    name: Upgrade N-1 → N (veröffentlichte Releases)
     runs-on: ubuntu-latest
     timeout-minutes: 45
     if: ${{ vars.UPGRADE_TEST_ENABLED == 'true' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
       - name: Kandidat bestimmen
@@ -60,7 +128,7 @@ jobs:
       - name: Journale sichern
         if: ${{ failure() }}
         run: sudo tar -C /opt/zorma-ipam -czf "${RUNNER_TEMP}/ipam-state.tgz" state || true
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: ${{ failure() }}
         with:
           name: upgrade-test-journals

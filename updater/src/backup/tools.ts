@@ -17,7 +17,10 @@ function optionValue(value: string): string {
   return `"${value.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
 }
 
-async function withOptionFile<T>(db: DbConfig, fn: (file: string, password: string) => Promise<T>): Promise<T> {
+async function withOptionFile<T>(
+  db: DbConfig,
+  fn: (file: string, password: string) => Promise<T>,
+): Promise<T> {
   const password = await readSecretFile(db.passwordFile, 'DB-Passwort');
   const dir = await mkdtemp(path.join(os.tmpdir(), 'ipamctl-'));
   const file = path.join(dir, 'client.cnf');
@@ -50,7 +53,14 @@ function waitForExit(child: ReturnType<typeof spawn>, name: string): Promise<voi
     child.on('error', reject);
     child.on('close', (code) => {
       if (code === 0) resolve();
-      else reject(new Error(redact(`${name} beendet mit Exit ${code}: ${stderr.trim().split('\n').slice(-3).join(' | ')}`)));
+      else
+        reject(
+          new Error(
+            redact(
+              `${name} beendet mit Exit ${code}: ${stderr.trim().split('\n').slice(-3).join(' | ')}`,
+            ),
+          ),
+        );
     });
   });
 }
@@ -75,10 +85,14 @@ export class MariaDumpTool implements DumpTool {
     // deshalb über ein PassThrough-Objekt bereitgestellt.
     const out = new PassThrough();
     const done = withOptionFile(this.db, async (file) => {
-      const child = spawn(this.bins.dump, [`--defaults-extra-file=${file}`, ...DUMP_ARGS, this.db.name], {
-        stdio: ['ignore', 'pipe', 'pipe'],
-        shell: false,
-      });
+      const child = spawn(
+        this.bins.dump,
+        [`--defaults-extra-file=${file}`, ...DUMP_ARGS, this.db.name],
+        {
+          stdio: ['ignore', 'pipe', 'pipe'],
+          shell: false,
+        },
+      );
       child.stdout!.pipe(out);
       await waitForExit(child, 'mariadb-dump');
     }).catch((error: unknown) => {
@@ -102,14 +116,20 @@ export class MariaDumpTool implements DumpTool {
       try {
         const name = this.db.name.replace(/`/g, '');
         await conn.query(`DROP DATABASE IF EXISTS \`${name}\``);
-        await conn.query(`CREATE DATABASE \`${name}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`);
+        await conn.query(
+          `CREATE DATABASE \`${name}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`,
+        );
       } finally {
         await conn.end().catch(() => {});
       }
-      const child = spawn(this.bins.client, [`--defaults-extra-file=${file}`, '--binary-mode', `--database=${this.db.name}`], {
-        stdio: ['pipe', 'ignore', 'pipe'],
-        shell: false,
-      });
+      const child = spawn(
+        this.bins.client,
+        [`--defaults-extra-file=${file}`, '--binary-mode', `--database=${this.db.name}`],
+        {
+          stdio: ['pipe', 'ignore', 'pipe'],
+          shell: false,
+        },
+      );
       const exit = waitForExit(child, 'mariadb');
       sql.pipe(child.stdin!);
       child.stdin!.on('error', () => {});
@@ -136,7 +156,8 @@ export class AgeEncryptor implements Encryptor {
   }
 
   decrypt(identityFile: string) {
-    if (!path.isAbsolute(identityFile)) throw new Error('Schlüsseldatei braucht einen absoluten Pfad');
+    if (!path.isAbsolute(identityFile))
+      throw new Error('Schlüsseldatei braucht einen absoluten Pfad');
     return this.run(['--decrypt', '--identity', identityFile]);
   }
 }

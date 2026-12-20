@@ -12,13 +12,14 @@ const alias = {
 };
 
 /**
- * Drei Projekte:
+ * Vier Projekte:
  *   unit         reine Logik (Node), liegt bei den Dateien:   src/**\/*.test.ts, packages, updater
  *   ui           Komponenten (jsdom):                         src/**\/*.test.tsx
  *   integration  gegen echte MariaDB (Testcontainers):        tests/integration/**\/*.test.ts
+ *   security     Sicherheits-Suite gegen echte MariaDB:       tests/security/**\/*.test.ts
  *
- * `pnpm test` = unit + ui (ohne Docker). `pnpm test:integration` braucht Docker
- * oder eine vorhandene Datenbank über TEST_DATABASE_URL.
+ * `pnpm test` = unit + ui (ohne Docker). `pnpm test:integration` und `pnpm test:security`
+ * brauchen Docker oder eine vorhandene Datenbank über TEST_DATABASE_URL.
  */
 export default defineConfig({
   resolve: { alias },
@@ -67,6 +68,21 @@ export default defineConfig({
           testTimeout: 30_000,
           hookTimeout: 120_000,
           // Jede Testdatei bekommt eine eigene Datenbank (A §5.1); Dateien laufen parallel.
+          pool: 'forks',
+        },
+      },
+      {
+        // Sicherheits-Suite (AP-17/AP-B9): echte Sessions und Tokens gegen die Route Handler und
+        // Server Actions, Mandantentrennung, Gateway-Schutz, statische Prüfungen des Stacks.
+        extends: true,
+        test: {
+          name: 'security',
+          environment: 'node',
+          include: ['tests/security/**/*.test.ts'],
+          globalSetup: ['tests/setup/integration.global.ts'],
+          setupFiles: ['tests/setup/env.ts', 'tests/setup/integration.ts'],
+          testTimeout: 60_000,
+          hookTimeout: 180_000,
           pool: 'forks',
         },
       },

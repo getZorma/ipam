@@ -41,7 +41,11 @@ const ED25519_SPKI_PREFIX = Buffer.from('302a300506032b6570032100', 'hex');
 export function ed25519KeyObject(keyBase64: string): KeyObject {
   const raw = Buffer.from(keyBase64, 'base64');
   if (raw.length !== 32) throw new Error('Ed25519-Schlüssel muss 32 Byte lang sein');
-  return createPublicKey({ key: Buffer.concat([ED25519_SPKI_PREFIX, raw]), format: 'der', type: 'spki' });
+  return createPublicKey({
+    key: Buffer.concat([ED25519_SPKI_PREFIX, raw]),
+    format: 'der',
+    type: 'spki',
+  });
 }
 
 /** Rohbytes (Base64) eines Ed25519-Public-Keys – Gegenstück zu `ed25519KeyObject`. */
@@ -67,10 +71,14 @@ export async function loadTrustedKeys(rotatedFile: string): Promise<TrustedKey[]
 }
 
 /** Übernimmt `nextKeys` eines verifizierten Releases (Schlüsselwechsel). */
-export async function persistNextKeys(rotatedFile: string, nextKeys: readonly PublicKey[]): Promise<void> {
+export async function persistNextKeys(
+  rotatedFile: string,
+  nextKeys: readonly PublicKey[],
+): Promise<void> {
   if (nextKeys.length === 0) return;
   const existing = await readRotatedKeys(rotatedFile);
   const merged = [...existing];
-  for (const k of nextKeys) if (!merged.some((m) => m.key === k.key)) merged.push({ id: k.id, key: k.key });
+  for (const k of nextKeys)
+    if (!merged.some((m) => m.key === k.key)) merged.push({ id: k.id, key: k.key });
   await writeJsonAtomic(rotatedFile, { keys: merged.slice(-16) }, 0o644);
 }

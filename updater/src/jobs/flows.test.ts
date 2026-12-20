@@ -31,7 +31,10 @@ async function events(jobId: string): Promise<readonly JournalEvent[]> {
   return (await Journal.open(env.deps.paths, jobId)).events;
 }
 
-function stepsOf(evts: readonly JournalEvent[], type: JournalEvent['type'] = 'step.succeeded'): string[] {
+function stepsOf(
+  evts: readonly JournalEvent[],
+  type: JournalEvent['type'] = 'step.succeeded',
+): string[] {
   return evts.filter((e) => e.type === type).map((e) => (e as { step: string }).step);
 }
 
@@ -45,7 +48,11 @@ async function startUpdate(version = '1.3.0', overrides: Parameters<typeof manif
     signature: target.signature,
     createdAt: new Date(env.clock.now).toISOString(),
   };
-  const jobId = await prepareJob(env.deps, request, 'ghcr.io/getzorma/ipam-updater@sha256:' + '3'.repeat(64));
+  const jobId = await prepareJob(
+    env.deps,
+    request,
+    'ghcr.io/getzorma/ipam-updater@sha256:' + '3'.repeat(64),
+  );
   return { jobId, target };
 }
 
@@ -58,7 +65,12 @@ describe('Update', () => {
     const evts = await events(jobId);
     expect(stepsOf(evts)).toEqual(JOB_PLAN.update);
     expect(evts.at(-1)?.type).toBe('job.succeeded');
-    expect(evts[0]).toMatchObject({ type: 'job.started', kind: 'update', fromVersion: '1.2.0', toVersion: '1.3.0' });
+    expect(evts[0]).toMatchObject({
+      type: 'job.started',
+      kind: 'update',
+      fromVersion: '1.2.0',
+      toVersion: '1.3.0',
+    });
 
     expect((await readCurrent(env.deps.paths))?.version).toBe('1.3.0');
     expect((await readCurrent(env.deps.paths))?.schemaVersion).toBe(3);
@@ -70,18 +82,30 @@ describe('Update', () => {
     expect(env.db.maintenanceHistory).toEqual([true, false]);
     const backups = await listBackups(env.deps.paths.backups);
     expect(backups).toHaveLength(1);
-    expect(backups[0]).toMatchObject({ kind: 'pre_update', appVersion: '1.2.0', fromVersion: '1.2.0', toVersion: '1.3.0', jobId });
+    expect(backups[0]).toMatchObject({
+      kind: 'pre_update',
+      appVersion: '1.2.0',
+      fromVersion: '1.2.0',
+      toVersion: '1.3.0',
+      jobId,
+    });
     expect(await readLock(env.deps.paths)).toBeNull();
 
     // Migration im App-Image der Zielversion, Deploy mit Digests der Zielversion.
-    const migrate = env.docker.callsOf('createJobService')[0]!.args[0] as { image: string; args: string[]; networks: string[] };
+    const migrate = env.docker.callsOf('createJobService')[0]!.args[0] as {
+      image: string;
+      args: string[];
+      networks: string[];
+    };
     expect(migrate.image).toContain('ipam-app@sha256:3333');
     expect(migrate.args).toEqual(['node', 'scripts/migrate.mjs', '--json']);
     expect(migrate.networks).toEqual(['ipam_db_net']);
     const deploy = env.docker.callsOf('stackDeploy')[0]!.args[0] as { env: Record<string, string> };
     expect(deploy.env.IPAM_IMAGE_APP).toContain('sha256:3333');
     expect(deploy.env.IPAM_VERSION).toBe('1.3.0');
-    expect(await readFile(path.join(env.deps.paths.releases, '1.3.0', 'release.json'), 'utf8')).toContain('"version": "1.3.0"');
+    expect(
+      await readFile(path.join(env.deps.paths.releases, '1.3.0', 'release.json'), 'utf8'),
+    ).toContain('"version": "1.3.0"');
   });
 
   it('bricht bei einem ungültigen Manifest ab, ohne etwas zu verändern (Exit 4)', async () => {
@@ -115,7 +139,14 @@ describe('Update', () => {
     expect(result.exitCode).toBe(IPAMCTL_EXIT.FAILED_ROLLED_BACK);
     const evts = await events(jobId);
     expect(stepsOf(evts, 'step.failed')).toEqual(['migrate']);
-    expect(stepsOf(evts)).toEqual(['preflight', 'pull_images', 'maintenance_on', 'backup', 'restore_db', 'maintenance_off']);
+    expect(stepsOf(evts)).toEqual([
+      'preflight',
+      'pull_images',
+      'maintenance_on',
+      'backup',
+      'restore_db',
+      'maintenance_off',
+    ]);
     expect(evts.at(-1)).toMatchObject({ type: 'job.rolled_back', method: 'restore' });
     // … das Restore stellt den Stand vor dem Update wieder her.
     expect(env.db.content).toBe(before);
@@ -151,7 +182,9 @@ describe('Update', () => {
     expect(stepsOf(evts)).toContain('redeploy_previous');
     expect(stepsOf(evts)).not.toContain('restore_db');
     expect(evts.at(-1)).toMatchObject({ type: 'job.rolled_back', method: 'images' });
-    const deploys = env.docker.callsOf('stackDeploy').map((c) => (c.args[0] as { env: Record<string, string> }).env.IPAM_VERSION);
+    const deploys = env.docker
+      .callsOf('stackDeploy')
+      .map((c) => (c.args[0] as { env: Record<string, string> }).env.IPAM_VERSION);
     expect(deploys).toEqual(['1.3.0', '1.2.0']);
     expect((await readCurrent(env.deps.paths))?.version).toBe('1.2.0');
     expect(env.db.maintenance?.enabled).toBe(false);
@@ -162,7 +195,9 @@ describe('Update', () => {
       // Die neue Version wird nie bereit, die alte schon.
       env.health.version = o.env.IPAM_VERSION === '1.3.0' ? null : (o.env.IPAM_VERSION ?? null);
     };
-    const { jobId } = await startUpdate('1.3.0', { db: { schemaVersion: 3, reversible: false, contract: true } });
+    const { jobId } = await startUpdate('1.3.0', {
+      db: { schemaVersion: 3, reversible: false, contract: true },
+    });
     const result = await runJob(env.deps, jobId);
     expect(result.exitCode).toBe(IPAMCTL_EXIT.FAILED_ROLLED_BACK);
     const evts = await events(jobId);
@@ -186,10 +221,15 @@ describe('Update', () => {
   });
 
   it('übernimmt nextKeys nach erfolgreichem Update', async () => {
-    const next = { id: 'next', key: env.key.trusted.key.replace(/^./, env.key.trusted.key[0] === 'A' ? 'B' : 'A') };
+    const next = {
+      id: 'next',
+      key: env.key.trusted.key.replace(/^./, env.key.trusted.key[0] === 'A' ? 'B' : 'A'),
+    };
     const { jobId } = await startUpdate('1.3.0', { nextKeys: [next] });
     expect((await runJob(env.deps, jobId)).exitCode).toBe(IPAMCTL_EXIT.OK);
-    const stored = JSON.parse(await readFile(env.deps.paths.rotatedKeys, 'utf8')) as { keys: { id: string }[] };
+    const stored = JSON.parse(await readFile(env.deps.paths.rotatedKeys, 'utf8')) as {
+      keys: { id: string }[];
+    };
     expect(stored.keys.map((k) => k.id)).toEqual(['next']);
   });
 });
@@ -198,7 +238,11 @@ describe('Lock', () => {
   it('erlaubt nur einen Job zur Zeit', async () => {
     await startUpdate();
     await expect(
-      prepareJob(env.deps, { kind: 'backup', requestedBy, createdAt: new Date().toISOString() }, null),
+      prepareJob(
+        env.deps,
+        { kind: 'backup', requestedBy, createdAt: new Date().toISOString() },
+        null,
+      ),
     ).rejects.toMatchObject({ code: 'busy', exitCode: IPAMCTL_EXIT.BUSY });
   });
 
@@ -235,7 +279,13 @@ describe('Wiederaufnahme über das Journal', () => {
     void runJob(env.deps, jobId);
     await crashed$;
     const crashed = await events(jobId);
-    expect(stepsOf(crashed)).toEqual(['preflight', 'pull_images', 'maintenance_on', 'backup', 'migrate']);
+    expect(stepsOf(crashed)).toEqual([
+      'preflight',
+      'pull_images',
+      'maintenance_on',
+      'backup',
+      'migrate',
+    ]);
     expect(crashed.at(-1)).toMatchObject({ type: 'step.started', step: 'deploy' });
 
     env.docker.options.onDeploy = (o) => {
@@ -261,7 +311,13 @@ describe('Wiederaufnahme über das Journal', () => {
   it('wiederholt eine fehlgeschlagene Migration nach Neustart nicht, sondern führt den Fehlerpfad zu Ende', async () => {
     const { jobId } = await startUpdate();
     const j = await Journal.open(env.deps.paths, jobId);
-    await j.append({ type: 'job.started', kind: 'update', fromVersion: '1.2.0', toVersion: '1.3.0', requestedBy });
+    await j.append({
+      type: 'job.started',
+      kind: 'update',
+      fromVersion: '1.2.0',
+      toVersion: '1.3.0',
+      requestedBy,
+    });
     // Schritte bis zum Backup „echt“ laufen lassen, dann den Fehler der Migration vorgeben.
     env.docker.options.migrateExit = 1;
     const realCreate = env.docker.createJobService.bind(env.docker);
@@ -290,7 +346,10 @@ describe('Wiederaufnahme über das Journal', () => {
     expect(result.exitCode).toBe(IPAMCTL_EXIT.FAILED_ROLLED_BACK);
     expect(migrateStarts).toBe(1);
     expect(restoreCalls).toBe(2);
-    expect((await events(jobId)).at(-1)).toMatchObject({ type: 'job.rolled_back', method: 'restore' });
+    expect((await events(jobId)).at(-1)).toMatchObject({
+      type: 'job.rolled_back',
+      method: 'restore',
+    });
   });
 
   it('ein abgeschlossenes Journal wird nicht erneut ausgeführt', async () => {
@@ -309,9 +368,17 @@ describe('Wiederaufnahme über das Journal', () => {
     const { jobId } = await startUpdate();
     const name = jobServiceName(jobId);
     // Job-Container lief und ist beendet, Journal unvollständig.
-    env.docker.services.set(name, { task: { state: 'failed', exitCode: 137, error: 'OOM' }, logs: '' });
+    env.docker.services.set(name, {
+      task: { state: 'failed', exitCode: 137, error: 'OOM' },
+      logs: '',
+    });
     expect(await superviseJob(env.deps, jobId)).toBe('relaunched');
-    const spec = env.docker.callsOf('createJobService').at(-1)!.args[0] as { name: string; args: string[]; networks: string[]; mounts: { source: string }[] };
+    const spec = env.docker.callsOf('createJobService').at(-1)!.args[0] as {
+      name: string;
+      args: string[];
+      networks: string[];
+      mounts: { source: string }[];
+    };
     expect(spec.name).toBe(name);
     expect(spec.args).toEqual(['job-run', jobId]);
     expect(spec.networks).toEqual(['ipam_db_net', 'ipam_updater_net']);
@@ -319,7 +386,10 @@ describe('Wiederaufnahme über das Journal', () => {
     expect(await superviseJob(env.deps, jobId)).toBe('running');
 
     for (let i = 0; i < MAX_LAUNCHES; i++) {
-      env.docker.services.set(name, { task: { state: 'failed', exitCode: 1, error: null }, logs: '' });
+      env.docker.services.set(name, {
+        task: { state: 'failed', exitCode: 1, error: null },
+        logs: '',
+      });
       await superviseJob(env.deps, jobId);
     }
     const evts = await events(jobId);
@@ -334,7 +404,13 @@ describe('Installation', () => {
     const target = signedManifest(manifestFor('1.2.0', {}, '2'), env.key);
     const jobId = await prepareJob(
       env.deps,
-      { kind: 'install', requestedBy, manifest: target.raw, signature: target.signature, createdAt: new Date().toISOString() },
+      {
+        kind: 'install',
+        requestedBy,
+        manifest: target.raw,
+        signature: target.signature,
+        createdAt: new Date().toISOString(),
+      },
       'ghcr.io/getzorma/ipam-updater@sha256:' + '2'.repeat(64),
     );
     const first = await runJob(env.deps, jobId);
@@ -343,7 +419,9 @@ describe('Installation', () => {
     expect(stepsOf(evts)).toEqual(['preflight', 'pull_images', 'start_db', 'migrate', 'deploy']);
     expect(evts.some((e) => e.type === 'job.succeeded')).toBe(false);
     expect(await readLock(env.deps.paths)).not.toBeNull();
-    const startDb = env.docker.callsOf('stackDeploy')[0]!.args[0] as { env: Record<string, string> };
+    const startDb = env.docker.callsOf('stackDeploy')[0]!.args[0] as {
+      env: Record<string, string>;
+    };
     expect(startDb.env.APP_REPLICAS).toBe('0');
 
     env.deps.attachedNetworks = ['ipam_db_net', 'ipam_updater_net'];
@@ -361,7 +439,13 @@ describe('Installation', () => {
     const signed = await installRelease(env, m);
     const jobId = await prepareJob(
       env.deps,
-      { kind: 'install', requestedBy, manifest: signed.raw, signature: signed.signature, createdAt: new Date().toISOString() },
+      {
+        kind: 'install',
+        requestedBy,
+        manifest: signed.raw,
+        signature: signed.signature,
+        createdAt: new Date().toISOString(),
+      },
       null,
     );
     expect((await runJob(env.deps, jobId)).exitCode).toBe(IPAMCTL_EXIT.NOOP);
@@ -376,7 +460,16 @@ describe('Rollback', () => {
 
   it('reversibles Release: nur Images zurück', async () => {
     await updated();
-    const jobId = await prepareJob(env.deps, { kind: 'rollback', requestedBy, expectedPreviousVersion: '1.2.0', createdAt: new Date().toISOString() }, null);
+    const jobId = await prepareJob(
+      env.deps,
+      {
+        kind: 'rollback',
+        requestedBy,
+        expectedPreviousVersion: '1.2.0',
+        createdAt: new Date().toISOString(),
+      },
+      null,
+    );
     const restoresBefore = env.dump.restores.length;
     expect((await runJob(env.deps, jobId)).exitCode).toBe(IPAMCTL_EXIT.OK);
     const evts = await events(jobId);
@@ -389,15 +482,40 @@ describe('Rollback', () => {
 
   it('Contract-Release: Restore des Pre-Update-Backups', async () => {
     await updated({ db: { schemaVersion: 3, reversible: false, contract: true } });
-    const jobId = await prepareJob(env.deps, { kind: 'rollback', requestedBy, expectedPreviousVersion: null, createdAt: new Date().toISOString() }, null);
+    const jobId = await prepareJob(
+      env.deps,
+      {
+        kind: 'rollback',
+        requestedBy,
+        expectedPreviousVersion: null,
+        createdAt: new Date().toISOString(),
+      },
+      null,
+    );
     expect((await runJob(env.deps, jobId)).exitCode).toBe(IPAMCTL_EXIT.OK);
-    expect(stepsOf(await events(jobId))).toEqual(['preflight', 'maintenance_on', 'restore_db', 'redeploy_previous', 'verify', 'finalize']);
+    expect(stepsOf(await events(jobId))).toEqual([
+      'preflight',
+      'maintenance_on',
+      'restore_db',
+      'redeploy_previous',
+      'verify',
+      'finalize',
+    ]);
     expect(env.dump.restores).toHaveLength(1);
   });
 
   it('lehnt eine veraltete Ansicht (falsche Vorversion) ab', async () => {
     await updated();
-    const jobId = await prepareJob(env.deps, { kind: 'rollback', requestedBy, expectedPreviousVersion: '1.1.0', createdAt: new Date().toISOString() }, null);
+    const jobId = await prepareJob(
+      env.deps,
+      {
+        kind: 'rollback',
+        requestedBy,
+        expectedPreviousVersion: '1.1.0',
+        createdAt: new Date().toISOString(),
+      },
+      null,
+    );
     expect((await runJob(env.deps, jobId)).exitCode).toBe(IPAMCTL_EXIT.USAGE);
     expect((await readCurrent(env.deps.paths))?.version).toBe('1.3.0');
   });
@@ -406,24 +524,47 @@ describe('Rollback', () => {
 describe('Backup und Restore', () => {
   it('Backup-Job erzeugt ein geprüftes Backup', async () => {
     await installRelease(env, manifestFor('1.2.0', {}, '2'));
-    const jobId = await prepareJob(env.deps, { kind: 'backup', requestedBy, createdAt: new Date().toISOString() }, null);
+    const jobId = await prepareJob(
+      env.deps,
+      { kind: 'backup', requestedBy, createdAt: new Date().toISOString() },
+      null,
+    );
     expect((await runJob(env.deps, jobId)).exitCode).toBe(IPAMCTL_EXIT.OK);
     const evts = await events(jobId);
     expect(stepsOf(evts)).toEqual(JOB_PLAN.backup);
     const backups = await listBackups(env.deps.paths.backups);
-    expect(backups[0]).toMatchObject({ kind: 'manual', appVersion: '1.2.0', schemaVersion: 2, encrypted: false });
+    expect(backups[0]).toMatchObject({
+      kind: 'manual',
+      appVersion: '1.2.0',
+      schemaVersion: 2,
+      encrypted: false,
+    });
   });
 
   it('Restore: App auf 0, Sicherheits-Dump, Import, passendes Release deployen', async () => {
     await installRelease(env, manifestFor('1.2.0', {}, '2'));
-    const bak = await prepareJob(env.deps, { kind: 'backup', requestedBy, createdAt: new Date().toISOString() }, null);
+    const bak = await prepareJob(
+      env.deps,
+      { kind: 'backup', requestedBy, createdAt: new Date().toISOString() },
+      null,
+    );
     await runJob(env.deps, bak);
     const file = (await listBackups(env.deps.paths.backups))[0]!.file;
     const saved = env.db.content;
     env.db.content = 'SPÄTERE ÄNDERUNGEN\n';
 
     env.clock.now += 60_000;
-    const jobId = await prepareJob(env.deps, { kind: 'restore', requestedBy, file, identityFile: null, createdAt: new Date().toISOString() }, null);
+    const jobId = await prepareJob(
+      env.deps,
+      {
+        kind: 'restore',
+        requestedBy,
+        file,
+        identityFile: null,
+        createdAt: new Date().toISOString(),
+      },
+      null,
+    );
     expect((await runJob(env.deps, jobId)).exitCode).toBe(IPAMCTL_EXIT.OK);
     expect(stepsOf(await events(jobId))).toEqual(JOB_PLAN.restore);
     expect(env.docker.callsOf('scaleService')[0]!.args).toEqual(['ipam_app', 0]);
@@ -434,12 +575,26 @@ describe('Backup und Restore', () => {
 
   it('Restore eines manipulierten Backups wird im Preflight abgelehnt', async () => {
     await installRelease(env, manifestFor('1.2.0', {}, '2'));
-    const bak = await prepareJob(env.deps, { kind: 'backup', requestedBy, createdAt: new Date().toISOString() }, null);
+    const bak = await prepareJob(
+      env.deps,
+      { kind: 'backup', requestedBy, createdAt: new Date().toISOString() },
+      null,
+    );
     await runJob(env.deps, bak);
     const meta = (await listBackups(env.deps.paths.backups))[0]!;
     const { appendFile } = await import('node:fs/promises');
     await appendFile(path.join(env.deps.paths.backups, meta.file), 'x');
-    const jobId = await prepareJob(env.deps, { kind: 'restore', requestedBy, file: meta.file, identityFile: null, createdAt: new Date().toISOString() }, null);
+    const jobId = await prepareJob(
+      env.deps,
+      {
+        kind: 'restore',
+        requestedBy,
+        file: meta.file,
+        identityFile: null,
+        createdAt: new Date().toISOString(),
+      },
+      null,
+    );
     expect((await runJob(env.deps, jobId)).exitCode).toBe(IPAMCTL_EXIT.PREFLIGHT_FAILED);
     expect(env.docker.callsOf('scaleService')).toHaveLength(0);
   });
