@@ -1,5 +1,9 @@
-// Platzhalter aus AP-00 – Besitzer: AP-15 (siehe src/server/contracts/api-routes.ts).
-import { notImplementedRoute } from '@/server/http/stub';
+import { idParamsSchema } from '@/server/contracts/common';
+import { withApi } from '@/server/http';
+import { statsService } from '@/server/services';
 
 /** Auslastung eines Standorts */
-export const GET = notImplementedRoute('AP-15', 'site.read');
+export const GET = withApi(
+  { permission: 'site.read', audience: 'staff', params: idParamsSchema },
+  async ({ actor, params }) => statsService.site(actor, params.id),
+);

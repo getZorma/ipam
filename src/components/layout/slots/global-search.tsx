@@ -1,3 +1,5 @@
+import { GlobalSearchInput } from '@/components/ipam/search/global-search-input';
+
 /**
  * Layout-Slot (AP-00). Besitzer: AP-15.
  * Globales Suchfeld in der Kopfzeile der Betreiber-Oberfläche.
@@ -5,5 +7,5 @@
  * Datei (Export-Name und Props bleiben), damit Layout und Fachpaket nicht dieselbe Datei ändern.
  */
 export function GlobalSearchSlot() {
-  return null;
+  return <GlobalSearchInput />;
 }
