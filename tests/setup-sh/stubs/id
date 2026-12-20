@@ -1,0 +1,2 @@
+#!/usr/bin/env bash
+if [[ ${1:-} == -u ]]; then echo "${STUB_UID:-0}"; else /usr/bin/id "$@"; fi
