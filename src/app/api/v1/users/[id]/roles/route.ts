@@ -1,5 +1,15 @@
-// Platzhalter aus AP-00 – Besitzer: AP-06 (siehe src/server/contracts/api-routes.ts).
-import { notImplementedRoute } from '@/server/http/stub';
+import { idParamsSchema, setUserRolesInputSchema } from '@/server/contracts';
+import { withApi } from '@/server/http';
+import { userService } from '@/server/services/user';
 
-/** Rollen setzen */
-export const PUT = notImplementedRoute('AP-06', ['user.manage', 'customer_user.manage']);
+/** Rollen setzen (ersetzt alle manuell vergebenen Rollen) */
+export const PUT = withApi(
+  {
+    permission: ['user.manage', 'customer_user.manage'],
+    audience: 'staff',
+    allowToken: false,
+    params: idParamsSchema,
+    body: setUserRolesInputSchema,
+  },
+  ({ actor, params, body }) => userService.setRoles(actor, params.id, body),
+);
