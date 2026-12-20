@@ -85,6 +85,7 @@ import {
   editableFields,
   formatValue,
   inAnyRange,
+  isDhcpManaged,
   networkPrefix,
   networkResource,
   toDto,
@@ -232,7 +233,8 @@ interface RowProblem {
 
 /**
  * Prüft eine bestehende Zeile für Ändern/Freigeben. Liefert das erste Problem (Reihenfolge:
- * Gateway → Recht → `staff_locked` → DHCP-Bereich → Feldrechte) oder `null`.
+ * Gateway → Recht → `staff_locked` → DHCP (Status `dhcp` oder DHCP-Bereich) → Feldrechte) oder
+ * `null`.
  */
 function checkWrite(
   actor: Actor,
@@ -246,7 +248,7 @@ function checkWrite(
   if (mode === null) return { problem: 'forbidden', mode };
   if (actor.type === 'customer') {
     if (record.address.staffLocked) return { problem: 'staff_locked', mode };
-    if (inAnyRange(record.address, dhcp)) return { problem: 'address_in_dhcp_range', mode };
+    if (isDhcpManaged(record.address, dhcp)) return { problem: 'address_in_dhcp_range', mode };
   }
   const allowed = editableFields(mode);
   if (changed.some((field) => !allowed.includes(field))) return { problem: 'forbidden', mode };

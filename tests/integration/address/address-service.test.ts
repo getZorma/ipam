@@ -580,6 +580,108 @@ describe('bulk', () => {
   });
 });
 
+describe('Status dhcp ist für Kunden nicht änderbar (Entscheidung Koordinator)', () => {
+  /** Netz des Kunden A ohne DHCP-Bereich: .40 hat Status `dhcp`, .41 ist normal vergeben. */
+  async function setup() {
+    const net = await freshNetwork(f, { customerId: f.customerA.id });
+    const lease = await createAddress(net.network.id, net.ip(40), {
+      status: 'dhcp',
+      hostname: 'lease-40',
+    });
+    const normal = await createAddress(net.network.id, net.ip(41), { hostname: 'srv-41' });
+    return { net, lease, normal };
+  }
+
+  it.each([
+    ['Kunde-Benutzer', () => custA()],
+    ['Kunde-Admin', () => custAdminA()],
+  ])('%s: ändern, Status wechseln und freigeben werden abgelehnt', async (_label, actor) => {
+    const { lease } = await setup();
+    await expectError(
+      addressService.update(actor(), lease.id, { version: 1, hostname: 'gekapert' }),
+      'address_in_dhcp_range',
+      409,
+    );
+    await expectError(
+      addressService.update(actor(), lease.id, { version: 1, status: 'assigned' }),
+      'address_in_dhcp_range',
+      409,
+    );
+    await expectError(
+      addressService.release(actor(), lease.id, { version: 1 }),
+      'address_in_dhcp_range',
+      409,
+    );
+    expect(await addressRow(lease.id)).toMatchObject({
+      status: 'dhcp',
+      hostname: 'lease-40',
+      version: 1,
+    });
+    expect(await auditEntries(lease.id)).toHaveLength(0);
+  });
+
+  it('Bulk: eine dhcp-Zeile bricht den ganzen Vorgang ab', async () => {
+    const { lease, normal } = await setup();
+    await expect(
+      addressService.bulk(custA(), {
+        action: 'update',
+        ids: [normal.id, lease.id],
+        patch: { description: 'nie' },
+      }),
+    ).rejects.toMatchObject({
+      code: 'address_in_dhcp_range',
+      details: { errors: [{ id: lease.id, code: 'address_in_dhcp_range' }] },
+    });
+    await expect(
+      addressService.bulk(custA(), { action: 'release', ids: [normal.id, lease.id] }),
+    ).rejects.toMatchObject({ code: 'address_in_dhcp_range' });
+    expect((await addressRow(normal.id))?.description).toBeNull();
+    expect(await addressRow(lease.id)).not.toBeNull();
+  });
+
+  it('gilt auch für eine einzeln zugewiesene IP im geteilten Netz', async () => {
+    const row = await createAddress(f.netShared.id, '10.1.3.70', {
+      customerId: f.customerA.id,
+      status: 'dhcp',
+    });
+    await expectError(
+      addressService.update(custA(), row.id, { version: 1, hostname: 'x' }),
+      'address_in_dhcp_range',
+      409,
+    );
+  });
+
+  it('DTO: Kunden sehen die Zeile als gesperrt, den Betrieb betrifft die Regel nicht', async () => {
+    const { net, lease, normal } = await setup();
+    const forCustomer = await addressService.get(custA(), lease.id);
+    expect(forCustomer).toMatchObject({ status: 'dhcp', locked: true });
+    expect((await addressService.get(custA(), normal.id)).locked).toBe(false);
+    const listed = (await addressService.listInNetwork(custA(), net.network.id, { limit: 50 }))
+      .items;
+    expect(listed.find((a) => a.id === lease.id)?.locked).toBe(true);
+
+    expect((await addressService.get(op, lease.id)).locked).toBe(false);
+    const updated = await addressService.update(op, lease.id, { version: 1, hostname: 'nb-17' });
+    expect(updated).toMatchObject({ hostname: 'nb-17', status: 'dhcp' });
+    // Erst wenn der Betrieb den Status ändert, darf der Kunde die Zeile wieder pflegen.
+    await addressService.update(op, lease.id, { version: 2, status: 'assigned' });
+    const byCustomer = await addressService.update(custA(), lease.id, {
+      version: 3,
+      description: 'jetzt fest vergeben',
+    });
+    expect(byCustomer).toMatchObject({ locked: false, description: 'jetzt fest vergeben' });
+  });
+
+  it('Kunden können den Status dhcp nicht setzen', async () => {
+    const { normal } = await setup();
+    await expectError(
+      addressService.update(custA(), normal.id, { version: 1, status: 'dhcp' } as never),
+      'validation_failed',
+      400,
+    );
+  });
+});
+
 describe('nextFree / allocate', () => {
   it('überspringt Gateways, belegte Adressen und DHCP-Bereiche', async () => {
     const net = await freshNetwork(f, { dhcp: true });

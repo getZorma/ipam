@@ -26,7 +26,7 @@
   "address_in_use": "The address is already in use.",
   "address_outside_network": "The address is outside the network.",
   "address_reserved": "Network and broadcast addresses cannot be assigned.",
-  "address_in_dhcp_range": "The address is inside a DHCP range.",
+  "address_in_dhcp_range": "The address is managed by DHCP (DHCP status or inside a DHCP range) and cannot be changed here.",
   "staff_locked": "The address was locked by the operator.",
   "invalid_role_scope": "This combination of role and scope is not allowed.",
   "last_superadmin": "The last local superadmin must be kept.",
