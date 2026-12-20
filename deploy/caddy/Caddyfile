@@ -65,7 +65,9 @@
 }
 
 (hsts) {
-	header Strict-Transport-Security "max-age=31536000"
+	# `>`: erst beim Schreiben der Antwort setzen und damit ersetzen – die App sendet den Header
+	# hinter HTTPS selbst (src/proxy.ts); ohne das Ersetzen käme er doppelt beim Browser an.
+	header >Strict-Transport-Security "max-age=31536000"
 }
 
 # --- TLS-Varianten ------------------------------------------------------------------------
