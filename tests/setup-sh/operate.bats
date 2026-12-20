@@ -341,3 +341,12 @@ ipamctl_lines() { grep -E '^run ' "$STUB_STATE/docker.log" || true; }
   run "$SETUP_SH" restore "$IPAM_HOME/backups/x.sql.zst" --non-interactive --yes
   [ "$status" -eq 0 ]
 }
+
+@test "uninstall: entfernt übrig gebliebene Job-Dienste von ipamctl und setup.sh, nicht aber fremde Dienste" {
+  export STUB_PS="" STUB_SERVICES="ipam-job-upd-20261219T101500Z-ab12cd ipam-setup-admin-1a2b3c fremder-dienst"
+  run "$SETUP_SH" uninstall --non-interactive --yes
+  [ "$status" -eq 0 ]
+  grep -qx 'ipam-job-upd-20261219T101500Z-ab12cd' "$STUB_STATE/service-rm.log"
+  grep -qx 'ipam-setup-admin-1a2b3c' "$STUB_STATE/service-rm.log"
+  ! grep -q 'fremder-dienst' "$STUB_STATE/service-rm.log"
+}

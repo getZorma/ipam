@@ -7,8 +7,10 @@
 #   __drizzle_migrations nur SELECT
 #
 # MariaDB kann ein auf Datenbankebene gewährtes Recht nicht für eine einzelne Tabelle zurück-
-# nehmen. Deshalb gibt es kein Recht auf `ipam.*`, sondern je Tabelle eines – und dieses Skript
-# muss nach JEDER Migration laufen (`ipamctl` im Schritt `migrate`, unmittelbar danach).
+# nehmen. Deshalb gibt es kein Recht auf `ipam.*`, sondern je Tabelle eines – und neue Tabellen
+# (Migrationen) brauchen neue Rechte. Im Stack läuft das Skript deshalb als Dienst `dbgrants` im
+# Schleifenmodus (SYNC_INTERVAL): Es erkennt neue Tabellen binnen weniger Sekunden und hängt
+# damit weder von der Reihenfolge der Deploy-Schritte noch von `ipamctl` ab.
 # Idempotent; nimmt außerdem Rechte zurück, die ipam_app auf Datenbankebene bekäme.
 #
 # Umgebung:
@@ -18,6 +20,8 @@
 #   DB_APP_USER                Standard ipam_app
 #   DB_ADMIN_USER              Standard root (alternativ ipam_migrate, hat GRANT OPTION)
 #   DB_ADMIN_PASSWORD_FILE     Datei mit dem Passwort des Admin-Benutzers (Pflicht)
+#   SYNC_INTERVAL              Sekunden; gesetzt = Dauerbetrieb (neue Tabellen erkennen, alle
+#                              5 Minuten zusätzlich vollständig abgleichen), leer = einmal
 set -eu
 
 DB_NAME="${DB_NAME:-ipam}"
@@ -58,6 +62,10 @@ run_sql() {
 
 grantee="'${APP_USER}'@'%'"
 
+list_tables() {
+	run_sql "SELECT table_name FROM information_schema.tables WHERE table_schema = '${DB_NAME}' AND table_type = 'BASE TABLE' ORDER BY table_name" "$@"
+}
+
 # REVOKE schlägt fehl, wenn es das Recht nicht gibt (1141 Datenbank/Tabelle: 1147). Das ist der
 # Normalfall und kein Fehler; jede andere Meldung bricht ab. (information_schema zeigt dem
 # Migrationsbenutzer die Rechte anderer Konten nicht, deshalb wird nicht vorab gesucht.)
@@ -69,19 +77,19 @@ revoke_if_granted() {
 		*"ERROR 1141"* | *"ERROR 1147"*) ;;
 		*)
 			echo "sync-grants: $output" >&2
-			exit 1
+			return 1
 			;;
 		esac
 	fi
 }
 
-# Rechte auf Datenbankebene würden die Tabellenregeln aushebeln; auf audit_log zählt nur das,
-# was unten gewährt wird.
-revoke_if_granted "REVOKE ALL PRIVILEGES ON \`${DB_NAME}\`.* FROM ${grantee}" "$@"
-revoke_if_granted "REVOKE ALL PRIVILEGES ON \`${DB_NAME}\`.\`audit_log\` FROM ${grantee}" "$@"
-
-{
-	run_sql "SELECT table_name FROM information_schema.tables WHERE table_schema = '${DB_NAME}' AND table_type = 'BASE TABLE' ORDER BY table_name" "$@" |
+# apply_grants <mariadb-optionen…>
+apply_grants() {
+	# Rechte auf Datenbankebene würden die Tabellenregeln aushebeln; auf audit_log zählt nur das,
+	# was unten gewährt wird.
+	revoke_if_granted "REVOKE ALL PRIVILEGES ON \`${DB_NAME}\`.* FROM ${grantee}" "$@" || return 1
+	revoke_if_granted "REVOKE ALL PRIVILEGES ON \`${DB_NAME}\`.\`audit_log\` FROM ${grantee}" "$@" || return 1
+	list_tables "$@" |
 		while IFS= read -r table; do
 			case "$table" in
 			*[!A-Za-z0-9_]*) continue ;;
@@ -97,8 +105,36 @@ revoke_if_granted "REVOKE ALL PRIVILEGES ON \`${DB_NAME}\`.\`audit_log\` FROM ${
 				echo "GRANT SELECT, INSERT, UPDATE, DELETE ON \`${DB_NAME}\`.\`${table}\` TO ${grantee};"
 				;;
 			esac
-		done
-} >"$sql"
+		done >"$sql"
+	mariadb "$@" --database="$DB_NAME" <"$sql" || return 1
+	echo "sync-grants: Rechte von ${APP_USER} auf ${DB_NAME} gesetzt ($(grep -c "^GRANT" "$sql") Tabellen)"
+}
 
-mariadb "$@" --database="$DB_NAME" <"$sql"
-echo "sync-grants: Rechte von ${APP_USER} auf ${DB_NAME} gesetzt ($(grep -c "^GRANT" "$sql") Tabellen)"
+if [ -z "${SYNC_INTERVAL:-}" ]; then
+	apply_grants "$@"
+	exit $?
+fi
+
+case "$SYNC_INTERVAL" in
+*[!0-9]* | "")
+	echo "sync-grants: SYNC_INTERVAL muss eine Zahl sein" >&2
+	exit 2
+	;;
+esac
+last=""
+idle=0
+full=$((300 / SYNC_INTERVAL))
+while true; do
+	if tables=$(list_tables "$@" 2>/dev/null) && [ -n "$tables" ]; then
+		if [ "$tables" != "$last" ] || [ "$idle" -ge "$full" ]; then
+			# Fehler (DB noch nicht bereit, Migration läuft) sind im Dauerbetrieb kein Grund zum Beenden.
+			if (apply_grants "$@"); then
+				last=$tables
+				idle=0
+			fi
+		else
+			idle=$((idle + 1))
+		fi
+	fi
+	sleep "$SYNC_INTERVAL"
+done

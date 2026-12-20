@@ -40,7 +40,8 @@ ARG APP_VERSION=0.0.0
 # Nur für Test-Builds: eingebettete Schlüssel (updater/keys/trusted-keys.json) ersetzen.
 # Release-Builds lassen das leer; zur Laufzeit lässt sich nichts ersetzen.
 ARG IPAM_TRUSTED_KEYS_JSON=
-RUN cd updater && IPAM_UPDATER_VERSION="${APP_VERSION}" IPAM_TRUSTED_KEYS_JSON="${IPAM_TRUSTED_KEYS_JSON}" node build.mjs
+WORKDIR /src/updater
+RUN IPAM_UPDATER_VERSION="${APP_VERSION}" IPAM_TRUSTED_KEYS_JSON="${IPAM_TRUSTED_KEYS_JSON}" node build.mjs
 
 FROM ${DOCKER_CLI_IMAGE} AS dockercli
 

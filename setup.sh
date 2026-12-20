@@ -373,6 +373,7 @@ env_load() {
 readonly ENV_KEY_ORDER=(
   IPAM_HOME IPAM_DOMAIN BASE_URL TLS_MODE ACME_EMAIL TRUST_PROXY_HOPS LOG_LEVEL
   UPDATE_CHANNEL UPDATE_CHECK_ENABLED UPDATE_MANIFEST_BASE_URL IPAM_SECRETS_VERSION IPAM_SECRET_DB_MIGRATE APP_REPLICAS
+  IPAM_HTTP_PORT IPAM_HTTPS_PORT
   SMTP_HOST SMTP_PORT SMTP_USER SMTP_FROM SMTP_SECURITY
   ENTRA_TENANT_ID ENTRA_CLIENT_ID
   BACKUP_CRON BACKUP_RETENTION_DAILY BACKUP_RETENTION_WEEKLY BACKUP_AGE_RECIPIENTS AUDIT_RETENTION_DAYS
@@ -1630,7 +1631,7 @@ readonly SETTABLE_KEYS=(
   SMTP_HOST SMTP_PORT SMTP_USER SMTP_FROM SMTP_SECURITY
   ENTRA_TENANT_ID ENTRA_CLIENT_ID
   BACKUP_CRON BACKUP_RETENTION_DAILY BACKUP_RETENTION_WEEKLY BACKUP_AGE_RECIPIENTS
-  AUDIT_RETENTION_DAYS LOG_LEVEL TRUST_PROXY_HOPS APP_REPLICAS
+  AUDIT_RETENTION_DAYS LOG_LEVEL TRUST_PROXY_HOPS APP_REPLICAS IPAM_HTTP_PORT IPAM_HTTPS_PORT
 )
 
 config_set() {
@@ -1648,7 +1649,7 @@ config_set() {
       TLS_MODE) [[ $value =~ ^(acme|custom|internal|off)$ ]] || die "$EX_USAGE" "TLS_MODE: acme, custom, internal oder off." ;;
       UPDATE_CHANNEL) [[ $value =~ ^(stable|beta)$ ]] || die "$EX_USAGE" "UPDATE_CHANNEL: stable oder beta." ;;
       SMTP_SECURITY) [[ $value =~ ^(none|starttls|tls)$ ]] || die "$EX_USAGE" "SMTP_SECURITY: none, starttls oder tls." ;;
-      SMTP_PORT) [[ $value =~ $RE_PORT ]] || die "$EX_USAGE" "SMTP_PORT: Portnummer erwartet." ;;
+      SMTP_PORT | IPAM_HTTP_PORT | IPAM_HTTPS_PORT) [[ $value =~ $RE_PORT ]] || die "$EX_USAGE" "SMTP_PORT: Portnummer erwartet." ;;
       BASE_URL) [[ $value =~ ^https://[^/[:space:]]+$ ]] || die "$EX_USAGE" "BASE_URL: https://host[:port] erwartet." ;;
       BACKUP_CRON) [[ $value =~ $RE_CRON ]] || die "$EX_USAGE" "BACKUP_CRON: fünf Cron-Felder erwartet." ;;
       BACKUP_RETENTION_* | AUDIT_RETENTION_DAYS | TRUST_PROXY_HOPS | APP_REPLICAS) [[ $value =~ $RE_INT ]] || die "$EX_USAGE" "$key: Zahl erwartet." ;;
@@ -1754,6 +1755,15 @@ cmd_export_keys() {
   info "Bewahren Sie Datei und Passphrase getrennt von den Backups auf."
 }
 
+# remove_job_services: entfernt einmalige Job-Dienste, die an den Stack-Netzen hängen.
+remove_job_services() {
+  local name
+  while IFS= read -r name; do
+    [[ $name =~ ^ipam-(job|setup)-[A-Za-z0-9._-]+$ ]] || continue
+    docker service rm "$name" >/dev/null 2>&1 || true
+  done < <(docker service ls --format '{{.Name}}' 2>/dev/null || true)
+}
+
 cmd_uninstall() {
   require_root
   lock_home
@@ -1773,7 +1783,15 @@ cmd_uninstall() {
   fi
   if docker stack ls --format '{{.Name}}' 2>/dev/null | grep -qx "$STACK_NAME"; then
     step "Stack entfernen"
-    docker stack rm "$STACK_NAME" >/dev/null
+    # Übrig gebliebene Job-Dienste von ipamctl (ipam-job-*) und setup.sh (ipam-setup-*) hängen an den
+    # Stack-Netzen und würden deren Entfernen blockieren.
+    remove_job_services
+    docker stack rm "$STACK_NAME" >/dev/null || {
+      warn "docker stack rm war nicht vollständig – neuer Versuch."
+      remove_job_services
+      sleep 5
+      docker stack rm "$STACK_NAME" >/dev/null || die "$EX_ERROR" "Der Stack $STACK_NAME ließ sich nicht entfernen."
+    }
     local waited=0
     while ((waited < 120)) && [[ -n $(docker ps -q --filter "label=com.docker.stack.namespace=$STACK_NAME") ]]; do
       sleep 2

@@ -46,6 +46,6 @@ done
 
 if command -v shellcheck >/dev/null 2>&1; then
 	echo "== shellcheck"
-	shellcheck validate.sh embed-keys.sh mariadb/sync-grants.sh mariadb/init/10-ipam-users.sh docker/ipamctl.sh
+	shellcheck validate.sh embed-keys.sh e2e/dind.sh mariadb/sync-grants.sh mariadb/init/10-ipam-users.sh docker/ipamctl.sh
 	echo "ok"
 fi

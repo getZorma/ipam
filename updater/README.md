@@ -18,20 +18,20 @@ pnpm --filter @zorma-ipam/updater test:e2e           # Single-Node-Swarm in dock
 
 ## Aufbau
 
-| Datei                      | Inhalt                                                                                     |
-| -------------------------- | ------------------------------------------------------------------------------------------ |
-| `src/cli.ts`, `src/bin.ts` | Befehle nach Vertrag + `audit-purge`                                                       |
-| `src/trust/`               | Ed25519 über die exakten Manifest-Bytes, Schlüssel (eingebettet + `nextKeys`), Allowlist   |
-| `src/journal.ts`           | `state/jobs/<id>.jsonl`, `fsync` je Zeile, Wiederaufnahme nach Absturz                     |
-| `src/lock.ts`              | `state/job.lock` – ein Job zur Zeit, gehört dem Job (nicht dem Prozess)                   |
-| `src/jobs/`                | Schritt-Engine (`context.ts`), Abläufe (`flows.ts`), Swarm-Jobs (`launch.ts`), `job-run`  |
-| `src/backup/`              | `mariadb-dump` → zstd → (age) → SHA-256 + Metadaten, Verifikation, Restore, Aufbewahrung   |
-| `src/server.ts`            | HTTP-API: HMAC vor dem Routing, Nonce-Cache, feste Whitelist, strikte Körper               |
-| `src/core.ts`              | Fachlogik der API (`UpdaterApi`) und `ipamctl status`                                      |
-| `src/docker/client.ts`     | `DockerClient` (Attrappe in Tests) bzw. Docker-CLI mit Argument-Arrays                     |
-| `src/db.ts`                | Wartungsmodus (`system_state`), Schema-Meta, Audit-Löschlauf (`@ipam_audit_purge`)        |
-| `Dockerfile`               | Updater-Image (Build-Kontext: Repo-Root)                                                   |
-| `e2e/`                     | E2E-Test im dind: Fixture-Stack, App-Attrappe mit echtem `scripts/migrate.mjs`             |
+| Datei                                 | Inhalt                                                                                   |
+| ------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `src/cli.ts`, `src/bin.ts`            | Befehle nach Vertrag + `audit-purge`                                                     |
+| `src/trust/`                          | Ed25519 über die exakten Manifest-Bytes, Schlüssel (eingebettet + `nextKeys`), Allowlist |
+| `src/journal.ts`                      | `state/jobs/<id>.jsonl`, `fsync` je Zeile, Wiederaufnahme nach Absturz                   |
+| `src/lock.ts`                         | `state/job.lock` – ein Job zur Zeit, gehört dem Job (nicht dem Prozess)                  |
+| `src/jobs/`                           | Schritt-Engine (`context.ts`), Abläufe (`flows.ts`), Swarm-Jobs (`launch.ts`), `job-run` |
+| `src/backup/`                         | `mariadb-dump` → zstd → (age) → SHA-256 + Metadaten, Verifikation, Restore, Aufbewahrung |
+| `src/server.ts`                       | HTTP-API: HMAC vor dem Routing, Nonce-Cache, feste Whitelist, strikte Körper             |
+| `src/core.ts`                         | Fachlogik der API (`UpdaterApi`) und `ipamctl status`                                    |
+| `src/docker/client.ts`                | `DockerClient` (Attrappe in Tests) bzw. Docker-CLI mit Argument-Arrays                   |
+| `src/db.ts`                           | Wartungsmodus (`system_state`), Schema-Meta, Audit-Löschlauf (`@ipam_audit_purge`)       |
+| `../deploy/docker/updater.Dockerfile` | Updater-Image mit `/bundle` (Build-Kontext: Repo-Root; Build-Arg `APP_VERSION`)          |
+| `e2e/`                                | E2E-Test im dind: Fixture-Stack, App-Attrappe mit echtem `scripts/migrate.mjs`           |
 
 ## Wiederaufnahme
 
@@ -63,15 +63,15 @@ neuem Job-Container“).
 **Variablen für `deploy/stack.yml`** – `ipamctl` ruft `docker stack deploy --prune
 --with-registry-auth` mit dem Inhalt von `config/ipam.env` plus:
 
-| Variable             | Bedeutung                                                     |
-| -------------------- | ------------------------------------------------------------- |
-| `IPAM_IMAGE_APP`     | App-Image mit Digest (auch für Migrations-Job)                |
-| `IPAM_IMAGE_UPDATER` | Updater-Image mit Digest (Dienste `updater` und `backup`)     |
-| `IPAM_IMAGE_PROXY`   | Caddy mit Digest                                              |
-| `IPAM_IMAGE_MARIADB` | MariaDB mit Digest                                            |
-| `IPAM_VERSION`       | Release-Version (für `backup`-Dienst: Backup-Metadaten)       |
-| `IPAM_HOME`          | Host-Pfad, z. B. `/opt/zorma-ipam`                            |
-| `APP_REPLICAS`       | `0` während `start_db` der Installation, sonst Konfiguration  |
+| Variable             | Bedeutung                                                    |
+| -------------------- | ------------------------------------------------------------ |
+| `IPAM_IMAGE_APP`     | App-Image mit Digest (auch für Migrations-Job)               |
+| `IPAM_IMAGE_UPDATER` | Updater-Image mit Digest (Dienste `updater` und `backup`)    |
+| `IPAM_IMAGE_PROXY`   | Caddy mit Digest                                             |
+| `IPAM_IMAGE_MARIADB` | MariaDB mit Digest                                           |
+| `IPAM_VERSION`       | Release-Version (für `backup`-Dienst: Backup-Metadaten)      |
+| `IPAM_HOME`          | Host-Pfad, z. B. `/opt/zorma-ipam`                           |
+| `APP_REPLICAS`       | `0` während `start_db` der Installation, sonst Konfiguration |
 
 Erwartungen an die Stack-Datei (Beispiel: `e2e/stack.yml`):
 
@@ -86,6 +86,7 @@ Erwartungen an die Stack-Datei (Beispiel: `e2e/stack.yml`):
   `${IPAM_HOME}/config` (ro), Umgebung `IPAM_VERSION=${IPAM_VERSION}`, `DB_HOST=mariadb`,
   Secret Migrationspasswort → `DB_MIGRATE_PASSWORD_FILE` (Dump und Audit-Löschlauf laufen als
   `ipam_migrate`); **kein** Socket.
+- Docker-Configs (Caddyfile, MariaDB) lesen aus `${IPAM_BUNDLE_DIR:-/bundle}` – `ipamctl` speichert je Release nur `stack.yml`, das restliche Bundle liegt im Updater-Image der Version (`deploy/docker/updater.Dockerfile`).
 - Das App-Image hat kein `ENTRYPOINT`, das Argumente verschluckt: Der Migrations-Job startet
   `node scripts/migrate.mjs --json` (`MIGRATE_COMMAND`).
 

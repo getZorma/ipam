@@ -21,7 +21,7 @@
 #   mariadb  Datenbank (Volume db_data, gepinnt per Node-Label ipam.db=true)
 #   updater  Updater-API mit Docker-Socket – nur im internen Netz updater_net erreichbar
 #   backup   Backup-Zeitplan und Audit-Löschlauf (Updater-Image, `ipamctl backup-scheduler`), ohne Docker-Socket
-#   dbgrants einmaliger Job: Tabellenrechte von ipam_app (audit_log nur SELECT, INSERT)
+#   dbgrants Hält die Tabellenrechte von ipam_app aktuell (audit_log nur SELECT, INSERT)
 #
 #   edge_net     proxy ⇄ app (und Ausgang ins Internet für ACME, SMTP, Entra)
 #   db_net       app, mariadb, backup – intern, kein Ausgang
@@ -296,9 +296,9 @@ services:
       rollback_config: { order: stop-first }
       restart_policy: { condition: any, delay: 5s }
 
-  # Einmaliger Job (läuft bei jedem Deploy, dessen Updater-Image sich ändert, also bei jedem Release):
-  # setzt die Tabellenrechte von ipam_app (audit_log nur SELECT, INSERT). Läuft als ipam_migrate
-  # (GRANT OPTION auf ipam.*), braucht also kein Root-Passwort. Wiederholt sich, bis die DB bereit ist.
+  # Hält die Tabellenrechte von ipam_app aktuell (audit_log nur SELECT, INSERT): erkennt neue Tabellen
+  # nach Migrationen binnen Sekunden – unabhängig von der Reihenfolge der Deploy-Schritte. Läuft
+  # als ipam_migrate (GRANT OPTION auf ipam.*), braucht also kein Root-Passwort.
   dbgrants:
     image: ${IPAM_IMAGE_UPDATER:?IPAM_IMAGE_UPDATER fehlt}
     entrypoint: ['sh', '/bundle/mariadb/sync-grants.sh']
@@ -310,6 +310,7 @@ services:
       DB_APP_USER: ${DB_USER:-ipam_app}
       DB_ADMIN_USER: ${DB_MIGRATE_USER:-ipam_migrate}
       DB_ADMIN_PASSWORD_FILE: /run/secrets/db_migrate_password
+      SYNC_INTERVAL: '5'
     secrets:
       - source: db_migrate_password
         target: db_migrate_password
@@ -318,10 +319,13 @@ services:
       - { type: tmpfs, target: /tmp, tmpfs: { size: 16777216 } }
     read_only: true
     cap_drop: [ALL]
+    init: true
     logging: *logging
     deploy:
-      mode: replicated-job
-      restart_policy: { condition: on-failure, delay: 5s }
+      mode: replicated
+      replicas: 1
+      update_config: { order: stop-first, parallelism: 1, failure_action: continue }
+      restart_policy: { condition: any, delay: 5s }
 
   backup:
     image: ${IPAM_IMAGE_UPDATER:?IPAM_IMAGE_UPDATER fehlt}

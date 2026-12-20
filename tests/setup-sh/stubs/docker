@@ -85,7 +85,8 @@ case $cmd in
       create) ;;
       ps) echo "Complete 1 second ago" ;;
       logs) printf '%s\n' "${STUB_ADMIN_OUTPUT:-{\"ok\":true,\"userId\":1,\"inviteLink\":\"https://ipam.test/invite/TOKEN123\"}}" ;;
-      rm) ;;
+      rm) printf '%s\n' "$*" >>"$state/service-rm.log" ;;
+      ls) for n in ${STUB_SERVICES:-}; do echo "$n"; done ;;
     esac
     ;;
   stack)
