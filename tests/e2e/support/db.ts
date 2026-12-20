@@ -129,3 +129,29 @@ export async function insertSession(conn: Connection, userId: number): Promise<s
 export async function deleteSeedSessions(conn: Connection): Promise<void> {
   await conn.query(`DELETE FROM sessions WHERE user_agent = 'e2e-seed'`);
 }
+
+/** Führt eine Abfrage auf der Testdatenbank aus (nur für Testvorbereitung und -kontrolle). */
+export async function query<T extends RowDataPacket = RowDataPacket>(
+  sqlText: string,
+  params: unknown[] = [],
+): Promise<T[]> {
+  const conn = await connect();
+  try {
+    const [rows] = await conn.query<T[]>(sqlText, params);
+    return rows;
+  } finally {
+    await conn.end();
+  }
+}
+
+/**
+ * Lässt die letzte Authentifizierung aller Sessions eines Kontos altern – so, als wäre die
+ * Anmeldung `minutes` Minuten her. Damit verlangen geschützte Aktionen die Re-Authentifizierung.
+ */
+export async function ageReauth(email: string, minutes: number): Promise<void> {
+  await query(
+    `UPDATE sessions s JOIN users u ON u.id = s.user_id
+     SET s.reauth_at = UTC_TIMESTAMP(3) - INTERVAL ? MINUTE WHERE u.email = ?`,
+    [minutes, email],
+  );
+}
