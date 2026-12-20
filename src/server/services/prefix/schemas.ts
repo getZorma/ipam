@@ -1,11 +1,10 @@
 /**
- * Eingabeschemata des Prefix-Service, die im Vertrag (`contracts/prefixes.ts`) fehlen bzw.
- * dort korrigiert werden müssen – siehe Änderungswünsche im Abschlussbericht AP-07.
- * Bis zur Entscheidung des Koordinators verwenden Service und Route Handler diese Fassungen.
+ * Eingabeschemata des Prefix-Service, die im Vertrag (`contracts/prefixes.ts`) fehlen: der Body
+ * von `allocate`, die Query-Schemata der Routen und die Body-Varianten mit optionaler `version`
+ * (Header `If-Match`). Siehe Änderungswünsche im Abschlussbericht AP-07.
  */
 import { z } from 'zod';
 import { ipFamilyQuerySchema, versionSchema } from '../../contracts/common';
-import { PREFIX_STATUSES } from '../../contracts/enums';
 import { createNetworkInputSchema } from '../../contracts/networks';
 import {
   FREE_BLOCK_STRATEGIES,
@@ -14,16 +13,6 @@ import {
   splitPrefixInputSchema,
   updateContainerInputSchema,
 } from '../../contracts/prefixes';
-
-/**
- * PATCH eines Containers. Abweichung vom Vertrag: `status` ohne Default – im Vertrag wirkt der
- * Default `'active'` aus `createContainerInputSchema` durch `.partial()` hindurch (Zod 4), ein
- * PATCH ohne `status` würde den Status also stillschweigend auf `active` zurücksetzen.
- */
-export const containerPatchSchema = updateContainerInputSchema.extend({
-  status: z.enum(PREFIX_STATUSES).optional(),
-});
-export type ContainerPatch = z.infer<typeof containerPatchSchema>;
 
 /** Body von `POST /prefixes/{id}/allocate` (im Vertrag nur als TS-Interface vorhanden). */
 export const allocateNetworkInputSchema = z.strictObject({
@@ -35,7 +24,7 @@ export const allocateNetworkInputSchema = z.strictObject({
 
 // Route Handler: `version` darf statt im Body auch im Header `If-Match` stehen (§0.4).
 const optionalVersion = { version: versionSchema.optional() };
-export const containerPatchBodySchema = containerPatchSchema.extend(optionalVersion);
+export const containerPatchBodySchema = updateContainerInputSchema.extend(optionalVersion);
 export const deletePrefixBodySchema = deletePrefixInputSchema.extend(optionalVersion);
 export const splitPrefixBodySchema = splitPrefixInputSchema.extend(optionalVersion);
 

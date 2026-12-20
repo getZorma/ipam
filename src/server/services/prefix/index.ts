@@ -58,6 +58,7 @@ import {
   nextFreeQuerySchema,
   prefixListQuerySchema,
   splitPrefixInputSchema,
+  updateContainerInputSchema,
 } from '../../contracts/prefixes';
 import { bufferToIp, ipToBuffer } from '../../db/binary';
 import { withNetworkEditContext } from '../../db/network-edit-context';
@@ -101,7 +102,7 @@ import type { NewPrefixRow, PrefixRow } from '../../repo/rows';
 import { createNetworkInTx, prepareCreateNetwork } from '../network/create';
 import { computeUsage, loadExtras, toPrefixDto, toStaffDto } from './dto';
 import { adoptDescendants, planPlacement, recordReparents, reparentSummary } from './hierarchy';
-import { allocateNetworkInputSchema, containerPatchSchema } from './schemas';
+import { allocateNetworkInputSchema } from './schemas';
 import {
   invalid,
   parseInput,
@@ -448,7 +449,7 @@ export const prefixService: PrefixService = {
   },
 
   async updateContainer(actor: Actor, id, rawInput: UpdateContainerInput): Promise<PrefixStaffDto> {
-    const input = parseInput(containerPatchSchema, rawInput);
+    const input = parseInput(updateContainerInputSchema, rawInput);
     const { record: existing } = await loadForWrite(actor, id, 'prefix.write');
     const requireIsContainer = (row: PrefixRow) => {
       if (row.kind !== 'container') {
