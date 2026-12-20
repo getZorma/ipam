@@ -63,7 +63,9 @@ export type CreateVpnPoolInput = z.infer<typeof createVpnPoolInputSchema>;
 
 export const updateVpnPoolInputSchema = createVpnPoolInputSchema
   .omit({ prefixId: true, cidr: true })
-  .partial();
+  .partial()
+  // ohne Defaults: ein PATCH darf `isDefault`/`description` nicht stillschweigend zurücksetzen
+  .extend({ isDefault: z.boolean().optional(), description: optionalText(500).optional() });
 export type UpdateVpnPoolInput = z.infer<typeof updateVpnPoolInputSchema>;
 
 // --- Tunnel -----------------------------------------------------------------------------

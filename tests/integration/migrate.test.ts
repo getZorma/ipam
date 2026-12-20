@@ -1,6 +1,6 @@
 /**
  * Vertragstest für `scripts/migrate.mjs` (docs/contracts/migrate.md): idempotent,
- * GET_LOCK('ipam_migrate'), Exit-Codes, Ausgabe der Schemaversion.
+ * GET_LOCK('ipam_migrate:<datenbank>'), Exit-Codes, Ausgabe der Schemaversion.
  */
 import { execFile } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
@@ -75,12 +75,13 @@ describe('scripts/migrate.mjs', () => {
   });
 
   it('wartet auf den Advisory-Lock und bricht mit Exit-Code 3 ab', async () => {
-    await admin.query('SELECT GET_LOCK(?, 0)', ['ipam_migrate']);
+    const lockName = `ipam_migrate:${database}`.slice(0, 64);
+    await admin.query('SELECT GET_LOCK(?, 0)', [lockName]);
     try {
       const result = await migrate(['--lock-timeout', '1']);
       expect(result.code).toBe(MIGRATE_EXIT.LOCK_TIMEOUT);
     } finally {
-      await admin.query('SELECT RELEASE_LOCK(?)', ['ipam_migrate']);
+      await admin.query('SELECT RELEASE_LOCK(?)', [lockName]);
     }
   });
 
