@@ -241,8 +241,9 @@ test.describe('Netzadmin', () => {
     const create = page.getByRole('dialog', { name: 'Adresse anlegen' });
     await create.getByLabel('IP-Adresse').fill('10.30.0.1');
     await create.getByRole('button', { name: 'Anlegen' }).click();
+    // Die Ablehnung erscheint als Meldung (Toast); der Dialog bleibt offen, nichts wurde angelegt.
+    await expect(page.locator('[data-sonner-toast]').first()).toBeVisible();
     await expect(create).toBeVisible();
-    await expect(create.getByRole('alert').or(page.getByRole('status')).first()).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(gatewayRow(page, '10.30.0.1')).toHaveCount(1);
   });

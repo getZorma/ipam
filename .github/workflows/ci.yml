@@ -1,7 +1,14 @@
-# CI (AP-00 Grundgerüst, AP-B9 Ausbau): Lint, Typecheck, Tests, Build, Migrations-Lint,
-# Integration gegen MariaDB 10.11 und 11.8, Playwright, shellcheck/bats, hadolint,
+# CI (AP-00 Grundgerüst, AP-B9/AP-17 Ausbau): Lint, Typecheck, Tests, Build, Migrations-Lint,
+# Integration gegen MariaDB 10.11 und 11.8, Sicherheits-Suite, Playwright (E2E je Rolle gegen
+# den Produktions-Build), shellcheck/bats, Prüfung der Bereitstellungsdateien, hadolint,
 # Abhängigkeits-Audit, Secret-Scan und SAST (CodeQL).
 # `ci-ok` ist die einzige Pflicht-Prüfung für den Branch-Schutz von `main`.
+#
+# Der langsame Stack-Test im dind (setup.sh install → update → rollback → restore) läuft nicht
+# hier, sondern nachts und auf Abruf: upgrade-test.yml.
+#
+# Aktionen sind auf Commit-SHAs gepinnt (Versionskommentar dahinter); aktualisiert werden SHA
+# und Kommentar zusammen. tests/unit/ci/workflows.test.ts prüft das.
 name: CI
 
 on:
@@ -27,9 +34,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version-file: .node-version
           cache: pnpm
@@ -38,7 +45,11 @@ jobs:
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
+      - name: Passwort-Sperrliste unverändert (Quelle und Inhalt gepinnt)
+        run: node scripts/ci/build-password-blocklist.mjs --check
       - run: pnpm build
+      - name: Sperrliste liegt im Standalone-Artefakt
+        run: test -s .next/standalone/scripts/data/password-blocklist.txt.gz
       - run: pnpm --filter @zorma-ipam/updater build
 
   migrations:
@@ -46,11 +57,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           # Tags und Verlauf: Basisvergleich und Check „Vorrelease → aktuell“
           fetch-depth: 0
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version-file: .node-version
       - name: 'Neue Migrationen prüfen (PR: gegen Zielbranch, Push: gegen den Vorgänger)'
@@ -88,11 +99,11 @@ jobs:
     env:
       TEST_DATABASE_URL: mysql://root:root@127.0.0.1:3306/
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version-file: .node-version
           cache: pnpm
@@ -110,41 +121,84 @@ jobs:
           DATABASE_URL=mysql://root:root@127.0.0.1:3306/ipam_prev scripts/ci/migrate-from-previous.sh
       - run: pnpm test:integration
 
-  e2e:
-    name: Playwright (E2E)
+  security:
+    name: Sicherheits-Suite
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
     services:
       mariadb:
         image: mariadb:11.8
         env:
           MARIADB_ROOT_PASSWORD: root
-          MARIADB_DATABASE: ipam_e2e
         ports:
           - 3306:3306
         options: >-
           --health-cmd="healthcheck.sh --connect --innodb_initialized"
           --health-interval=5s --health-timeout=5s --health-retries=20
     env:
-      CI: 'true'
-      DATABASE_URL: mysql://root:root@127.0.0.1:3306/ipam_e2e
-      E2E_PORT: '3100'
+      TEST_DATABASE_URL: mysql://root:root@127.0.0.1:3306/
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version-file: .node-version
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: node scripts/migrate.mjs
-      - run: node scripts/seed.mjs
+      # Mandantentrennung über alle API-Routen, Server Actions, Gateway-Schutz, CSRF, Sessions,
+      # API-Tokens, Updater, statische Prüfung von deploy/stack.yml (tests/security).
+      - run: pnpm test:security
+
+  e2e:
+    name: Playwright (E2E je Rolle)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    services:
+      mariadb:
+        image: mariadb:11.8
+        env:
+          MARIADB_ROOT_PASSWORD: root
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s --health-timeout=5s --health-retries=20
+      # SMTP-Attrappe: Einladung und Passwort-Reset laufen über echte Mails.
+      mailpit:
+        image: axllent/mailpit:v1.34
+        env:
+          MP_SMTP_AUTH_ACCEPT_ANY: '1'
+          MP_SMTP_AUTH_ALLOW_INSECURE: '1'
+        ports:
+          - 1025:1025
+          - 8025:8025
+    env:
+      CI: 'true'
+      E2E_PORT: '3100'
+      # Produktions-Build: ohne Dev-Attrappe, ohne UI-Mocks, CSP ohne eval.
+      E2E_SERVER: start
+      # Der Test legt die Datenbank `ipam_e2e_3100` selbst an, migriert sie und befüllt sie mit
+      # seinem Seed (tests/e2e/support/seed.ts) – über die REST-API der Anwendung.
+      E2E_DATABASE_ADMIN_URL: mysql://root:root@127.0.0.1:3306/
+      E2E_SMTP_PORT: '1025'
+      E2E_MAILPIT_URL: http://127.0.0.1:8025
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
       - name: Playwright-Browser installieren
         run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm build
+        env:
+          BASE_URL: http://localhost:3100
       - run: pnpm test:e2e
       - name: Bericht sichern
         if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: playwright-report
           path: |
@@ -158,31 +212,55 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - name: shellcheck
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: shellcheck (setup.sh, deploy/**, scripts/**)
         run: |
-          mapfile -t files < <(git ls-files 'setup.sh' '*.sh' | sort -u)
-          if [ "${#files[@]}" -eq 0 ]; then echo "Keine Shell-Skripte."; exit 0; fi
+          # Ausdrücklich: setup.sh und alles unter deploy/ müssen dabei sein – fehlt eine der
+          # Dateien in der Liste, ist das ein Fehler und kein stilles Überspringen.
+          mapfile -t files < <(git ls-files 'setup.sh' 'deploy/*.sh' 'deploy/**/*.sh' 'scripts/**/*.sh' '*.sh' | sort -u)
+          for required in setup.sh deploy/validate.sh deploy/embed-keys.sh deploy/e2e/dind.sh; do
+            printf '%s\n' "${files[@]}" | grep -qx "${required}" || { echo "::error::${required} fehlt in der shellcheck-Liste"; exit 1; }
+          done
+          printf 'shellcheck: %s\n' "${files[@]}"
+          shellcheck --version
           shellcheck "${files[@]}"
-      - uses: pnpm/action-setup@v4
-        if: ${{ hashFiles('tests/setup-sh/**') != '' }}
-      - uses: actions/setup-node@v4
-        if: ${{ hashFiles('tests/setup-sh/**') != '' }}
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version-file: .node-version
           cache: pnpm
       - name: bats (setup.sh)
-        if: ${{ hashFiles('tests/setup-sh/**') != '' }}
         run: |
           pnpm install --frozen-lockfile
           pnpm exec bats tests/setup-sh
+
+  deploy:
+    name: Bereitstellungsdateien (stack.yml, Caddyfile)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      # docker stack config (ohne Swarm), caddy validate in allen TLS-Modi, shellcheck der
+      # Init-Skripte. Ändert nichts am Runner.
+      - name: deploy/validate.sh
+        run: bash deploy/validate.sh
+      - name: Release-Schlüssel lassen sich einbetten (Probelauf mit Wegwerf-Schlüsseln)
+        run: |
+          tmp="$(mktemp -d)"
+          cp setup.sh "${tmp}/setup.sh"
+          cp updater/keys/trusted-keys.json "${tmp}/trusted-keys.json"
+          key() { head -c 32 /dev/urandom | base64; }
+          RELEASE_PUBLIC_KEYS="$(jq -cn --arg a "$(key)" --arg b "$(key)" \
+            '[{id: "ci-primary", key: $a}, {id: "ci-offline", key: $b}]')" \
+            scripts/ci/embed-release-keys.sh "${tmp}/trusted-keys.json" "${tmp}/setup.sh"
+          bash "${tmp}/setup.sh" --help >/dev/null
 
   hadolint:
     name: hadolint
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Dockerfiles prüfen
         run: |
           mapfile -t files < <(git ls-files 'deploy/docker/*.Dockerfile' 'Dockerfile' '**/Dockerfile')
@@ -197,9 +275,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version-file: .node-version
           cache: pnpm
@@ -212,7 +290,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
       - name: gitleaks
@@ -229,12 +307,12 @@ jobs:
       contents: read
       security-events: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: github/codeql-action/init@v3
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: github/codeql-action/init@107d1bed955603d0450c957e04541fd3660ec063 # v3.39.7
         with:
           languages: javascript-typescript
           queries: security-and-quality
-      - uses: github/codeql-action/analyze@v3
+      - uses: github/codeql-action/analyze@107d1bed955603d0450c957e04541fd3660ec063 # v3.39.7
         with:
           category: /language:javascript-typescript
 
@@ -243,7 +321,20 @@ jobs:
   ci-ok:
     name: CI bestanden
     if: ${{ always() }}
-    needs: [check, migrations, integration, e2e, shell, hadolint, audit, secret-scan, codeql]
+    needs:
+      [
+        check,
+        migrations,
+        integration,
+        security,
+        e2e,
+        shell,
+        deploy,
+        hadolint,
+        audit,
+        secret-scan,
+        codeql,
+      ]
     runs-on: ubuntu-latest
     steps:
       - name: Ergebnis auswerten

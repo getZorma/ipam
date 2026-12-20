@@ -4,22 +4,31 @@
 #
 #   bash deploy/e2e/dind.sh            # alles; räumt am Ende auf
 #   KEEP=1 bash deploy/e2e/dind.sh     # dind-Container zum Nachsehen stehen lassen
+#   PREVIOUS_REF=v1.3.0 bash deploy/e2e/dind.sh   # Upgrade-Test N-1 → N (siehe unten)
 #
 # Ablauf: setup.sh install --version 1.0.0 → Login-Seite → status → update auf 1.1.0 → rollback
 # auf 1.0.0 → backup → restore → reset-admin → uninstall.
 #
-# Isolation: Swarm, Registry und Stack laufen nur im Container `ipam-b5-dind`. Auf dem Host
-# entstehen ausschließlich Images mit dem Präfix `ipam-b5-e2e/` (werden am Ende entfernt). Der
+# Upgrade-Test N-1 → N ohne veröffentlichte Releases: Mit PREVIOUS_REF (Tag, Branch oder Commit)
+# werden die Images der Version 1.0.0 und das setup.sh der Installation aus diesem Git-Stand
+# gebaut, die Version 1.1.0 aus dem Arbeitsverzeichnis. Das Update läuft damit über echte
+# Schema- und Code-Unterschiede; ohne PREVIOUS_REF stammen beide Versionen aus demselben Stand.
+#
+# Umgebung: DIND_NAME (Standard ipam-b5-dind), IMAGE_PREFIX (ipam-b5-e2e), WORK, HOST_HTTP,
+# HOST_HTTPS – für parallele Läufe auf einem Rechner.
+#
+# Isolation: Swarm, Registry und Stack laufen nur im dind-Container. Auf dem Host entstehen
+# ausschließlich Images mit dem Präfix `$IMAGE_PREFIX/` (werden am Ende entfernt). Der
 # Registry-Container im dind beantwortet `ghcr.io` (Hosts-Eintrag + insecure-registry), damit die
 # Manifeste echte `ghcr.io/getzorma/ipam-*@sha256:`-Referenzen enthalten. Es wird nichts auf dem
 # Host-Docker deployt, kein Swarm auf dem Host initialisiert.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
-DIND=ipam-b5-dind
+DIND="${DIND_NAME:-ipam-b5-dind}"
 WORK="${WORK:-/tmp/ipam-b5-e2e}"
 HOME_IN=/opt/zorma-ipam
-PREFIX=ipam-b5-e2e
+PREFIX="${IMAGE_PREFIX:-ipam-b5-e2e}"
 HOST_HTTPS="${HOST_HTTPS:-3211}"
 HOST_HTTP="${HOST_HTTP:-3111}"
 PASS=0
@@ -63,17 +72,37 @@ TRUSTED="$(node "$ROOT/updater/e2e/tools.mjs" keygen "$WORK/keys")"
 printf '%s' "$TRUSTED" >"$WORK/trusted-keys.json"
 ok "Testschlüssel erzeugt"
 
+# Quellstand der Vorversion (N-1): ein anderer Git-Stand oder derselbe wie der Kandidat.
+PREV_ROOT="$ROOT"
+if [ -n "${PREVIOUS_REF:-}" ]; then
+  PREV_ROOT="$WORK/previous-src"
+  mkdir -p "$PREV_ROOT"
+  git -C "$ROOT" archive --format=tar "$PREVIOUS_REF" | tar -x -C "$PREV_ROOT"
+  ok "Vorversion aus $PREVIOUS_REF ($(git -C "$ROOT" rev-parse --short "$PREVIOUS_REF^{commit}"))"
+fi
+# Schemaversion = Anzahl der Migrationen des jeweiligen Stands (wie scripts/ci/release.ts).
+schema_version() { find "$1/drizzle" -maxdepth 1 -name '[0-9][0-9][0-9][0-9]_*.sql' | wc -l | tr -d ' '; }
+SCHEMA_PREV="$(schema_version "$PREV_ROOT")"
+SCHEMA_NEXT="$(schema_version "$ROOT")"
+[ "$SCHEMA_NEXT" -ge "$SCHEMA_PREV" ] || { echo "Kandidat hat weniger Migrationen als die Vorversion" >&2; exit 1; }
+ok "Schemaversion: 1.0.0 = $SCHEMA_PREV, 1.1.0 = $SCHEMA_NEXT"
+
 log "Images bauen (Host, Präfix $PREFIX/)"
-build_updater() { # <version>
-  docker build -q -f "$ROOT/deploy/docker/updater.Dockerfile" --build-arg APP_VERSION="$1" \
-    --build-arg IPAM_TRUSTED_KEYS_JSON="$TRUSTED" -t "$PREFIX/updater:$1" "$ROOT" >/dev/null
+build_updater() { # <version> <quellstand>
+  docker build -q -f "$2/deploy/docker/updater.Dockerfile" --build-arg APP_VERSION="$1" \
+    --build-arg IPAM_TRUSTED_KEYS_JSON="$TRUSTED" -t "$PREFIX/updater:$1" "$2" >/dev/null
 }
-build_app() { # <version>
-  docker build -q -f "$ROOT/deploy/docker/app.Dockerfile" --build-arg APP_VERSION="$1" \
-    -t "$PREFIX/app:$1" "$ROOT" >/dev/null
+build_app() { # <version> <quellstand>
+  docker build -q -f "$2/deploy/docker/app.Dockerfile" --build-arg APP_VERSION="$1" \
+    -t "$PREFIX/app:$1" "$2" >/dev/null
 }
-for v in 1.0.0 1.1.0; do build_app "$v"; build_updater "$v"; done
+build_app 1.0.0 "$PREV_ROOT"
+build_updater 1.0.0 "$PREV_ROOT"
+build_app 1.1.0 "$ROOT"
+build_updater 1.1.0 "$ROOT"
 ok "App und Updater 1.0.0 / 1.1.0 gebaut"
+check "Passwort-Sperrliste im App-Image 1.1.0" 1 "$(docker run --rm --entrypoint node "$PREFIX/app:1.1.0" --input-type=module \
+  -e "const m = await import('/app/scripts/lib/password-blocklist.mjs'); console.log(m.loadPasswordBlocklist().size > 90000 ? 1 : 0)" 2>/dev/null || echo 0)"
 
 log "dind mit Swarm-Vorbereitung, Registry und Web-Server starten"
 docker run -d --privileged --name "$DIND" --add-host ghcr.io:127.0.0.1 -e DOCKER_TLS_CERTDIR= \
@@ -102,16 +131,16 @@ MARIADB_REF="$(hub_ref mariadb:11.8 mariadb)"
 ok "Digests: app 1.0.0 = ${REF[app:1.0.0]#*@}"
 
 log "Manifeste signieren, Kanal-Index bereitstellen"
-manifest() { # <version> <minUpgradeFrom>
+manifest() { # <version> <minUpgradeFrom> <schemaVersion>
   node "$ROOT/updater/e2e/tools.mjs" manifest "$WORK/keys" "$WORK/www/releases/$1" "$(cat <<JSON
 {"version":"$1","channel":"stable","minUpgradeFrom":"$2",
  "images":{"app":"${REF[app:$1]}","updater":"${REF[updater:$1]}","proxy":"$CADDY_REF","mariadb":"$MARIADB_REF"},
- "db":{"schemaVersion":2,"reversible":true,"contract":false}}
+ "db":{"schemaVersion":$3,"reversible":true,"contract":false}}
 JSON
 )"
 }
-manifest 1.0.0 0.1.0
-manifest 1.1.0 1.0.0
+manifest 1.0.0 0.1.0 "$SCHEMA_PREV"
+manifest 1.1.0 1.0.0 "$SCHEMA_NEXT"
 mkdir -p "$WORK/www/channels"
 jq -n '{schema:1, channel:"stable", updatedAt:"2026-12-19T10:00:00.000Z", latest:"1.1.0", releases:[
   {version:"1.1.0",publishedAt:"2026-12-19T10:00:00.000Z",minUpgradeFrom:"1.0.0",securityFix:false,contract:false,
@@ -123,7 +152,8 @@ docker cp "$WORK/www" "$DIND:/srv-www" >/dev/null
 docker exec -d "$DIND" httpd -f -p 127.0.0.1:8099 -h /srv-www
 docker exec "$DIND" mkdir -p "$HOME_IN/config"
 docker cp "$WORK/trusted-keys.json" "$DIND:$HOME_IN/trusted-keys.json" >/dev/null
-docker cp "$ROOT/setup.sh" "$DIND:/root/setup.sh" >/dev/null
+# Installiert wird mit dem setup.sh der Vorversion – wie bei einem Betreiber, der später aktualisiert.
+docker cp "$PREV_ROOT/setup.sh" "$DIND:/root/setup.sh" >/dev/null
 # Im dind belegt die Registry Port 80: der Proxy veröffentlicht 8080/8443 (Teil von ipam.env, bleibt erhalten).
 docker exec "$DIND" sh -c "printf 'IPAM_HTTP_PORT=8080\nIPAM_HTTPS_PORT=8443\n' > $HOME_IN/config/ipam.env"
 ok "Manifeste 1.0.0/1.1.0 signiert, Index unter http://127.0.0.1:8099 (im dind)"
@@ -165,6 +195,8 @@ case "$STATUS" in *"1.0.0"*) ok "status zeigt 1.0.0" ;; *) bad "status ohne Vers
 
 # ---------------------------------------------------------------------------------------
 log "setup.sh update auf 1.1.0"
+# Das Update fährt der Betreiber mit dem setup.sh des neuen Release.
+docker cp "$ROOT/setup.sh" "$DIND:/root/setup.sh" >/dev/null
 UPDATE_OUT="$(setup bash ./setup.sh update --non-interactive --yes --version 1.1.0)" && RC=0 || RC=$?
 printf '%s\n' "$UPDATE_OUT" | tail -20
 check "update Exit-Code" 0 "$RC"
