@@ -32,13 +32,21 @@ export interface DumpTool {
 
 /** Ver-/Entschlüsselung als Strom (echte Implementierung: `age`). */
 export interface Encryptor {
-  encrypt(recipients: readonly string[]): { input: Writable; output: Readable; done: Promise<void> };
+  encrypt(recipients: readonly string[]): {
+    input: Writable;
+    output: Readable;
+    done: Promise<void>;
+  };
   decrypt(identityFile: string): { input: Writable; output: Readable; done: Promise<void> };
 }
 
 export const DUMP_TRAILER = '-- Dump completed';
 
-export function backupStem(kind: BackupKind, now: Date, versions: { from?: string | null; to?: string | null } = {}): string {
+export function backupStem(
+  kind: BackupKind,
+  now: Date,
+  versions: { from?: string | null; to?: string | null } = {},
+): string {
   const ts = compactTimestamp(now);
   switch (kind) {
     case 'pre_update':
@@ -84,10 +92,15 @@ async function uniqueStem(dir: string, stem: string): Promise<string> {
 export async function createBackup(options: CreateBackupOptions): Promise<BackupMeta> {
   const now = options.now ?? new Date();
   const recipients = options.ageRecipients ?? [];
-  const encrypt = recipients.length > 0 && (options.kind === 'scheduled' || options.kind === 'manual');
-  if (encrypt && !options.encryptor) throw new Error('Verschlüsselung angefordert, aber kein age verfügbar');
+  const encrypt =
+    recipients.length > 0 && (options.kind === 'scheduled' || options.kind === 'manual');
+  if (encrypt && !options.encryptor)
+    throw new Error('Verschlüsselung angefordert, aber kein age verfügbar');
 
-  const stem = await uniqueStem(options.dir, backupStem(options.kind, now, { from: options.fromVersion, to: options.toVersion }));
+  const stem = await uniqueStem(
+    options.dir,
+    backupStem(options.kind, now, { from: options.fromVersion, to: options.toVersion }),
+  );
   const file = `${stem}.sql.zst${encrypt ? '.age' : ''}`;
   const target = path.join(options.dir, file);
   const partial = `${target}.partial`;
@@ -95,7 +108,9 @@ export async function createBackup(options: CreateBackupOptions): Promise<Backup
   const hash = createHash('sha256');
   let size = 0;
   const { stream: dumpStream, done: dumpDone } = options.tool.dump();
-  const compress = zlib.createZstdCompress({ params: { [zlib.constants.ZSTD_c_compressionLevel]: 9 } });
+  const compress = zlib.createZstdCompress({
+    params: { [zlib.constants.ZSTD_c_compressionLevel]: 9 },
+  });
   const out = createWriteStream(partial, { mode: 0o600 });
   const counter = tap((chunk) => {
     hash.update(chunk);
@@ -207,7 +222,11 @@ export async function restoreBackup(options: {
       throw new Error(`${meta.file} ist verschlüsselt – Schlüsseldatei (--identity) erforderlich`);
     }
     const age = options.encryptor.decrypt(options.identityFile);
-    feeding = Promise.all([pipeline(source, age.input), pipeline(age.output, decompress, sql), age.done]);
+    feeding = Promise.all([
+      pipeline(source, age.input),
+      pipeline(age.output, decompress, sql),
+      age.done,
+    ]);
   } else {
     feeding = pipeline(source, decompress, sql);
   }
@@ -239,7 +258,9 @@ export async function listBackups(dir: string): Promise<BackupMeta[]> {
 
 export async function findBackup(dir: string, file: string): Promise<BackupMeta | null> {
   if (!/^[A-Za-z0-9._-]+$/.test(file) || file.startsWith('.')) return null;
-  return (await listBackups(dir)).find((m) => m.file === file || metaFileFor(m.file) === file) ?? null;
+  return (
+    (await listBackups(dir)).find((m) => m.file === file || metaFileFor(m.file) === file) ?? null
+  );
 }
 
 export interface RetentionPolicy {
@@ -250,7 +271,11 @@ export interface RetentionPolicy {
   safety: number;
 }
 
-export const DEFAULT_RETENTION: Omit<RetentionPolicy, 'daily' | 'weekly'> = { manual: 10, preUpdate: 5, safety: 3 };
+export const DEFAULT_RETENTION: Omit<RetentionPolicy, 'daily' | 'weekly'> = {
+  manual: 10,
+  preUpdate: 5,
+  safety: 3,
+};
 
 function isoWeek(date: Date): string {
   const d = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
@@ -262,7 +287,11 @@ function isoWeek(date: Date): string {
 }
 
 /** Dateien, die nach der Aufbewahrungsregel gelöscht werden (neueste zuerst sortierte Eingabe). */
-export function selectForDeletion(metas: readonly BackupMeta[], policy: RetentionPolicy, protectedFiles: ReadonlySet<string> = new Set()): BackupMeta[] {
+export function selectForDeletion(
+  metas: readonly BackupMeta[],
+  policy: RetentionPolicy,
+  protectedFiles: ReadonlySet<string> = new Set(),
+): BackupMeta[] {
   const sorted = [...metas].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   const keep = new Set<string>();
 
@@ -315,7 +344,11 @@ const BACKUP_LOCK = '.backup.lock';
 const BACKUP_LOCK_STALE_MS = 6 * 60 * 60 * 1000;
 
 /** Verhindert parallele Dumps/Restores (Scheduler-Dienst und Jobs teilen sich `backups/`). */
-export async function withBackupLock<T>(dir: string, owner: string, fn: () => Promise<T>): Promise<T> {
+export async function withBackupLock<T>(
+  dir: string,
+  owner: string,
+  fn: () => Promise<T>,
+): Promise<T> {
   const file = path.join(dir, BACKUP_LOCK);
   for (let attempt = 0; ; attempt++) {
     try {

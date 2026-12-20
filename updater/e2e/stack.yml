@@ -23,7 +23,12 @@ services:
       MARIADB_DATABASE: ipam
       MARIADB_USER: ipam_migrate
       MARIADB_PASSWORD_FILE: /run/secrets/db_migrate_password
-    command: ['--character-set-server=utf8mb4', '--collation-server=utf8mb4_unicode_ci', '--default-time-zone=+00:00']
+    command:
+      [
+        '--character-set-server=utf8mb4',
+        '--collation-server=utf8mb4_unicode_ci',
+        '--default-time-zone=+00:00',
+      ]
     secrets: [db_root_password, db_migrate_password]
     volumes: [db_data:/var/lib/mysql]
     networks: [db_net]

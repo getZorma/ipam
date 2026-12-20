@@ -16,7 +16,9 @@ const pool = mysql.createPool({
 
 async function ready() {
   try {
-    const [rows] = await pool.query("SELECT state_key, value FROM system_state WHERE state_key IN ('schema_meta','maintenance')");
+    const [rows] = await pool.query(
+      "SELECT state_key, value FROM system_state WHERE state_key IN ('schema_meta','maintenance')",
+    );
     const map = Object.fromEntries(rows.map((r) => [r.state_key, JSON.parse(r.value)]));
     const schemaVersion = map.schema_meta?.schemaVersion ?? null;
     const compatible = schemaVersion !== null && schemaVersion >= expected;
@@ -30,7 +32,15 @@ async function ready() {
       maintenance: map.maintenance?.enabled === true,
     };
   } catch {
-    return { status: 'unavailable', version, db: 'error', schemaVersion: null, expectedSchemaVersion: expected, schemaCompatible: false, maintenance: false };
+    return {
+      status: 'unavailable',
+      version,
+      db: 'error',
+      schemaVersion: null,
+      expectedSchemaVersion: expected,
+      schemaCompatible: false,
+      maintenance: false,
+    };
   }
 }
 
@@ -42,7 +52,9 @@ http
     }
     if (req.url === '/api/health/ready') {
       const body = await ready();
-      res.writeHead(body.status === 'ok' ? 200 : 503, { 'content-type': 'application/json' }).end(JSON.stringify(body));
+      res
+        .writeHead(body.status === 'ok' ? 200 : 503, { 'content-type': 'application/json' })
+        .end(JSON.stringify(body));
       return;
     }
     res.writeHead(404).end();

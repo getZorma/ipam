@@ -23,7 +23,8 @@ const api: UpdaterApi = new Proxy({} as UpdaterApi, {
     return async (...args: unknown[]) => {
       calls.push({ name, args });
       if (failWith) throw failWith;
-      if (name === 'startUpdate' || name === 'startBackup' || name === 'rollback') return { jobId: JOB };
+      if (name === 'startUpdate' || name === 'startBackup' || name === 'rollback')
+        return { jobId: JOB };
       return { ok: name };
     };
   },
@@ -51,16 +52,34 @@ async function call(
   method: string,
   path: string,
   body = '',
-  options: { secret?: string; now?: Date; nonce?: string; headers?: Record<string, string>; sign?: boolean; signPath?: string } = {},
+  options: {
+    secret?: string;
+    now?: Date;
+    nonce?: string;
+    headers?: Record<string, string>;
+    sign?: boolean;
+    signPath?: string;
+  } = {},
 ) {
-  const headers: Record<string, string> = { 'content-type': 'application/json', ...options.headers };
+  const headers: Record<string, string> = {
+    'content-type': 'application/json',
+    ...options.headers,
+  };
   if (options.sign !== false) {
     Object.assign(
       headers,
-      signRequest(options.secret ?? SECRET, { method, path: options.signPath ?? path, body }, { now: options.now ?? clock, nonce: options.nonce }),
+      signRequest(
+        options.secret ?? SECRET,
+        { method, path: options.signPath ?? path, body },
+        { now: options.now ?? clock, nonce: options.nonce },
+      ),
     );
   }
-  const res = await fetch(`${base}${path}`, { method, headers, body: method === 'GET' ? undefined : body });
+  const res = await fetch(`${base}${path}`, {
+    method,
+    headers,
+    body: method === 'GET' ? undefined : body,
+  });
   const json = (await res.json()) as unknown;
   return { status: res.status, json };
 }
@@ -70,7 +89,11 @@ function code(json: unknown): string {
 }
 
 const requestedBy = { via: 'web', userId: 1, label: 'Anna Admin' } as const;
-const updateBody = JSON.stringify({ manifest: '{"a":1}', signature: `${'A'.repeat(86)}==`, requestedBy });
+const updateBody = JSON.stringify({
+  manifest: '{"a":1}',
+  signature: `${'A'.repeat(86)}==`,
+  requestedBy,
+});
 
 describe('HMAC', () => {
   it('nimmt korrekt signierte Anfragen an', async () => {
@@ -103,14 +126,26 @@ describe('HMAC', () => {
     const past = new Date(clock.getTime() - 61_000);
     const future = new Date(clock.getTime() + 61_000);
     expect(code((await call('GET', '/v1/status', '', { now: past })).json)).toBe('timestamp_skew');
-    expect(code((await call('GET', '/v1/status', '', { now: future })).json)).toBe('timestamp_skew');
-    expect((await call('GET', '/v1/status', '', { now: new Date(clock.getTime() - 59_000) })).status).toBe(200);
+    expect(code((await call('GET', '/v1/status', '', { now: future })).json)).toBe(
+      'timestamp_skew',
+    );
+    expect(
+      (await call('GET', '/v1/status', '', { now: new Date(clock.getTime() - 59_000) })).status,
+    ).toBe(200);
   });
 
   it('erkennt Replays (gleiche Nonce, gleiche Signatur)', async () => {
-    const headers = signRequest(SECRET, { method: 'POST', path: '/v1/backups', body: JSON.stringify({ requestedBy }) }, { now: clock });
+    const headers = signRequest(
+      SECRET,
+      { method: 'POST', path: '/v1/backups', body: JSON.stringify({ requestedBy }) },
+      { now: clock },
+    );
     const send = () =>
-      fetch(`${base}/v1/backups`, { method: 'POST', headers: { ...headers }, body: JSON.stringify({ requestedBy }) });
+      fetch(`${base}/v1/backups`, {
+        method: 'POST',
+        headers: { ...headers },
+        body: JSON.stringify({ requestedBy }),
+      });
     expect((await send()).status).toBe(202);
     const replay = await send();
     expect(replay.status).toBe(401);
@@ -122,7 +157,10 @@ describe('HMAC', () => {
     expect((await call('GET', '/v1/status', '', { nonce: 'kurz' })).status).toBe(401);
     const headers = signRequest(SECRET, { method: 'GET', path: '/v1/status', body: '' });
     const res = await fetch(`${base}/v1/status`, {
-      headers: { [HMAC_HEADER_TIMESTAMP]: headers[HMAC_HEADER_TIMESTAMP], [HMAC_HEADER_SIGNATURE]: headers[HMAC_HEADER_SIGNATURE] },
+      headers: {
+        [HMAC_HEADER_TIMESTAMP]: headers[HMAC_HEADER_TIMESTAMP],
+        [HMAC_HEADER_SIGNATURE]: headers[HMAC_HEADER_SIGNATURE],
+      },
     });
     expect(res.status).toBe(401);
     expect(headers[HMAC_HEADER_NONCE]).toBeTruthy();
@@ -186,7 +224,9 @@ describe('Whitelist', () => {
     const res = await call('POST', '/v1/updates', body);
     expect(res.status).toBe(400);
     expect(code(res.json)).toBe('invalid_request');
-    expect((await call('POST', '/v1/backups', JSON.stringify({ requestedBy, mounts: ['/'] }))).status).toBe(400);
+    expect(
+      (await call('POST', '/v1/backups', JSON.stringify({ requestedBy, mounts: ['/'] }))).status,
+    ).toBe(400);
     expect((await call('POST', '/v1/rollback', JSON.stringify({ requestedBy }))).status).toBe(400);
     expect((await call('POST', '/v1/updates', 'kein json')).status).toBe(400);
     expect(calls).toHaveLength(0);
@@ -201,9 +241,20 @@ describe('Whitelist', () => {
   });
 
   it('startet Update, Backup und Rollback mit 202', async () => {
-    expect(await call('POST', '/v1/updates', updateBody)).toEqual({ status: 202, json: { jobId: JOB } });
+    expect(await call('POST', '/v1/updates', updateBody)).toEqual({
+      status: 202,
+      json: { jobId: JOB },
+    });
     expect((await call('POST', '/v1/backups', JSON.stringify({ requestedBy }))).status).toBe(202);
-    expect((await call('POST', '/v1/rollback', JSON.stringify({ requestedBy, expectedPreviousVersion: '1.2.0' }))).status).toBe(202);
+    expect(
+      (
+        await call(
+          'POST',
+          '/v1/rollback',
+          JSON.stringify({ requestedBy, expectedPreviousVersion: '1.2.0' }),
+        )
+      ).status,
+    ).toBe(202);
   });
 
   it('bildet fachliche Fehler auf Code und Status ab, ohne interne Details', async () => {
@@ -223,7 +274,11 @@ describe('Whitelist', () => {
   });
 
   it('begrenzt die Körpergröße', async () => {
-    const big = JSON.stringify({ manifest: 'x'.repeat(600 * 1024), signature: `${'A'.repeat(86)}==`, requestedBy });
+    const big = JSON.stringify({
+      manifest: 'x'.repeat(600 * 1024),
+      signature: `${'A'.repeat(86)}==`,
+      requestedBy,
+    });
     const res = await call('POST', '/v1/updates', big).catch(() => ({ status: 400, json: null }));
     expect(res.status).toBe(400);
   });

@@ -5,14 +5,33 @@ import { redact, registerSecret, clearRegisteredSecrets } from './redact';
 describe('parseEnvFile', () => {
   it('liest KEY=VALUE mit Kommentaren und Anführungszeichen', () => {
     expect(
-      parseEnvFile(['# Kommentar', 'BASE_URL=https://ipam.example.org', 'export UPDATE_CHANNEL="beta"', "SMTP_FROM='IPAM <ipam@example.org>'", 'X=1 # rest', 'kaputt', ''].join('\n')),
-    ).toEqual({ BASE_URL: 'https://ipam.example.org', UPDATE_CHANNEL: 'beta', SMTP_FROM: 'IPAM <ipam@example.org>', X: '1' });
+      parseEnvFile(
+        [
+          '# Kommentar',
+          'BASE_URL=https://ipam.example.org',
+          'export UPDATE_CHANNEL="beta"',
+          "SMTP_FROM='IPAM <ipam@example.org>'",
+          'X=1 # rest',
+          'kaputt',
+          '',
+        ].join('\n'),
+      ),
+    ).toEqual({
+      BASE_URL: 'https://ipam.example.org',
+      UPDATE_CHANNEL: 'beta',
+      SMTP_FROM: 'IPAM <ipam@example.org>',
+      X: '1',
+    });
   });
 });
 
 describe('buildConfig', () => {
   it('Standardwerte und Vorrang der Prozessumgebung', () => {
-    const c = buildConfig('/opt/zorma-ipam', { UPDATE_CHANNEL: 'beta', APP_REPLICAS: '2' }, { APP_REPLICAS: '3' });
+    const c = buildConfig(
+      '/opt/zorma-ipam',
+      { UPDATE_CHANNEL: 'beta', APP_REPLICAS: '2' },
+      { APP_REPLICAS: '3' },
+    );
     expect(c).toMatchObject({
       channel: 'beta',
       appReplicas: 3,
@@ -30,7 +49,9 @@ describe('buildConfig', () => {
     expect(() => buildConfig('/x', { APP_REPLICAS: 'viele' })).toThrow();
     expect(() => buildConfig('/x', { BACKUP_AGE_RECIPIENTS: '-o /etc/passwd' })).toThrow();
     expect(() => buildConfig('/x', { IPAM_STACK_NAME: 'Bad Name' })).toThrow();
-    expect(buildConfig('/x', { BACKUP_AGE_RECIPIENTS: `age1${'q'.repeat(58)}` }).backup.ageRecipients).toHaveLength(1);
+    expect(
+      buildConfig('/x', { BACKUP_AGE_RECIPIENTS: `age1${'q'.repeat(58)}` }).backup.ageRecipients,
+    ).toHaveLength(1);
   });
 });
 

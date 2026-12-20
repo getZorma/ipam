@@ -1,9 +1,7 @@
 {
   "compilerOptions": {
     "target": "ES2022",
-    "lib": [
-      "es2023"
-    ],
+    "lib": ["es2023"],
     "module": "esnext",
     "moduleResolution": "bundler",
     "strict": true,
@@ -13,14 +11,8 @@
     "noEmit": true,
     "isolatedModules": true,
     "verbatimModuleSyntax": true,
-    "types": [
-      "node"
-    ],
+    "types": ["node"],
     "resolveJsonModule": true
   },
-  "include": [
-    "src/**/*.ts",
-    "test/**/*.ts",
-    "keys/*.json"
-  ]
+  "include": ["src/**/*.ts", "test/**/*.ts", "keys/*.json"]
 }

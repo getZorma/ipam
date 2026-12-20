@@ -42,7 +42,8 @@ export async function readLock(paths: Paths): Promise<JobLock | null> {
 async function isStale(paths: Paths, lock: JobLock, now: Date): Promise<boolean> {
   const { events } = await readJournalEvents(journalPath(paths, lock.jobId));
   if (events.some(isTerminalEvent)) return true;
-  if (events.length === 0) return now.getTime() - Date.parse(lock.createdAt) > ORPHAN_WITHOUT_JOURNAL_MS;
+  if (events.length === 0)
+    return now.getTime() - Date.parse(lock.createdAt) > ORPHAN_WITHOUT_JOURNAL_MS;
   return false;
 }
 
@@ -78,16 +79,23 @@ export async function acquireLock(
       if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
       const existing = await activeLock(paths, now);
       if (existing) {
-        throw new UpdaterError('busy', `Es läuft bereits ein Job (${existing.jobId})`, { jobId: existing.jobId });
+        throw new UpdaterError('busy', `Es läuft bereits ein Job (${existing.jobId})`, {
+          jobId: existing.jobId,
+        });
       }
     }
   }
   throw new UpdaterError('busy', 'Job-Lock konnte nicht angelegt werden');
 }
 
-export async function updateLock(paths: Paths, jobId: string, patch: Partial<Pick<JobLock, 'launches' | 'image'>>): Promise<JobLock> {
+export async function updateLock(
+  paths: Paths,
+  jobId: string,
+  patch: Partial<Pick<JobLock, 'launches' | 'image'>>,
+): Promise<JobLock> {
   const lock = await readLock(paths);
-  if (!lock || lock.jobId !== jobId) throw new UpdaterError('busy', `Lock gehört nicht zu ${jobId}`);
+  if (!lock || lock.jobId !== jobId)
+    throw new UpdaterError('busy', `Lock gehört nicht zu ${jobId}`);
   const next = { ...lock, ...patch };
   await writeJsonAtomic(paths.lock, next);
   return next;

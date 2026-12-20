@@ -9,8 +9,12 @@ const conn = await mysql.createConnection({
   database: process.env.DB_NAME,
 });
 await conn.query('CREATE TABLE half_migrated (id INT)');
-await conn.query("UPDATE system_state SET value = JSON_SET(value, '$.schemaVersion', 99) WHERE state_key = 'schema_meta'");
+await conn.query(
+  "UPDATE system_state SET value = JSON_SET(value, '$.schemaVersion', 99) WHERE state_key = 'schema_meta'",
+);
 await conn.end();
 console.error('[migrate] Migration 0002_kaputt fehlgeschlagen');
-console.log(JSON.stringify({ ok: false, exitCode: 1, error: 'Migration 0002_kaputt fehlgeschlagen' }));
+console.log(
+  JSON.stringify({ ok: false, exitCode: 1, error: 'Migration 0002_kaputt fehlgeschlagen' }),
+);
 process.exit(1);

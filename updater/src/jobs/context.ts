@@ -79,7 +79,11 @@ export class JobContext {
     return this.journal.jobId;
   }
 
-  log(level: 'debug' | 'info' | 'warn' | 'error', message: string, step: JobStep | null = null): Promise<JournalEvent> {
+  log(
+    level: 'debug' | 'info' | 'warn' | 'error',
+    message: string,
+    step: JobStep | null = null,
+  ): Promise<JournalEvent> {
     return this.journal.log(level, message, step);
   }
 
@@ -88,7 +92,10 @@ export class JobContext {
     if (outcome?.type === 'step.succeeded') {
       if (!this.resumed) {
         this.resumed = true;
-        await this.log('info', 'Job wird fortgesetzt – bereits erledigte Schritte werden übersprungen');
+        await this.log(
+          'info',
+          'Job wird fortgesetzt – bereits erledigte Schritte werden übersprungen',
+        );
       }
       return (outcome.data ?? undefined) as T;
     }
@@ -111,7 +118,11 @@ export class JobContext {
       if (error instanceof Handoff) throw error;
       const code = error instanceof CodedError ? error.code : null;
       const message = errorMessage(error);
-      await this.journal.append({ type: 'step.failed', step, error: formatStepError(code, message) });
+      await this.journal.append({
+        type: 'step.failed',
+        step,
+        error: formatStepError(code, message),
+      });
       throw new StepFailure(step, message, code);
     }
   }
@@ -143,7 +154,9 @@ export class JobContext {
 
 /** Exit-Code (`IPAMCTL_EXIT`) aus dem abgeschlossenen Journal. */
 export function exitCodeForJournal(events: readonly JournalEvent[]): IpamctlExitCode {
-  const terminal = events.find((e) => e.type === 'job.succeeded' || e.type === 'job.failed' || e.type === 'job.rolled_back');
+  const terminal = events.find(
+    (e) => e.type === 'job.succeeded' || e.type === 'job.failed' || e.type === 'job.rolled_back',
+  );
   if (!terminal) return IPAMCTL_EXIT.ERROR;
   if (terminal.type === 'job.succeeded') return IPAMCTL_EXIT.OK;
   if (terminal.type === 'job.rolled_back') return IPAMCTL_EXIT.FAILED_ROLLED_BACK;
@@ -159,7 +172,8 @@ export function exitCodeForJournal(events: readonly JournalEvent[]): IpamctlExit
   if (code === 'usage' || code === 'rollback_unavailable') return IPAMCTL_EXIT.USAGE;
   if (code === 'noop') return IPAMCTL_EXIT.NOOP;
   if (!terminal.clean) return IPAMCTL_EXIT.FAILED_UNRECOVERED;
-  if (failed?.type === 'step.failed' && failed.step === 'preflight') return IPAMCTL_EXIT.PREFLIGHT_FAILED;
+  if (failed?.type === 'step.failed' && failed.step === 'preflight')
+    return IPAMCTL_EXIT.PREFLIGHT_FAILED;
   // Sauber abgebrochen nach dem Preflight: die bisherige Version läuft unverändert weiter.
   if (kind === 'update' || kind === 'rollback') return IPAMCTL_EXIT.FAILED_ROLLED_BACK;
   return IPAMCTL_EXIT.ERROR;

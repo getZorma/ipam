@@ -15,7 +15,9 @@ const define = {
 if (process.env.IPAM_TRUSTED_KEYS_JSON) {
   JSON.parse(process.env.IPAM_TRUSTED_KEYS_JSON);
   define.__IPAM_TRUSTED_KEYS__ = JSON.stringify(process.env.IPAM_TRUSTED_KEYS_JSON);
-  console.warn('build.mjs: eingebettete Schlüssel durch IPAM_TRUSTED_KEYS_JSON ersetzt (Test-Build)');
+  console.warn(
+    'build.mjs: eingebettete Schlüssel durch IPAM_TRUSTED_KEYS_JSON ersetzt (Test-Build)',
+  );
 }
 
 await build({

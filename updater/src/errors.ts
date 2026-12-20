@@ -42,7 +42,11 @@ export class UpdaterError extends Error {
   readonly jobId?: string;
   readonly exitCode: IpamctlExitCode;
 
-  constructor(code: UpdaterErrorCode, message: string, options: { jobId?: string; exitCode?: IpamctlExitCode } = {}) {
+  constructor(
+    code: UpdaterErrorCode,
+    message: string,
+    options: { jobId?: string; exitCode?: IpamctlExitCode } = {},
+  ) {
     super(message);
     this.name = 'UpdaterError';
     this.code = code;

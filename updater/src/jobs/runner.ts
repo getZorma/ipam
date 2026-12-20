@@ -5,7 +5,11 @@
  * und gibt nach dem abschließenden Ereignis den Job-Lock frei. Bei einer Übergabe (`Handoff`)
  * endet der Prozess ohne Abschluss – der Auslöser startet den Job mit Netzanbindung neu.
  */
-import { IPAMCTL_EXIT, releaseManifestSchema, type IpamctlExitCode } from '@zorma-ipam/updater-contract';
+import {
+  IPAMCTL_EXIT,
+  releaseManifestSchema,
+  type IpamctlExitCode,
+} from '@zorma-ipam/updater-contract';
 import { findBackup } from '../backup/backup';
 import type { Deps } from '../deps';
 import { errorMessage } from '../errors';
@@ -27,7 +31,10 @@ function peekVersion(raw: string): string | null {
   }
 }
 
-async function versionsFor(deps: Deps, request: JobRequest): Promise<{ from: string | null; to: string | null }> {
+async function versionsFor(
+  deps: Deps,
+  request: JobRequest,
+): Promise<{ from: string | null; to: string | null }> {
   const current = await readCurrent(deps.paths).catch(() => null);
   switch (request.kind) {
     case 'install':
@@ -47,7 +54,11 @@ async function versionsFor(deps: Deps, request: JobRequest): Promise<{ from: str
   }
 }
 
-export async function runJob(deps: Deps, jobId: string, options: { sink?: JournalSink } = {}): Promise<JobRunResult> {
+export async function runJob(
+  deps: Deps,
+  jobId: string,
+  options: { sink?: JournalSink } = {},
+): Promise<JobRunResult> {
   const request = await readJobRequest(deps.paths, jobId);
   if (!request) return { exitCode: IPAMCTL_EXIT.USAGE, handoff: false };
 
@@ -95,7 +106,8 @@ export async function runJob(deps: Deps, jobId: string, options: { sink?: Journa
     }
   } catch (error) {
     if (error instanceof Handoff) return { exitCode: IPAMCTL_EXIT.OK, handoff: true };
-    if (!journal.terminal) await ctx.fail(`Unerwarteter Fehler: ${errorMessage(error)}`, false).catch(() => {});
+    if (!journal.terminal)
+      await ctx.fail(`Unerwarteter Fehler: ${errorMessage(error)}`, false).catch(() => {});
   }
   if (journal.terminal) await releaseLock(deps.paths, jobId);
   return { exitCode: exitCodeForJournal(journal.events), handoff: false };

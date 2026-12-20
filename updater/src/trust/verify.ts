@@ -72,7 +72,8 @@ export function verifySignature(
   now: Date = new Date(),
 ): { ok: true; keyId: string } | { ok: false; message: string } {
   const sig = signature.trim();
-  if (!SIGNATURE_PATTERN.test(sig)) return { ok: false, message: 'Signatur hat kein gültiges Format' };
+  if (!SIGNATURE_PATTERN.test(sig))
+    return { ok: false, message: 'Signatur hat kein gültiges Format' };
   const usable = keys.filter((k) => !k.validUntil || Date.parse(k.validUntil) > now.getTime());
   if (usable.length === 0) {
     return { ok: false, message: 'Keine gültigen vertrauenswürdigen Schlüssel vorhanden' };
@@ -107,11 +108,20 @@ export function verifyManifest(input: VerifyInput): VerifyOutcome {
   }
   const parsed = releaseManifestSchema.safeParse(json);
   if (!parsed.success) {
-    const unpinned = parsed.error.issues.some((i) => i.message === 'image_ref_must_be_pinned_by_digest');
+    const unpinned = parsed.error.issues.some(
+      (i) => i.message === 'image_ref_must_be_pinned_by_digest',
+    );
     const registry = parsed.error.issues.find((i) => i.message === 'registry_not_allowed');
-    if (registry && !unpinned) return reject('registry_not_allowed', `Image aus nicht erlaubter Registry: ${registry.path.join('.')}`);
+    if (registry && !unpinned)
+      return reject(
+        'registry_not_allowed',
+        `Image aus nicht erlaubter Registry: ${registry.path.join('.')}`,
+      );
     const first = parsed.error.issues[0];
-    return reject('invalid_manifest', `Manifest ungültig: ${first?.path.join('.') ?? ''} ${first?.message ?? ''}`.trim());
+    return reject(
+      'invalid_manifest',
+      `Manifest ungültig: ${first?.path.join('.') ?? ''} ${first?.message ?? ''}`.trim(),
+    );
   }
   const manifest = parsed.data;
 
@@ -134,7 +144,8 @@ export function verifyManifest(input: VerifyInput): VerifyOutcome {
   if (input.current) {
     const check = checkUpgrade(input.current, manifest);
     if (!check.ok) {
-      const code: UpdaterErrorCode = check.reason === 'not_newer' ? 'version_not_newer' : check.reason;
+      const code: UpdaterErrorCode =
+        check.reason === 'not_newer' ? 'version_not_newer' : check.reason;
       const messages: Record<typeof check.reason, string> = {
         not_newer: `Version ${manifest.version} ist nicht neuer als ${input.current.version}`,
         upgrade_path_violation: `Update von ${input.current.version} auf ${manifest.version} erfordert mindestens ${manifest.minUpgradeFrom}`,
@@ -145,12 +156,18 @@ export function verifyManifest(input: VerifyInput): VerifyOutcome {
   } else if (input.current === null) {
     const channel = input.channel ?? 'stable';
     if (channel === 'stable' && manifest.channel !== 'stable') {
-      return reject('channel_mismatch', `Release aus Kanal ${manifest.channel} passt nicht zum Kanal stable`);
+      return reject(
+        'channel_mismatch',
+        `Release aus Kanal ${manifest.channel} passt nicht zum Kanal stable`,
+      );
     }
   }
 
   // 5. Docker-Version.
-  if (input.dockerVersion !== undefined && compareLooseVersion(input.dockerVersion, manifest.minDockerVersion) < 0) {
+  if (
+    input.dockerVersion !== undefined &&
+    compareLooseVersion(input.dockerVersion, manifest.minDockerVersion) < 0
+  ) {
     return reject(
       'docker_version_too_old',
       `Docker ${input.dockerVersion} ist älter als die benötigte Version ${manifest.minDockerVersion}`,
