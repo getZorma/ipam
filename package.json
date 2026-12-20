@@ -27,6 +27,7 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "node --env-file-if-exists=.env scripts/migrate.mjs",
     "db:seed": "node --env-file-if-exists=.env scripts/seed.mjs",
+    "db:seed:demo": "tsx --import ./scripts/lib/server-only-stub.mjs --env-file-if-exists=.env scripts/seed-demo.ts",
     "db:status": "node --env-file-if-exists=.env scripts/migrate.mjs --status",
     "dev:services": "docker compose -f deploy/compose.dev.yml up -d",
     "dev:services:down": "docker compose -f deploy/compose.dev.yml down"

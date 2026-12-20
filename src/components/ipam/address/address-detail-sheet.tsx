@@ -16,6 +16,7 @@ import {
 import type { UserType } from '@/server/contracts/enums';
 import { AddressStatusBadge } from './address-status';
 import { AddressFields } from './address-fields';
+import { AddressHistory } from './address-history';
 import {
   type AddressFormValues,
   type FieldErrors,
@@ -34,7 +35,7 @@ interface Props {
   editable: ReadonlySet<string>;
   callbacks: AddressCallbacks;
   onDone: () => void;
-  /** Verlauf der Adresse (HistoryList aus AP-03 bzw. eigene Liste der Seite). */
+  /** Eigene Verlaufsdarstellung der Seite; ohne sie lädt die Leiste über `callbacks.history`. */
   history?: ReactNode;
   /** Link auf „Netz bearbeiten“ – nur für Betreiber mit Recht (Gateway-Hinweis). */
   editNetworkHref?: string;
@@ -124,7 +125,9 @@ function DetailForm({
           </p>
         ) : address.locked ? (
           <p className="rounded-md border bg-muted/40 p-3 text-sm" role="note">
-            {t('detail.lockedNote')}
+            {userType === 'customer' && address.status === 'dhcp'
+              ? t('detail.dhcpNote')
+              : t('detail.lockedNote')}
           </p>
         ) : null}
 
@@ -158,6 +161,12 @@ function DetailForm({
             </h3>
             {history}
           </section>
+        ) : callbacks.history ? (
+          <AddressHistory
+            addressId={address.id}
+            version={address.version}
+            load={callbacks.history}
+          />
         ) : null}
       </div>
 

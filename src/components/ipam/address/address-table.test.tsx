@@ -23,7 +23,7 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(),
 }));
 
-const ok = <T,>(value: T) => Promise.resolve({ ok: true as const, data: { value, mock: false } });
+const ok = <T,>(value: T) => Promise.resolve({ ok: true as const, data: { value } });
 
 function callbacks(): Required<AddressCallbacks> {
   return {
@@ -33,6 +33,7 @@ function callbacks(): Required<AddressCallbacks> {
     create: vi.fn(() => ok(mockAddresses[3]!)),
     allocate: vi.fn(() => ok([mockAddresses[3]!])),
     nextFree: vi.fn(() => ok(['10.1.3.4', '10.1.3.5'])),
+    history: vi.fn(() => ok([])),
   };
 }
 
@@ -110,6 +111,55 @@ describe('AddressTable – Betreiber', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Anlegen' }));
     expect(await within(dialog).findByText(/Ungültige IP-Adresse/)).toBeInTheDocument();
     expect(cb.create).not.toHaveBeenCalled();
+  });
+
+  it('Ablehnung des Servers (Gateway-IP) steht im Dialog am Adressfeld, nicht nur im Toast', async () => {
+    const cb = callbacks();
+    cb.create = vi.fn(() =>
+      Promise.resolve({
+        ok: false as const,
+        error: {
+          type: 'urn:zorma-ipam:problem:gateway_protected',
+          title: 'gateway_protected',
+          status: 409,
+          code: 'gateway_protected' as const,
+        },
+      }),
+    );
+    renderStaff(cb);
+    await userEvent.click(screen.getByRole('button', { name: 'Adresse anlegen' }));
+    const dialog = await screen.findByRole('dialog');
+    const input = within(dialog).getByLabelText('IP-Adresse');
+    await userEvent.type(input, '10.1.3.1');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Anlegen' }));
+    const message = await within(dialog).findByText(/Gateway-Adressen lassen sich nur über/);
+    expect(message).toHaveAttribute('role', 'alert');
+    // Die Meldung gehört zum Adressfeld; der Dialog bleibt zur Korrektur offen.
+    expect(input.closest('div')!.parentElement).toContainElement(message);
+    expect(input).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it('andere Ablehnungen (z. B. fehlendes Recht) erscheinen im Dialog über den Knöpfen', async () => {
+    const cb = callbacks();
+    cb.create = vi.fn(() =>
+      Promise.resolve({
+        ok: false as const,
+        error: {
+          type: 'urn:zorma-ipam:problem:forbidden',
+          title: 'forbidden',
+          status: 403,
+          code: 'forbidden' as const,
+        },
+      }),
+    );
+    renderStaff(cb);
+    await userEvent.click(screen.getByRole('button', { name: 'Adresse anlegen' }));
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.type(within(dialog).getByLabelText('IP-Adresse'), '10.1.3.8');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Anlegen' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(/Berechtigung/);
   });
 
   it('Inline-Bearbeitung sendet nur geänderte Felder mit Version', async () => {

@@ -77,8 +77,7 @@
     "optional": "optional",
     "submitFailed": "Die Eingaben konnten nicht übernommen werden.",
     "fixErrors": "Bitte korrigieren Sie die markierten Felder.",
-    "saved": "Gespeichert",
-    "mock": "Mock-Modus: Die Änderung wurde nicht gespeichert, weil der Dienst noch nicht umgesetzt ist."
+    "saved": "Gespeichert"
   },
   "validation": {
     "required": "Dieses Feld ist erforderlich.",
@@ -133,8 +132,7 @@
   "feedback": {
     "errorTitle": "Das hat nicht geklappt",
     "reference": "Referenz: {id}",
-    "reauthDeclined": "Die erneute Anmeldung wurde abgebrochen.",
-    "mockNotice": "Mock-Daten"
+    "reauthDeclined": "Die erneute Anmeldung wurde abgebrochen."
   },
   "errorPage": {
     "title": "Hier ist etwas schiefgelaufen",
@@ -144,6 +142,5 @@
   "notFound": {
     "title": "Nicht gefunden",
     "description": "Die Seite existiert nicht oder Sie haben keinen Zugriff darauf."
-  },
-  "mockBanner": "Anzeige mit Mock-Daten: Der zugehörige Dienst ist noch nicht umgesetzt."
+  }
 }

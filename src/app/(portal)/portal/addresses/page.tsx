@@ -8,12 +8,10 @@ import { CUSTOMER_EDITABLE_ADDRESS_FIELDS } from '@/server/contracts/addresses';
 import { PAGE_LIMIT_DEFAULT } from '@/server/contracts/common';
 import { ADDRESS_STATUSES } from '@/server/contracts/enums';
 import type { NetworkCapabilities } from '@/server/contracts/networks';
-import { withMockFallback } from '@/server/mocks/fallback';
 import { addressService } from '@/server/services/address';
 import { prefixService } from '@/server/services/prefix';
-import { updateAddressAction } from '../_actions/address-actions';
+import { addressHistoryAction, updateAddressAction } from '../_actions/address-actions';
 import { firstParam, getActiveCustomerId } from '../_lib/load';
-import { mockCustomerAddresses } from '../_mocks';
 
 export async function generateMetadata() {
   const t = await getTranslations('portal.addresses');
@@ -31,30 +29,23 @@ export default async function Page(props: PageProps<'/portal/addresses'>) {
   const query = await props.searchParams;
   const status = firstParam(query.status);
 
-  const page = await withMockFallback(
-    () =>
-      addressService.list(actor, {
-        assignedOnly: true,
-        customerId,
-        q: firstParam(query.q)?.trim().slice(0, 100) || undefined,
-        status: (ADDRESS_STATUSES as readonly string[]).includes(status ?? '')
-          ? (status as (typeof ADDRESS_STATUSES)[number])
-          : undefined,
-        cursor: firstParam(query.cursor),
-        limit: PAGE_LIMIT_DEFAULT,
-      }),
-    () => ({ items: mockCustomerAddresses, nextCursor: null }),
-  );
+  const page = await addressService.list(actor, {
+    assignedOnly: true,
+    customerId,
+    q: firstParam(query.q)?.trim().slice(0, 100) || undefined,
+    status: (ADDRESS_STATUSES as readonly string[]).includes(status ?? '')
+      ? (status as (typeof ADDRESS_STATUSES)[number])
+      : undefined,
+    cursor: firstParam(query.cursor),
+    limit: PAGE_LIMIT_DEFAULT,
+  });
 
   // Kunden-DTOs tragen nur die Netz-ID: CIDR je Netz für die Netz-Spalte nachladen.
   const networkIds = [...new Set(page.items.map((address) => address.networkId))];
   const labels = Object.fromEntries(
     await Promise.all(
       networkIds.map(async (id) => {
-        const prefix = await withMockFallback(
-          () => prefixService.get(actor, id),
-          () => ({ cidr: '10.1.3.0/24' }),
-        ).catch(() => null);
+        const prefix = await prefixService.get(actor, id).catch(() => null);
         return [id, prefix?.cidr ?? `#${id}`] as const;
       }),
     ),
@@ -95,8 +86,8 @@ export default async function Page(props: PageProps<'/portal/addresses'>) {
           allowGrid={false}
           showNetwork
           networkLabels={labels}
-          networkHref={(networkId) => `/portal/networks/${networkId}`}
-          callbacks={{ update: updateAddressAction }}
+          networkHrefBase="/portal/networks"
+          callbacks={{ update: updateAddressAction, history: addressHistoryAction }}
         />
       )}
     </div>

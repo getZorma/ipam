@@ -1,7 +1,7 @@
 /**
- * Testdaten für Komponententests (DTO-Form, Kopie der Mock-Welt aus `@/server/mocks/fixtures`).
- * Komponenten dürfen laut dependency-cruiser nichts aus `src/server/mocks` importieren – daher
- * liegt hier eine eigene Kopie, die nur in `*.test.ts(x)` verwendet wird.
+ * Testdaten für Komponententests in DTO-Form – dieselbe kleine Welt wie `createTenantFixture()`
+ * (tests/factories). Nur in `*.test.ts(x)` verwenden; `tests/unit/fixtures.test.ts` prüft sie
+ * gegen die Vertragsschemata.
  */
 import type { AddressStaffDto, AddressView } from '@/server/contracts/addresses';
 import type { NetworkCustomerDto, NetworkStaffDto } from '@/server/contracts/networks';

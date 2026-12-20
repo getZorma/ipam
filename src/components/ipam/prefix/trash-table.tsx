@@ -40,10 +40,6 @@ export function TrashTable({
     const result = await action.run({ id: row.id });
     setBusy(null);
     if (!result.ok) return;
-    if ('mock' in result.data) {
-      toast.info(t('trash.restoreSuccess', { cidr: row.cidr }));
-      return;
-    }
     const gateways = result.data.suggestedGateways.length;
     toast.success(t('trash.restoreSuccess', { cidr: row.cidr }), {
       description: gateways > 0 ? t('trash.restoreGateways', { count: gateways }) : undefined,

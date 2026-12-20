@@ -126,7 +126,7 @@ describe('Portal – geteilte Komponenten mit Kunden-DTOs', () => {
     };
     const update = vi.fn(async () => ({
       ok: true as const,
-      data: { value: address, mock: false },
+      data: { value: address },
     }));
     renderWithIntl(
       <AddressTable
@@ -141,7 +141,7 @@ describe('Portal – geteilte Komponenten mit Kunden-DTOs', () => {
         allowGrid={false}
         showNetwork
         networkLabels={{ 6: '10.1.3.0/24' }}
-        networkHref={(id) => `/portal/networks/${id}`}
+        networkHrefBase="/portal/networks"
         callbacks={{ update }}
       />,
     );

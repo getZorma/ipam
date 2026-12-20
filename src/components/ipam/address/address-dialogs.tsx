@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { ConfirmDialog } from '@/components/common/confirm-dialog';
+import { useProblemMessage } from '@/components/common/problem-message';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -19,6 +20,7 @@ import { ALLOCATE_MAX_COUNT, type BulkResultDto } from '@/server/contracts/addre
 import type { UserType } from '@/server/contracts/enums';
 import { AddressFields, useIssueText } from './address-fields';
 import {
+  ADDRESS_PROBLEM_CODES,
   type AddressFormValues,
   type FieldErrors,
   emptyAddressForm,
@@ -63,7 +65,12 @@ export function CreateAddressDialog({
   range?: string;
 }) {
   const t = useTranslations('addresses');
-  const { run, pending } = useOutcomeAction<AnyAddressDto>({ successMessage: t('toast.created') });
+  const problemText = useProblemMessage();
+  // Fehler zeigt der Dialog selbst: am Feld bzw. über den Knöpfen – nicht zusätzlich als Toast.
+  const { run, pending } = useOutcomeAction<AnyAddressDto>({
+    successMessage: t('toast.created'),
+    silentErrors: true,
+  });
   const [values, setValues] = useState<AddressFormValues>(() => emptyAddressForm(initialAddress));
   const [errors, setErrors] = useState<FieldErrors>({});
 
@@ -77,9 +84,15 @@ export function CreateAddressDialog({
     if (result.ok) {
       onOpenChange(false);
       onDone();
-    } else {
-      setErrors(fieldErrorsFromIssues(result.error.errors ?? []));
+      return;
     }
+    const { error } = result;
+    const fieldErrors = fieldErrorsFromIssues(error.errors ?? []);
+    if (Object.keys(fieldErrors).length > 0) setErrors(fieldErrors);
+    // Ablehnung der Adresse selbst (z. B. Gateway-IP, bereits belegt): Meldung am Adressfeld.
+    else if (ADDRESS_PROBLEM_CODES.includes(error.code)) setErrors({ address: problemText(error) });
+    // Den Step-up-Dialog zeigt `useServerAction` bereits – keine zweite Meldung.
+    else if (error.code !== 'reauth_required') setErrors({ _form: problemText(error) });
   }
 
   return (

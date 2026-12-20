@@ -123,7 +123,10 @@ function plan(actor: Actor, kind: ExportKind, filter: ExportFilter): Plan {
                   r.siteCode,
                   r.updatedAt,
                 ]
-              : [r.address, r.networkCidr, r.status, r.hostname, r.description, r.mac],
+              : // Gateway-Zeilen: Hostname = Routername, für Kunden intern.
+                r.status === 'gateway'
+                ? [r.address, r.networkCidr, r.status, null, null, null]
+                : [r.address, r.networkCidr, r.status, r.hostname, r.description, r.mac],
           ),
       };
     case 'customers':

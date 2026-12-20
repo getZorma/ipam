@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { renderWithIntl } from '@/lib/client/test-utils';
 import { PageHeader } from './page-header';
-import { EmptyState, ErrorState, LoadingState, MockNotice } from './states';
+import { EmptyState, ErrorState, LoadingState } from './states';
 
 describe('Zustände', () => {
   it('EmptyState zeigt Titel, Hinweis und Aktion', () => {
@@ -45,11 +45,6 @@ describe('Zustände', () => {
     renderWithIntl(<LoadingState rows={3} />);
     expect(screen.getByRole('status')).toHaveAttribute('aria-busy', 'true');
     expect(screen.getByText('Lädt …')).toBeInTheDocument();
-  });
-
-  it('MockNotice weist auf Mock-Daten hin', () => {
-    renderWithIntl(<MockNotice />);
-    expect(screen.getByRole('status')).toHaveTextContent('Mock-Daten');
   });
 });
 

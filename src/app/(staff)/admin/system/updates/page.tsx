@@ -1,7 +1,8 @@
 import { getTranslations } from 'next-intl/server';
+import { ForbiddenPage } from '@/components/common/forbidden-page';
 import { PageHeader } from '@/components/common/page-header';
 import { requireStaffPage } from '@/server/authz/actor';
-import { requirePermission } from '@/server/authz/can';
+import { can } from '@/server/authz/can';
 import { updateService } from '@/server/services/update';
 import { UpdatesView } from './updates-view';
 
@@ -15,8 +16,8 @@ export async function generateMetadata() {
 
 export default async function UpdatesPage() {
   const actor = await requireStaffPage();
-  requirePermission(actor, 'system.update');
   const t = await getTranslations('system.updates');
+  if (!can(actor, 'system.update')) return <ForbiddenPage title={t('title')} />;
 
   const overview = await updateService.overview(actor);
   // Ein nicht erreichbarer Updater darf die Seite nicht verhindern: Listen bleiben dann leer.

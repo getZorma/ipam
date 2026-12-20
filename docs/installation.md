@@ -6,6 +6,10 @@ Logik wie der Web-Updater – und funktioniert auch, wenn App oder Updater-Diens
 Technische Details zum Stack: [betrieb/stack.md](betrieb/stack.md) · Verträge:
 [contracts/ipamctl.md](contracts/ipamctl.md).
 
+Dieses Dokument ist die Referenz zu `setup.sh`. Die Abläufe im Betrieb – Update per Web und Shell,
+Backup und Restore, Rollback, Entra ID, SMTP, Audit-Aufbewahrung, Fehlersuche – beschreibt das
+[Betriebshandbuch](BETRIEB.md).
+
 ## Voraussetzungen
 
 | Voraussetzung  | Wert                                                                                 |

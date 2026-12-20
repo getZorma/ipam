@@ -17,21 +17,10 @@ import {
 import { idSchema } from '@/server/contracts/common';
 import { authedAction } from '@/server/http';
 import { addressService } from '@/server/services/address';
-import { mockCustomerAddresses } from '../_mocks';
-import { withMockFlag } from '../_mocks/outcome';
+import { auditService } from '@/server/services/audit';
 
 const customer = { audience: 'customer' } as const;
-
-const mockAddress = (address: string, patch: object = {}) => ({
-  ...mockCustomerAddresses[0]!,
-  id: 9000 + Number(address.split('.').pop() ?? 0),
-  address,
-  hostname: null,
-  description: null,
-  mac: null,
-  ...patch,
-  version: 1,
-});
+const ADDRESS_HISTORY_LIMIT = 20;
 
 export const updateAddressAction = authedAction(
   {
@@ -39,15 +28,7 @@ export const updateAddressAction = authedAction(
     permission: ['address.write', 'address.edit_assigned'],
     input: updateAddressCustomerInputSchema.extend({ id: idSchema }),
   },
-  async ({ actor }, { id, ...patch }) =>
-    withMockFlag(
-      () => addressService.update(actor, id, patch),
-      () => ({
-        ...(mockCustomerAddresses.find((address) => address.id === id) ??
-          mockCustomerAddresses[0]!),
-        ...patch,
-      }),
-    ),
+  async ({ actor }, { id, ...patch }) => ({ value: await addressService.update(actor, id, patch) }),
 );
 
 export const releaseAddressAction = authedAction(
@@ -56,23 +37,15 @@ export const releaseAddressAction = authedAction(
     permission: 'address.write',
     input: deleteAddressInputSchema.extend({ id: idSchema }),
   },
-  async ({ actor }, { id, version }) =>
-    withMockFlag(
-      async () => {
-        await addressService.release(actor, id, { version });
-        return null;
-      },
-      () => null,
-    ),
+  async ({ actor }, { id, version }) => {
+    await addressService.release(actor, id, { version });
+    return { value: null };
+  },
 );
 
 export const bulkAddressAction = authedAction(
   { ...customer, permission: 'address.write', input: bulkAddressCustomerInputSchema },
-  async ({ actor }, input) =>
-    withMockFlag(
-      () => addressService.bulk(actor, input),
-      () => ({ affected: input.ids.length }),
-    ),
+  async ({ actor }, input) => ({ value: await addressService.bulk(actor, input) }),
 );
 
 export const createAddressAction = authedAction(
@@ -81,11 +54,9 @@ export const createAddressAction = authedAction(
     permission: 'address.write',
     input: createAddressCustomerInputSchema.extend({ networkId: idSchema }),
   },
-  async ({ actor }, { networkId, ...input }) =>
-    withMockFlag(
-      () => addressService.create(actor, networkId, input),
-      () => mockAddress(input.address, input),
-    ),
+  async ({ actor }, { networkId, ...input }) => ({
+    value: await addressService.create(actor, networkId, input),
+  }),
 );
 
 export const allocateAddressAction = authedAction(
@@ -94,14 +65,9 @@ export const allocateAddressAction = authedAction(
     permission: 'address.allocate',
     input: allocateAddressCustomerInputSchema.extend({ networkId: idSchema }),
   },
-  async ({ actor }, { networkId, ...input }) =>
-    withMockFlag(
-      () => addressService.allocate(actor, networkId, input),
-      () =>
-        Array.from({ length: input.count }, (_, index) =>
-          mockAddress(`10.1.1.${1 + index}`, input),
-        ),
-    ),
+  async ({ actor }, { networkId, ...input }) => ({
+    value: await addressService.allocate(actor, networkId, input),
+  }),
 );
 
 export const nextFreeAddressAction = authedAction(
@@ -110,9 +76,19 @@ export const nextFreeAddressAction = authedAction(
     permission: 'address.allocate',
     input: z.object({ networkId: idSchema }).extend(nextFreeAddressQuerySchema.shape),
   },
-  async ({ actor }, { networkId, ...query }) =>
-    withMockFlag(
-      () => addressService.nextFree(actor, networkId, query),
-      () => Array.from({ length: Math.min(query.count, 5) }, (_, index) => `10.1.1.${1 + index}`),
-    ),
+  async ({ actor }, { networkId, ...query }) => ({
+    value: await addressService.nextFree(actor, networkId, query),
+  }),
+);
+
+/**
+ * Verlauf einer Adresse für die Seitenleiste. Der Audit-Service liefert Kundenakteuren
+ * Kunden-DTOs (Akteur „Betreiber“, keine internen Felder) und nur zu eigenen Adressen.
+ */
+export const addressHistoryAction = authedAction(
+  { ...customer, permission: 'history.read', input: z.strictObject({ id: idSchema }) },
+  async ({ actor }, { id }) => ({
+    value: (await auditService.history(actor, 'address', id, { limit: ADDRESS_HISTORY_LIMIT }))
+      .items,
+  }),
 );

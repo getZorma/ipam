@@ -85,16 +85,6 @@ describe('useServerAction', () => {
     expect(result.current.error?.code).toBe('forbidden');
   });
 
-  it('weist im Mock-Modus auf „Mock“ hin', async () => {
-    const action = vi.fn().mockResolvedValue({ ok: true, data: { mock: true } });
-    const { result } = renderHook(() => useServerAction(action), { wrapper });
-    await act(async () => {
-      await result.current.run({});
-    });
-    expect(toast.info).toHaveBeenCalledWith(expect.stringContaining('Mock'));
-    expect(toast.success).not.toHaveBeenCalled();
-  });
-
   it('fängt Netzwerkfehler ab', async () => {
     const action = vi.fn().mockRejectedValue(new Error('offline'));
     const { result } = renderHook(() => useServerAction(action), { wrapper });

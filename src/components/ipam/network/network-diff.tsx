@@ -7,6 +7,7 @@ import { Badge } from '@/components/ui/badge';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
+import { GATEWAY_ROLES, type GatewayRole } from '@/server/contracts/enums';
 import type { EditNetworkPreviewDto, GatewayConflict } from '@/server/contracts/networks';
 
 const FIELD_KEYS = [
@@ -32,23 +33,18 @@ function formatValue(value: unknown): string {
 
 type GatewayChange = EditNetworkPreviewDto['gateways'][number];
 
-function describeGateway(change: GatewayChange): string {
-  const source = (change.after ?? change.before ?? {}) as Record<string, unknown>;
-  const parts = [String(source.role ?? '')];
-  if (source.groupNo !== null && source.groupNo !== undefined)
-    parts.push(`#${String(source.groupNo)}`);
-  if (source.priority !== null && source.priority !== undefined)
-    parts.push(`prio ${String(source.priority)}`);
-  return parts.filter(Boolean).join(' · ');
-}
+const GATEWAY_ATTRIBUTES = [
+  'role',
+  'groupNo',
+  'priority',
+  'device',
+  'isDefaultRoute',
+  'note',
+] as const;
+type GatewayAttribute = (typeof GATEWAY_ATTRIBUTES)[number];
 
-function changedAttributes(change: GatewayChange): string[] {
-  const before = (change.before ?? {}) as Record<string, unknown>;
-  const after = (change.after ?? {}) as Record<string, unknown>;
-  return ['role', 'groupNo', 'priority', 'device', 'isDefaultRoute', 'note']
-    .filter((key) => (before[key] ?? null) !== (after[key] ?? null))
-    .map((key) => `${key}: ${formatValue(before[key])} → ${formatValue(after[key])}`);
-}
+const isGatewayRole = (value: unknown): value is GatewayRole =>
+  typeof value === 'string' && (GATEWAY_ROLES as readonly string[]).includes(value);
 
 interface ConflictListProps {
   conflicts: readonly GatewayConflict[];
@@ -112,6 +108,7 @@ interface NetworkDiffProps {
 /** Differenz der Prüfseite: Felder, Gateways (farblich hervorgehoben), DNS/DHCP, Konflikte. */
 export function NetworkDiff({ preview, confirmed, onToggleTakeover }: NetworkDiffProps) {
   const t = useTranslations('networks');
+  const tCommon = useTranslations('common');
   const nothing =
     preview.fields.length === 0 &&
     preview.gateways.length === 0 &&
@@ -122,6 +119,40 @@ export function NetworkDiff({ preview, confirmed, onToggleTakeover }: NetworkDif
     (FIELD_KEYS as readonly string[]).includes(field)
       ? t(`diff.fields.${field as (typeof FIELD_KEYS)[number]}`)
       : field;
+
+  // Gateway-Zeilen in der Sprache der Oberfläche statt mit Feldnamen des Vertrags.
+  const attributeLabel: Record<GatewayAttribute, string> = {
+    role: t('gateways.role'),
+    groupNo: t('gateways.group'),
+    priority: t('gateways.priority'),
+    device: t('gateways.device'),
+    isDefaultRoute: t('gateways.defaultRoute'),
+    note: t('gateways.note'),
+  };
+  const attributeValue = (key: GatewayAttribute, value: unknown): string => {
+    if (key === 'role' && isGatewayRole(value)) return t(`gatewayRole.${value}`);
+    if (typeof value === 'boolean') return value ? tCommon('yes') : tCommon('no');
+    return formatValue(value);
+  };
+  const describeGateway = (change: GatewayChange): string => {
+    const source = (change.after ?? change.before ?? {}) as Record<string, unknown>;
+    const parts = [attributeValue('role', source.role)];
+    if (source.groupNo !== null && source.groupNo !== undefined) {
+      parts.push(`${attributeLabel.groupNo} ${String(source.groupNo)}`);
+    }
+    if (source.priority !== null && source.priority !== undefined) {
+      parts.push(`${attributeLabel.priority} ${String(source.priority)}`);
+    }
+    return parts.filter((part) => part !== '–').join(' · ');
+  };
+  const changedAttributes = (change: GatewayChange): string[] => {
+    const before = (change.before ?? {}) as Record<string, unknown>;
+    const after = (change.after ?? {}) as Record<string, unknown>;
+    return GATEWAY_ATTRIBUTES.filter((key) => (before[key] ?? null) !== (after[key] ?? null)).map(
+      (key) =>
+        `${attributeLabel[key]}: ${attributeValue(key, before[key])} → ${attributeValue(key, after[key])}`,
+    );
+  };
 
   return (
     <div className="grid gap-4" data-testid="network-diff">

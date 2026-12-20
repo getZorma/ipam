@@ -2,9 +2,7 @@ import { getTranslations } from 'next-intl/server';
 import { PageHeader } from '@/components/common/page-header';
 import { HistoryList, type HistoryEntry } from '@/components/ipam/history';
 import { requirePortalPage } from '@/server/authz/actor';
-import { withMockFallback } from '@/server/mocks/fallback';
 import { auditService } from '@/server/services/audit';
-import { mockCustomerHistory } from '../_mocks';
 
 /** Portal-Links statt Betreiberseiten: nur Netze haben eine eigene Portalseite. */
 function portalEntityHref(entry: HistoryEntry): string | null {
@@ -25,10 +23,7 @@ export async function generateMetadata() {
 export default async function Page() {
   const t = await getTranslations('portal.history');
   const actor = await requirePortalPage();
-  const entries = await withMockFallback(
-    () => auditService.recent(actor, 100),
-    () => mockCustomerHistory,
-  );
+  const entries = await auditService.recent(actor, 100);
   return (
     <div className="flex flex-col gap-4">
       <PageHeader title={t('title')} description={t('description')} />

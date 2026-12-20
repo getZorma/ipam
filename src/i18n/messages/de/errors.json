@@ -26,7 +26,7 @@
   "address_in_use": "Die Adresse ist bereits belegt.",
   "address_outside_network": "Die Adresse liegt außerhalb des Netzes.",
   "address_reserved": "Netz- und Broadcastadresse können nicht vergeben werden.",
-  "address_in_dhcp_range": "Die Adresse liegt in einem DHCP-Bereich.",
+  "address_in_dhcp_range": "Die Adresse wird per DHCP verwaltet (Status DHCP oder DHCP-Bereich) und lässt sich hier weder vergeben noch ändern.",
   "staff_locked": "Die Adresse wurde vom Betreiber gesperrt.",
   "invalid_role_scope": "Diese Kombination aus Rolle und Geltungsbereich ist nicht zulässig.",
   "last_superadmin": "Der letzte lokale Superadmin muss erhalten bleiben.",

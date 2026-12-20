@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { networkAddressQuerySchema } from '@/server/contracts/addresses';
 import { idParamsSchema } from '@/server/contracts/common';
-import { withApi } from '@/server/http';
+import { created, withApi } from '@/server/http/wrappers';
 import { addressService, routeSchemasFor } from '@/server/services/address';
 
 const querySchema = networkAddressQuerySchema.extend({
@@ -25,5 +25,8 @@ export const POST = withApi(
     params: idParamsSchema,
     body: (actor) => routeSchemasFor(actor.type).create,
   },
-  async ({ actor, params, body }) => addressService.create(actor, params.id, body),
+  async ({ actor, params, body }) => {
+    const address = await addressService.create(actor, params.id, body);
+    return created(address, `/api/v1/addresses/${address.id}`);
+  },
 );

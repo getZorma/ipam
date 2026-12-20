@@ -3,24 +3,19 @@
 import { z } from 'zod';
 import { idSchema } from '@/server/contracts/common';
 import { createNetworkInputSchema } from '@/server/contracts/networks';
-import type { MockMarker } from '@/components/ipam/prefix/types';
 import {
-  type PrefixStaffDto,
-  type RestoreResultDto,
   createContainerInputSchema,
   nextFreeQuerySchema,
   splitPrefixInputSchema,
 } from '@/server/contracts/prefixes';
 import { authedAction } from '@/server/http';
-import { withMockFallback } from '@/server/mocks/fallback';
 import { prefixService } from '@/server/services';
+import { vpnConflictsForPrefix, withVpnWarnings } from '@/server/services/vpn/prefix-warnings';
 import { loadChildren } from './_lib/data';
-import { mockNextFree, mockPrefixes } from './_mocks';
 
 /*
  * Server Actions der Prefix-Oberfläche (AP-11). Dünn: Eingabe prüfen, Service aufrufen.
  * Rechte, Sichtbarkeit und Audit liegen im Service; `permission` ist nur die Grobprüfung.
- * Ohne Service (NotImplementedError) liefern schreibende Actions mit IPAM_UI_MOCKS=1 `{ mock: true }`.
  */
 
 const family = z.union([z.literal(4), z.literal(6)]);
@@ -43,11 +38,11 @@ export const loadChildrenAction = authedAction(
 
 export const createContainerAction = authedAction(
   { audience: 'staff', permission: 'prefix.write', input: createContainerInputSchema },
-  async ({ actor }, input) =>
-    withMockFallback<PrefixStaffDto | MockMarker>(
-      () => prefixService.createContainer(actor, input),
-      () => ({ mock: true as const }),
-    ),
+  async ({ actor }, input) => {
+    const prefix = await prefixService.createContainer(actor, input);
+    // Überschneidung mit einem per VPN verbundenen Standort: Hinweis, kein Fehler.
+    return withVpnWarnings(actor, prefix, prefix);
+  },
 );
 
 export const nextFreeAction = authedAction(
@@ -56,14 +51,7 @@ export const nextFreeAction = authedAction(
     permission: ['prefix.next_free', 'prefix.allocate'],
     input: z.object({ containerId: idSchema }).extend(nextFreeQuerySchema.shape),
   },
-  async ({ actor }, { containerId, ...query }) =>
-    withMockFallback(
-      () => prefixService.nextFree(actor, containerId, query),
-      () => {
-        const container = mockPrefixes.find((p) => p.id === containerId);
-        return mockNextFree(container?.cidr ?? '10.0.0.0/16', query.prefixLen, query.count);
-      },
-    ),
+  async ({ actor }, { containerId, ...query }) => prefixService.nextFree(actor, containerId, query),
 );
 
 export const allocateAction = authedAction(
@@ -87,17 +75,16 @@ export const allocateAction = authedAction(
       siteId: input.siteId ?? null,
       settings: {},
     });
-    return withMockFallback<{ id: number; cidr: string } | MockMarker>(
-      async () => {
-        const created = await prefixService.allocate(actor, input.containerId, {
-          prefixLen: input.prefixLen,
-          strategy: input.strategy,
-          network,
-        });
-        return { id: created.prefix.id, cidr: created.prefix.cidr };
-      },
-      () => ({ mock: true as const }),
-    );
+    const created = await prefixService.allocate(actor, input.containerId, {
+      prefixLen: input.prefixLen,
+      strategy: input.strategy,
+      network,
+    });
+    return {
+      id: created.prefix.id,
+      cidr: created.prefix.cidr,
+      vpnConflicts: (await vpnConflictsForPrefix(actor, created.prefix)).length,
+    };
   },
 );
 
@@ -107,22 +94,7 @@ export const splitAction = authedAction(
     permission: 'prefix.write',
     input: z.object({ id: idSchema }).extend(splitPrefixInputSchema.shape),
   },
-  async ({ actor }, { id, ...input }) =>
-    withMockFallback(
-      () => prefixService.split(actor, id, input),
-      () => {
-        const parent = mockPrefixes.find((p) => p.id === id);
-        const base = parent ? parent.prefixLen : 16;
-        const count = Math.min(2 ** (input.prefixLen - base), 1024);
-        const root = (parent?.cidr ?? '10.1.0.0/16').split('/')[0]!.split('.');
-        const children = Array.from({ length: Math.min(count, 64) }, (_, i) =>
-          parent?.family === 6
-            ? `2001:db8:${i}::/${input.prefixLen}`
-            : `${root[0]}.${root[1]}.${((i * 2 ** (32 - input.prefixLen)) >> 8) & 255}.0/${input.prefixLen}`,
-        );
-        return { applied: !input.dryRun, children, conflicts: [] };
-      },
-    ),
+  async ({ actor }, { id, ...input }) => prefixService.split(actor, id, input),
 );
 
 export const removeAction = authedAction(
@@ -131,21 +103,13 @@ export const removeAction = authedAction(
     permission: 'prefix.write',
     input: z.strictObject({ id: idSchema, version: z.number().int().positive() }),
   },
-  async ({ actor }, { id, version }) =>
-    withMockFallback<{ id: number } | MockMarker>(
-      async () => {
-        await prefixService.remove(actor, id, { version });
-        return { id };
-      },
-      () => ({ mock: true as const }),
-    ),
+  async ({ actor }, { id, version }) => {
+    await prefixService.remove(actor, id, { version });
+    return { id };
+  },
 );
 
 export const restoreAction = authedAction(
   { audience: 'staff', permission: 'prefix.write', input: z.strictObject({ id: idSchema }) },
-  async ({ actor }, { id }) =>
-    withMockFallback<RestoreResultDto | MockMarker>(
-      () => prefixService.restore(actor, id),
-      () => ({ mock: true as const }),
-    ),
+  async ({ actor }, { id }) => prefixService.restore(actor, id),
 );

@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { renderWithIntl } from '@/lib/client/test-utils';
 import type { ProblemDetails } from '@/server/contracts/problem';
-import { mockCustomers, mockSites } from '@/server/mocks/fixtures';
+import { mockCustomers, mockSites } from './support/stammdaten-fixtures';
 import { AssignCustomerDialog } from '@/components/ipam/assignment/assign-customer-dialog';
 import { CustomerFormDialog } from '@/components/ipam/customer/customer-form-dialog';
 import { CustomerRowActions } from '@/components/ipam/customer/customer-row-actions';

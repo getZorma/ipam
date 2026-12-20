@@ -85,7 +85,7 @@ export function ErrorState({
   );
 }
 
-/** Ladezustand mit Skeleton-Zeilen (für `loading.tsx` und Nachladen). */
+/** Ladezustand mit Skeleton-Zeilen (Nachladen in Client-Komponenten). */
 export function LoadingState({
   rows = 5,
   label,
@@ -119,20 +119,5 @@ export function InlineSpinner({ label }: { label: string }) {
       <Spinner aria-hidden />
       {label}
     </span>
-  );
-}
-
-/** Hinweis, dass die Seite Mock-Daten zeigt (`withMockFallback`, docs/ARBEITSPAKETE.md §0.5). */
-export function MockNotice({ className }: { className?: string }) {
-  const t = useTranslations('common');
-  return (
-    <Alert
-      role="status"
-      className={cn('border-warning/40 bg-warning/10', className)}
-      data-testid="mock-notice"
-    >
-      <AlertTriangle aria-hidden />
-      <AlertDescription>{t('mockBanner')}</AlertDescription>
-    </Alert>
   );
 }

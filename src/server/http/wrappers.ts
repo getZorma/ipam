@@ -51,6 +51,7 @@ import { REQUEST_ID_HEADER, requestMetaFromHeaders } from './request-meta';
 
 export const WRAPPER_BRAND: unique symbol = Symbol.for('zorma-ipam.wrapper');
 const WRAPPER_META: unique symbol = Symbol.for('zorma-ipam.wrapper.meta');
+const WRAPPER_SCHEMAS: unique symbol = Symbol.for('zorma-ipam.wrapper.schemas');
 export type WrapperKind = 'api' | 'public-api' | 'action' | 'public-action';
 
 /** Ein Recht, mehrere Rechte (eines genügt) oder `null` = nur angemeldet. */
@@ -72,9 +73,25 @@ export interface WrapperMeta {
   stub: boolean;
 }
 
-function brand<F extends object>(fn: F, meta: WrapperMeta): F {
+/**
+ * Eingabeschemata eines Route Handlers – Grundlage der OpenAPI-Erzeugung (`src/server/openapi`).
+ * `body` kann je Zielgruppe verschieden sein ({@link SchemaFor}).
+ */
+export interface WrapperSchemas {
+  params: z.ZodType | null;
+  query: z.ZodType | null;
+  body: SchemaFor<unknown> | null;
+}
+
+function brand<F extends object>(fn: F, meta: WrapperMeta, schemas?: WrapperSchemas): F {
   Object.defineProperty(fn, WRAPPER_BRAND, { value: meta.kind, enumerable: false });
   Object.defineProperty(fn, WRAPPER_META, { value: Object.freeze(meta), enumerable: false });
+  if (schemas) {
+    Object.defineProperty(fn, WRAPPER_SCHEMAS, {
+      value: Object.freeze(schemas),
+      enumerable: false,
+    });
+  }
   return fn;
 }
 
@@ -88,6 +105,12 @@ export function wrapperKind(value: unknown): WrapperKind | null {
 export function wrapperMeta(value: unknown): WrapperMeta | null {
   if (typeof value !== 'function') return null;
   return (value as { [WRAPPER_META]?: WrapperMeta })[WRAPPER_META] ?? null;
+}
+
+/** Eingabeschemata eines `withApi`-/`publicApi`-Ergebnisses oder `null`, wenn `value` keines ist. */
+export function wrapperSchemas(value: unknown): WrapperSchemas | null {
+  if (typeof value !== 'function') return null;
+  return (value as { [WRAPPER_SCHEMAS]?: WrapperSchemas })[WRAPPER_SCHEMAS] ?? null;
 }
 
 /** Schema oder Funktion, die das Schema der Zielgruppe wählt (z. B. `addressSchemasFor`). */
@@ -326,6 +349,11 @@ export function withApi<P = unknown, Q = unknown, B = unknown>(
       recentAuthMinutes: options.recentAuthMinutes ?? null,
       stub: internal.stub === true,
     },
+    {
+      params: options.params ?? null,
+      query: options.query ?? null,
+      body: (options.body as SchemaFor<unknown> | undefined) ?? null,
+    },
   );
 }
 
@@ -388,6 +416,7 @@ export function publicApi<P = unknown, Q = unknown, B = unknown>(
       recentAuthMinutes: null,
       stub: internal.stub === true,
     },
+    { params: options.params ?? null, query: options.query ?? null, body: options.body ?? null },
   );
 }
 

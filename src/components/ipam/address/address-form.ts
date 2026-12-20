@@ -44,6 +44,19 @@ export function formFromAddress(address: AnyAddressDto): AddressFormValues {
 
 export type FieldErrors = Record<string, string>;
 
+/**
+ * Ablehnungen des Servers, die sich auf die eingegebene Adresse beziehen (Gateway, bereits
+ * belegt, außerhalb des Netzes, Netz-/Broadcastadresse, DHCP). Dialoge zeigen sie am Adressfeld
+ * statt nur als flüchtige Meldung.
+ */
+export const ADDRESS_PROBLEM_CODES: readonly string[] = [
+  'gateway_protected',
+  'address_in_use',
+  'address_outside_network',
+  'address_reserved',
+  'address_in_dhcp_range',
+];
+
 /** Zod-Fehler bzw. `ProblemDetails.errors` → `{ feld: code }` (erster Fehler je Feld gewinnt). */
 export function fieldErrorsFromIssues(issues: readonly FieldIssue[]): FieldErrors {
   const result: FieldErrors = {};

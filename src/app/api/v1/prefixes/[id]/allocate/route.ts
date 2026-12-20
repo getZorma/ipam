@@ -3,6 +3,7 @@ import { idParamsSchema } from '@/server/contracts/common';
 import { created, withApi } from '@/server/http/wrappers';
 import { prefixService } from '@/server/services/prefix';
 import { allocateNetworkInputSchema } from '@/server/services/prefix/schemas';
+import { withVpnWarnings } from '@/server/services/vpn/prefix-warnings';
 
 /** Netz aus Container zuteilen */
 export const POST = withApi(
@@ -14,6 +15,9 @@ export const POST = withApi(
   },
   async ({ actor, params, body }) => {
     const network = await prefixService.allocate(actor, params.id, body);
-    return created(network, `/api/v1/networks/${network.prefix.id}`);
+    return created(
+      await withVpnWarnings(actor, network, network.prefix),
+      `/api/v1/networks/${network.prefix.id}`,
+    );
   },
 );

@@ -87,6 +87,7 @@
     "priority": "Priorität",
     "device": "Gerät",
     "defaultRoute": "Standardroute",
+    "note": "Notiz",
     "moveUp": "Gateway {n} nach oben",
     "moveDown": "Gateway {n} nach unten",
     "remove": "Gateway {n} entfernen",

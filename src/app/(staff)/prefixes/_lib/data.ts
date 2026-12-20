@@ -4,8 +4,6 @@ import type { ProblemDetails } from '@/server/contracts/problem';
 import type { PrefixStaffDto } from '@/server/contracts/prefixes';
 import { isAppError } from '@/server/errors';
 import { prefixService } from '@/server/services';
-import { withMockFallback } from '@/server/mocks/fallback';
-import { mockChildren } from '../_mocks';
 
 /**
  * Kinder eines Prefix (`null` = oberste Ebene) mit Auslastung. Der Standortfilter lässt
@@ -15,36 +13,13 @@ export async function loadChildren(
   actor: StaffActor,
   parentId: number | null,
   filter: { family?: 4 | 6; siteId?: number },
-  onMock?: () => void,
 ): Promise<PrefixStaffDto[]> {
-  const items = (await withMockFallback(
-    () => prefixService.children(actor, parentId, { family: filter.family, withUsage: true }),
-    () => {
-      onMock?.();
-      return mockChildren(parentId, filter.family);
-    },
-  )) as PrefixStaffDto[];
+  const items = await prefixService.children(actor, parentId, {
+    family: filter.family,
+    withUsage: true,
+  });
   const { siteId } = filter;
   return siteId === undefined ? items : items.filter((p) => !p.site || p.site.id === siteId);
-}
-
-/** Verfolgt, ob irgendeine Abfrage der Seite auf Mock-Daten zurückgefallen ist. */
-export function mockTracker() {
-  let used = false;
-  return {
-    get used() {
-      return used;
-    },
-    mark: () => {
-      used = true;
-    },
-    async wrap<T>(real: () => Promise<T>, mock: () => T | Promise<T>): Promise<T> {
-      return withMockFallback(real, () => {
-        used = true;
-        return mock();
-      });
-    },
-  };
 }
 
 export const forbiddenProblem: ProblemDetails = {

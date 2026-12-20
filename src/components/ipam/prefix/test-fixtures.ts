@@ -88,7 +88,7 @@ export const sites = [
 export function actionMocks(): { [K in keyof PrefixActions]: PrefixActions[K] & Mock } {
   return {
     loadChildren: vi.fn().mockResolvedValue({ ok: true, data: [fra] }),
-    createContainer: vi.fn().mockResolvedValue({ ok: true, data: { mock: true } }),
+    createContainer: vi.fn().mockResolvedValue({ ok: true, data: fra }),
     nextFree: vi.fn().mockResolvedValue({
       ok: true,
       data: [

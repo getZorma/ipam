@@ -18,10 +18,10 @@ import {
 import { idSchema } from '@/server/contracts/common';
 import { authedAction } from '@/server/http';
 import { addressService } from '@/server/services/address';
-import { withMockFlag } from '../_mocks/outcome';
-import { mockNewAddress, mockUpdatedAddress } from '../_mocks/write-mocks';
+import { auditService } from '@/server/services/audit';
 
 const staff = { audience: 'staff' } as const;
+const ADDRESS_HISTORY_LIMIT = 20;
 
 export const updateAddressAction = authedAction(
   {
@@ -29,11 +29,7 @@ export const updateAddressAction = authedAction(
     permission: ['address.write', 'address.edit_assigned'],
     input: updateAddressStaffInputSchema.extend({ id: idSchema }),
   },
-  async ({ actor }, { id, ...patch }) =>
-    withMockFlag(
-      () => addressService.update(actor, id, patch),
-      () => mockUpdatedAddress(id, patch as never),
-    ),
+  async ({ actor }, { id, ...patch }) => ({ value: await addressService.update(actor, id, patch) }),
 );
 
 export const releaseAddressAction = authedAction(
@@ -42,23 +38,15 @@ export const releaseAddressAction = authedAction(
     permission: 'address.write',
     input: deleteAddressInputSchema.extend({ id: idSchema }),
   },
-  async ({ actor }, { id, version }) =>
-    withMockFlag(
-      async () => {
-        await addressService.release(actor, id, { version });
-        return null;
-      },
-      () => null,
-    ),
+  async ({ actor }, { id, version }) => {
+    await addressService.release(actor, id, { version });
+    return { value: null };
+  },
 );
 
 export const bulkAddressAction = authedAction(
   { ...staff, permission: 'address.write', input: bulkAddressStaffInputSchema },
-  async ({ actor }, input) =>
-    withMockFlag(
-      () => addressService.bulk(actor, input),
-      () => ({ affected: input.ids.length }),
-    ),
+  async ({ actor }, input) => ({ value: await addressService.bulk(actor, input) }),
 );
 
 export const createAddressAction = authedAction(
@@ -67,11 +55,9 @@ export const createAddressAction = authedAction(
     permission: 'address.write',
     input: createAddressStaffInputSchema.extend({ networkId: idSchema }),
   },
-  async ({ actor }, { networkId, ...input }) =>
-    withMockFlag(
-      () => addressService.create(actor, networkId, input),
-      () => mockNewAddress(input.address, input as never),
-    ),
+  async ({ actor }, { networkId, ...input }) => ({
+    value: await addressService.create(actor, networkId, input),
+  }),
 );
 
 export const allocateAddressAction = authedAction(
@@ -80,14 +66,9 @@ export const allocateAddressAction = authedAction(
     permission: 'address.allocate',
     input: allocateAddressStaffInputSchema.extend({ networkId: idSchema }),
   },
-  async ({ actor }, { networkId, ...input }) =>
-    withMockFlag(
-      () => addressService.allocate(actor, networkId, input),
-      () =>
-        Array.from({ length: input.count }, (_, index) =>
-          mockNewAddress(`10.1.3.${4 + index}`, input as never),
-        ),
-    ),
+  async ({ actor }, { networkId, ...input }) => ({
+    value: await addressService.allocate(actor, networkId, input),
+  }),
 );
 
 export const nextFreeAddressAction = authedAction(
@@ -96,9 +77,16 @@ export const nextFreeAddressAction = authedAction(
     permission: 'address.allocate',
     input: z.object({ networkId: idSchema }).extend(nextFreeAddressQuerySchema.shape),
   },
-  async ({ actor }, { networkId, ...query }) =>
-    withMockFlag(
-      () => addressService.nextFree(actor, networkId, query),
-      () => Array.from({ length: Math.min(query.count, 5) }, (_, index) => `10.1.3.${4 + index}`),
-    ),
+  async ({ actor }, { networkId, ...query }) => ({
+    value: await addressService.nextFree(actor, networkId, query),
+  }),
+);
+
+/** Verlauf einer Adresse für die Seitenleiste; Sichtbarkeit und Recht prüft der Audit-Service. */
+export const addressHistoryAction = authedAction(
+  { ...staff, permission: 'history.read', input: z.strictObject({ id: idSchema }) },
+  async ({ actor }, { id }) => ({
+    value: (await auditService.history(actor, 'address', id, { limit: ADDRESS_HISTORY_LIMIT }))
+      .items,
+  }),
 );

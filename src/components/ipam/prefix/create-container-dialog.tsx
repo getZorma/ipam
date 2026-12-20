@@ -14,8 +14,10 @@ import {
 import { Input } from '@/components/ui/input';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 import { Textarea } from '@/components/ui/textarea';
+import { useVpnConflictHint } from '@/components/ipam/vpn/use-vpn-conflict-hint';
 import { PREFIX_STATUSES } from '@/server/contracts/enums';
 import { cidrStringSchema, idSchema, optionalText } from '@/server/contracts/common';
+import type { PrefixWarnings } from '@/server/contracts/vpn';
 import type { PrefixActions, SiteRef } from './types';
 
 /** Formularschema: dieselben Feldregeln wie `createContainerInputSchema`; `siteId` kommt als Text. */
@@ -48,6 +50,7 @@ export function CreateContainerDialog({
 }) {
   const t = useTranslations('prefixes.createContainer');
   const tStatus = useTranslations('prefixes.status');
+  const vpnConflictHint = useVpnConflictHint();
 
   const { form, submit, pending, rootError, clearRootError } = useActionForm({
     schema: formSchema,
@@ -63,7 +66,10 @@ export function CreateContainerDialog({
     actionOptions: {
       successMessage: false,
       refreshOnSuccess: true,
-      onSuccess: () => {
+      onSuccess: (data) => {
+        vpnConflictHint(
+          (data as { warnings?: PrefixWarnings } | undefined)?.warnings?.vpnConflicts.length,
+        );
         onOpenChange(false);
         form.reset();
         onCreated?.();

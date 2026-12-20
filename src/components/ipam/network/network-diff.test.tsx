@@ -54,7 +54,7 @@ describe('NetworkDiff', () => {
     expect(items[0]).toHaveTextContent('10.0.0.1');
     expect(items[0]).toHaveTextContent('entfällt');
     expect(items[1]).toHaveAttribute('data-change', 'added');
-    expect(items[1]).toHaveTextContent('vrrp_vip · #1 · prio 100');
+    expect(items[1]).toHaveTextContent('VRRP-VIP · Gruppe 1 · Priorität 100');
     expect(screen.getByText('DHCP-Bereiche geändert')).toBeInTheDocument();
     expect(screen.getByText('neu.example.test')).toBeInTheDocument();
     expect(screen.getByText('Erneute Anmeldung nötig')).toBeInTheDocument();

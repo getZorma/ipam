@@ -38,9 +38,7 @@ export function ContainerToolbar({
 
   const remove = useServerAction(actions.remove, {
     successMessage: t('delete.success', { cidr: prefix.cidr }),
-    onSuccess: (data) => {
-      if (!('mock' in data)) router.push('/prefixes');
-    },
+    onSuccess: () => router.push('/prefixes'),
   });
 
   const isContainer = prefix.kind === 'container';

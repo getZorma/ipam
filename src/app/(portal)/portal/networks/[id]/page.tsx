@@ -8,11 +8,11 @@ import { requirePortalPage } from '@/server/authz/actor';
 import { networkAddressQuerySchema } from '@/server/contracts/addresses';
 import { ADDRESS_STATUSES } from '@/server/contracts/enums';
 import { ForbiddenError } from '@/server/errors';
-import { withMockFallback } from '@/server/mocks/fallback';
 import { addressService } from '@/server/services/address';
 import { auditService } from '@/server/services/audit';
 import { networkService } from '@/server/services/network';
 import {
+  addressHistoryAction,
   allocateAddressAction,
   bulkAddressAction,
   createAddressAction,
@@ -21,8 +21,6 @@ import {
   updateAddressAction,
 } from '../../_actions/address-actions';
 import { firstParam, orNotFound, parseIdParam } from '../../_lib/load';
-import { mockCustomerAddressView, mockOwnAddressView, mockOwnNetwork } from '../../_mocks';
-import { mockNetworkForCustomer } from '@/server/mocks/fixtures';
 
 export async function generateMetadata() {
   const t = await getTranslations('portal.network');
@@ -47,35 +45,16 @@ export default async function Page(props: PageProps<'/portal/networks/[id]'>) {
     limit: 500,
   });
 
-  // Mock: Netz 6 = geteiltes Netz, alle anderen = eigenes Netz.
-  const mockShared = id === 6;
-  const network = await orNotFound(() =>
-    withMockFallback(
-      () => networkService.get(actor, id),
-      () =>
-        mockShared
-          ? mockNetworkForCustomer
-          : { ...mockOwnNetwork, prefix: { ...mockOwnNetwork.prefix, id } },
-    ),
-  );
+  const network = await orNotFound(() => networkService.get(actor, id));
   const [view, history] = await Promise.all([
-    orNotFound(() =>
-      withMockFallback(
-        () => addressService.networkView(actor, id, query),
-        () => (mockShared ? mockCustomerAddressView : mockOwnAddressView),
-      ),
-    ),
+    orNotFound(() => addressService.networkView(actor, id, query)),
     // Geteilte Netze: Kunden sehen das Netz, aber nicht dessen Verlauf (403) – dann entfällt der Abschnitt.
-    withMockFallback(
-      () =>
-        auditService
-          .history(actor, 'network', id, { limit: 20, cursor: firstParam(rawQuery.historyCursor) })
-          .catch((error: unknown) => {
-            if (error instanceof ForbiddenError) return null;
-            throw error;
-          }),
-      () => (mockShared ? null : { items: [], nextCursor: null }),
-    ),
+    auditService
+      .history(actor, 'network', id, { limit: 20, cursor: firstParam(rawQuery.historyCursor) })
+      .catch((error: unknown) => {
+        if (error instanceof ForbiddenError) return null;
+        throw error;
+      }),
   ]);
 
   const { prefix, capabilities } = network;
@@ -118,6 +97,7 @@ export default async function Page(props: PageProps<'/portal/networks/[id]'>) {
             create: createAddressAction,
             allocate: allocateAddressAction,
             nextFree: nextFreeAddressAction,
+            history: addressHistoryAction,
           }}
         />
       </section>

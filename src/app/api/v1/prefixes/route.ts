@@ -3,6 +3,7 @@ import { createContainerInputSchema } from '@/server/contracts/prefixes';
 import { created, withApi } from '@/server/http/wrappers';
 import { prefixService } from '@/server/services/prefix';
 import { prefixListRouteQuerySchema } from '@/server/services/prefix/schemas';
+import { withVpnWarnings } from '@/server/services/vpn/prefix-warnings';
 
 /** Prefixe auflisten/filtern */
 export const GET = withApi(
@@ -15,6 +16,6 @@ export const POST = withApi(
   { permission: 'prefix.write', audience: 'staff', body: createContainerInputSchema },
   async ({ actor, body }) => {
     const prefix = await prefixService.createContainer(actor, body);
-    return created(prefix, `/api/v1/prefixes/${prefix.id}`);
+    return created(await withVpnWarnings(actor, prefix, prefix), `/api/v1/prefixes/${prefix.id}`);
   },
 );

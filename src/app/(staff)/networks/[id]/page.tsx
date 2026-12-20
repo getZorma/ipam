@@ -9,13 +9,12 @@ import { Button } from '@/components/ui/button';
 import { requireStaffPage } from '@/server/authz/actor';
 import { ADDRESS_STATUSES } from '@/server/contracts/enums';
 import { networkAddressQuerySchema } from '@/server/contracts/addresses';
-import { mockAddressView, mockNetwork } from '@/server/mocks/fixtures';
-import { withMockFallback } from '@/server/mocks/fallback';
 import { addressService } from '@/server/services/address';
 import { auditService } from '@/server/services/audit';
 import { networkService } from '@/server/services/network';
 import { orNotFound, parseIdParam } from '../_lib/load';
 import {
+  addressHistoryAction,
   allocateAddressAction,
   bulkAddressAction,
   createAddressAction,
@@ -44,27 +43,13 @@ export default async function Page(props: PageProps<'/networks/[id]'>) {
     limit: 500,
   });
 
-  const network = await orNotFound(() =>
-    withMockFallback(
-      () => networkService.get(actor, id),
-      () => mockNetwork,
-    ),
-  );
+  const network = await orNotFound(() => networkService.get(actor, id));
   const [view, history] = await Promise.all([
-    orNotFound(() =>
-      withMockFallback(
-        () => addressService.networkView(actor, id, query),
-        () => mockAddressView,
-      ),
-    ),
-    withMockFallback(
-      () =>
-        auditService.history(actor, 'network', id, {
-          limit: 20,
-          cursor: first(rawQuery.historyCursor),
-        }),
-      () => ({ items: [], nextCursor: null }),
-    ),
+    orNotFound(() => addressService.networkView(actor, id, query)),
+    auditService.history(actor, 'network', id, {
+      limit: 20,
+      cursor: first(rawQuery.historyCursor),
+    }),
   ]);
 
   const { prefix, capabilities } = network;
@@ -116,6 +101,7 @@ export default async function Page(props: PageProps<'/networks/[id]'>) {
             create: createAddressAction,
             allocate: allocateAddressAction,
             nextFree: nextFreeAddressAction,
+            history: addressHistoryAction,
           }}
         />
       </section>

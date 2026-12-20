@@ -84,7 +84,7 @@ export function addressResource(record: Pick<AddressRecord, 'address' | 'network
  * - `assigned`: Kunde an einer ihm einzeln zugewiesenen IP in fremdem/geteiltem Netz –
  *   nur ändern (nicht freigeben), nur Hostname/Beschreibung (Zeile 10).
  * - `null`: nicht erlaubt.
- * Gateway-, `staff_locked`- und DHCP-Regeln prüft der Aufrufer zusätzlich.
+ * Gateway-, `staff_locked`- und DHCP-Regeln ({@link isDhcpManaged}) prüft der Aufrufer zusätzlich.
  */
 export type WriteMode = 'staff' | 'own_network' | 'assigned' | null;
 
@@ -134,6 +134,19 @@ export interface DtoContext {
   dhcpByNetwork: ReadonlyMap<number, readonly IpRange[]>;
 }
 
+/**
+ * DHCP-verwaltete Adressen sind für Kunden tabu (Entscheidung Koordinator, Welle 3): Zeilen mit
+ * Status `dhcp` – egal wo sie liegen – und alle Adressen innerhalb eines DHCP-Bereichs. Den
+ * Status vergibt nur der Betrieb; Kunden können ihn weder setzen noch eine solche Zeile ändern
+ * oder freigeben.
+ */
+export function isDhcpManaged(
+  address: Pick<AddressRow, 'family' | 'address' | 'status'>,
+  ranges: readonly IpRange[],
+): boolean {
+  return address.status === 'dhcp' || inAnyRange(address, ranges);
+}
+
 /** Ist die Zeile für den Akteur gesperrt (Bedienführung, A §4.2)? */
 export function isLockedFor(actor: Actor, record: AddressRecord, ctx: DtoContext): boolean {
   if (record.address.status === 'gateway') return true;
@@ -141,7 +154,7 @@ export function isLockedFor(actor: Actor, record: AddressRecord, ctx: DtoContext
   if (mode === null) return true;
   if (actor.type === 'staff') return false;
   if (record.address.staffLocked) return true;
-  return inAnyRange(record.address, ctx.dhcpByNetwork.get(record.network.id) ?? []);
+  return isDhcpManaged(record.address, ctx.dhcpByNetwork.get(record.network.id) ?? []);
 }
 
 function customerDto(
@@ -151,15 +164,18 @@ function customerDto(
 ): AddressCustomerDto {
   const { address } = record;
   const ownCustomers = customerIdsOf(actor);
+  // Gateway-Zeilen tragen den Routernamen als Hostname. Kunden sehen Gateways nur mit Adresse,
+  // Rolle, Gruppe und Standardroute (gatewayCustomerDtoSchema) – das Gerät bleibt intern.
+  const internal = address.status === 'gateway';
   return {
     id: address.id,
     networkId: address.prefixId,
     family: address.family,
     address: address.addressText,
     status: address.status,
-    hostname: address.hostname,
-    description: address.description,
-    mac: address.mac,
+    hostname: internal ? null : address.hostname,
+    description: internal ? null : address.description,
+    mac: internal ? null : address.mac,
     gatewayRole: record.gatewayRole,
     locked: isLockedFor(actor, record, ctx),
     assigned: address.customerId != null && ownCustomers.includes(address.customerId),

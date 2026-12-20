@@ -222,6 +222,18 @@ export const vpnConflictDtoSchema = z.object({
 });
 export type VpnConflictDto = z.infer<typeof vpnConflictDtoSchema>;
 
+/**
+ * Nicht blockierende Hinweise in der Antwort auf das Anlegen eines Prefix bzw. Netzes
+ * (`POST /v1/prefixes`, `POST /v1/networks`, `POST /v1/prefixes/{id}/allocate`). Das Feld
+ * `warnings` fehlt, wenn es nichts zu melden gibt. `vpnConflicts`: offene Überschneidungen mit
+ * per VPN verbundenen Standorten, an denen der neue Prefix beteiligt ist – das Netz ist
+ * trotzdem angelegt; die VPN-Konfliktseite listet sie weiter.
+ */
+export const prefixWarningsSchema = z.object({
+  vpnConflicts: z.array(vpnConflictDtoSchema),
+});
+export type PrefixWarnings = z.infer<typeof prefixWarningsSchema>;
+
 export interface VpnService {
   listPools(actor: Actor): Promise<VpnPoolDto[]>;
   createPool(actor: Actor, input: CreateVpnPoolInput): Promise<VpnPoolDto>;

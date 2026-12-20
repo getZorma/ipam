@@ -31,15 +31,11 @@ export interface UseServerAction<I, R> {
   reset: () => void;
 }
 
-const isMockResult = (data: unknown): boolean =>
-  typeof data === 'object' && data !== null && (data as { mock?: unknown }).mock === true;
-
 /**
  * Führt eine Server Action aus (Plan A §4, AP-05):
  *  - Ergebnis `ActionResult` → bei Erfolg Toast, `onSuccess`, optional `router.refresh()`;
  *  - Fehler → Text aus `errors.json` nach Fehlercode (Toast + `error`), `onError`;
- *  - `reauth_required` → Step-up-Dialog (`requestReauth`), danach genau eine Wiederholung;
- *  - Mock-Modus (`{ mock: true }` im Ergebnis, siehe docs/ARBEITSPAKETE.md §0.5) → Hinweis „Mock“.
+ *  - `reauth_required` → Step-up-Dialog (`requestReauth`), danach genau eine Wiederholung.
  */
 export function useServerAction<I, R>(
   action: ServerActionFn<I, R>,
@@ -85,8 +81,7 @@ export function useServerAction<I, R>(
       }
 
       if (result.ok) {
-        if (isMockResult(result.data)) toast.info(tCommon('form.mock'));
-        else if (opts.successMessage !== false) {
+        if (opts.successMessage !== false) {
           toast.success(opts.successMessage ?? tCommon('form.saved'));
         }
         opts.onSuccess?.(result.data);

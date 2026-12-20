@@ -10,9 +10,7 @@ import type {
   SplitResultDto,
 } from '@/server/contracts/prefixes';
 import type { SiteRef } from '@/server/contracts/sites';
-
-/** Im Mock-Modus liefern schreibende Actions `{ mock: true }` (docs/ARBEITSPAKETE.md §0.5). */
-export type MockMarker = { mock: true };
+import type { PrefixWarnings } from '@/server/contracts/vpn';
 
 /** Was der Akteur darf – nur Bedienführung, die Services prüfen erneut. */
 export interface PrefixCapabilities {
@@ -66,19 +64,17 @@ export interface SplitActionInput {
 
 export interface PrefixActions {
   loadChildren: (input: LoadChildrenInput) => Promise<ActionResult<PrefixStaffDto[]>>;
+  /** `warnings`: nicht blockierende Hinweise (offene VPN-Überschneidungen des neuen Containers). */
   createContainer: (
     input: CreateContainerFormInput,
-  ) => Promise<ActionResult<PrefixStaffDto | MockMarker>>;
+  ) => Promise<ActionResult<PrefixStaffDto & { warnings?: PrefixWarnings }>>;
   nextFree: (input: NextFreeActionInput) => Promise<ActionResult<FreeBlockDto[]>>;
   allocate: (
     input: AllocateActionInput,
-  ) => Promise<ActionResult<{ id: number; cidr: string } | MockMarker>>;
+  ) => Promise<ActionResult<{ id: number; cidr: string; vpnConflicts?: number }>>;
   split: (input: SplitActionInput) => Promise<ActionResult<SplitResultDto>>;
-  remove: (input: {
-    id: number;
-    version: number;
-  }) => Promise<ActionResult<{ id: number } | MockMarker>>;
-  restore: (input: { id: number }) => Promise<ActionResult<RestoreResultDto | MockMarker>>;
+  remove: (input: { id: number; version: number }) => Promise<ActionResult<{ id: number }>>;
+  restore: (input: { id: number }) => Promise<ActionResult<RestoreResultDto>>;
 }
 
 export type { SiteRef };

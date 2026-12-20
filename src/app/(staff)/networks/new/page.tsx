@@ -5,9 +5,7 @@ import { NetworkEditForm, emptyNetworkValues } from '@/components/ipam/network';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { requireStaffPage } from '@/server/authz/actor';
 import { can } from '@/server/authz/can';
-import type { SiteRef, VlanRef } from '@/server/contracts/sites';
-import { mockSites } from '@/server/mocks/fixtures';
-import { withMockFallback } from '@/server/mocks/fallback';
+import type { SiteRef } from '@/server/contracts/sites';
 import { idSchema } from '@/server/contracts/common';
 import { prefixService } from '@/server/services/prefix';
 import { siteService } from '@/server/services/site';
@@ -40,21 +38,9 @@ export default async function Page(props: PageProps<'/networks/new'>) {
     );
   }
 
-  const sites: readonly SiteRef[] = await withMockFallback(
-    () => siteService.listAll(actor),
-    () => mockSites.map(({ id, code, name }) => ({ id, code, name })),
-  );
+  const sites: readonly SiteRef[] = await siteService.listAll(actor);
   const vlanEntries = await Promise.all(
-    sites.map(
-      async (site) =>
-        [
-          site.id,
-          await withMockFallback<VlanRef[]>(
-            () => vlanService.listForSite(actor, site.id),
-            () => [],
-          ),
-        ] as const,
-    ),
+    sites.map(async (site) => [site.id, await vlanService.listForSite(actor, site.id)] as const),
   );
   // `?parent=<id>` (Link aus der Container-Seite): Standort vom Container übernehmen.
   const parentId = idSchema.safeParse(first(query.parent));

@@ -12,15 +12,14 @@ import { siteDtoSchema } from '@/server/contracts/sites';
 import {
   mockAddressView,
   mockAddresses,
-  mockCustomers,
   mockNetwork,
   mockNetworkForCustomer,
   mockPrefixes,
-  mockSites,
-} from '@/server/mocks/fixtures';
+} from '@/components/ipam/address/test-fixtures';
+import { mockCustomers, mockSites } from './support/stammdaten-fixtures';
 
-// Die Mock-Daten der UI-Pakete müssen den Verträgen entsprechen.
-describe('Mock-Fixtures', () => {
+// Die Testdaten der Komponententests müssen den Verträgen entsprechen.
+describe('DTO-Fixtures der Komponententests', () => {
   it('entsprechen den DTO-Schemata', () => {
     z.array(siteDtoSchema).parse(mockSites);
     z.array(customerStaffDtoSchema).parse(mockCustomers);

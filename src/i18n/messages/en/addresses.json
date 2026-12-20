@@ -103,7 +103,9 @@
     "lockedNote": "This address was locked by the operator and cannot be changed.",
     "updatedAt": "Last changed",
     "version": "Version",
-    "history": "History"
+    "history": "History",
+    "historyFailed": "The history could not be loaded.",
+    "dhcpNote": "This address is assigned by DHCP and can only be changed by the operator."
   },
   "grid": {
     "legend": "Legend",

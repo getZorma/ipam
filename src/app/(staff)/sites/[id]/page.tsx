@@ -15,8 +15,6 @@ import { requireStaffPage } from '@/server/authz/actor';
 import type { StaffActor } from '@/server/authz/types';
 import { can } from '@/server/authz/can';
 import { ForbiddenError, NotFoundError } from '@/server/errors';
-import { withMockFallback } from '@/server/mocks/fallback';
-import { mockPrefixes } from '@/server/mocks/fixtures';
 import { prefixService } from '@/server/services/prefix';
 import { siteService } from '@/server/services/site';
 import { vlanService } from '@/server/services/vlan';
@@ -119,11 +117,7 @@ export default async function SitePage({ params, searchParams }: PageProps<'/sit
 
 async function NetworksTab({ actor, siteId }: { actor: StaffActor; siteId: number }) {
   const t = await getTranslations('sites.networks');
-  // Prefixe gehören AP-07; bis dahin liefern die Mocks (IPAM_UI_MOCKS=1) Beispieldaten.
-  const page = await withMockFallback(
-    () => prefixService.list(actor, { siteId, limit: 200 }),
-    () => ({ items: mockPrefixes.filter((p) => p.site?.id === siteId), nextCursor: null }),
-  );
+  const page = await prefixService.list(actor, { siteId, limit: 200 });
   return (
     <div className="grid gap-3">
       <SiteNetworksTable prefixes={page.items} />

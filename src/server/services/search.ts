@@ -90,11 +90,15 @@ export const searchService: SearchService = {
 
     const addAddresses = (rows: repo.AddressHitRow[], matchedField: string) => {
       for (const row of rows) {
+        // Gateway-Zeilen tragen den Routernamen als Hostname – für Kunden intern: Sie finden
+        // ein Gateway nur über seine Adresse und sehen keinen Zusatz.
+        const internal = !staff && row.status === 'gateway';
+        if (internal && matchedField !== 'address') continue;
         hits.add({
           type: 'address',
           id: row.id,
           label: row.addressText,
-          sublabel: row.hostname ?? row.description ?? row.mac,
+          sublabel: internal ? null : (row.hostname ?? row.description ?? row.mac),
           href: link.address(row),
           matchedField,
         });

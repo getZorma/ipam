@@ -14,30 +14,18 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { formatCount } from '@/lib/client/format';
 import { requireStaffPage } from '@/server/authz/actor';
 import type { AuditStaffDto } from '@/server/contracts/audit';
-import { NotImplementedError } from '@/server/errors';
-import { withMockFallback } from '@/server/mocks/fallback';
 import { auditService, statsService } from '@/server/services';
 
 export const metadata = { title: 'Übersicht' };
 
 const RECENT = 10;
 
-/** Letzte Änderungen (AP-03); bis zum Merge ohne Mocks `null` = „noch nicht verfügbar“. */
-async function loadRecent(actor: Awaited<ReturnType<typeof requireStaffPage>>) {
-  try {
-    return await withMockFallback(
-      () => auditService.recent(actor, RECENT) as Promise<AuditStaffDto[]>,
-      () => [] as AuditStaffDto[],
-    );
-  } catch (error) {
-    if (error instanceof NotImplementedError) return null;
-    throw error;
-  }
-}
-
 export default async function DashboardPage() {
   const actor = await requireStaffPage();
-  const [stats, recent] = await Promise.all([statsService.overview(actor), loadRecent(actor)]);
+  const [stats, recent] = await Promise.all([
+    statsService.overview(actor),
+    auditService.recent(actor, RECENT) as Promise<AuditStaffDto[]>,
+  ]);
   const t = await getTranslations('dashboard');
   const locale = await getLocale();
   const format = await getFormatter();
@@ -129,9 +117,7 @@ export default async function DashboardPage() {
             <CardTitle>{t('recent.title')}</CardTitle>
           </CardHeader>
           <CardContent>
-            {recent === null ? (
-              <p className="text-sm text-muted-foreground">{t('recent.unavailable')}</p>
-            ) : recent.length === 0 ? (
+            {recent.length === 0 ? (
               <EmptyState title={t('recent.empty')} />
             ) : (
               <ul className="flex flex-col divide-y text-sm" data-testid="dashboard-recent">

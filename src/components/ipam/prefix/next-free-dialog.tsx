@@ -20,6 +20,7 @@ import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Spinner } from '@/components/ui/spinner';
 import { formatAddressCount } from '@/lib/client/format';
 import type { FreeBlockDto, PrefixStaffDto } from '@/server/contracts/prefixes';
+import { useVpnConflictHint } from '@/components/ipam/vpn/use-vpn-conflict-hint';
 import type { PrefixActions, SiteRef } from './types';
 
 type Strategy = 'first_fit' | 'best_fit';
@@ -65,6 +66,7 @@ export function NextFreeDialog({
   const [siteId, setSiteId] = useState(container.site ? String(container.site.id) : '');
   const [created, setCreated] = useState<{ id: number; cidr: string } | null>(null);
 
+  const vpnConflictHint = useVpnConflictHint();
   const search = useServerAction(actions.nextFree, { successMessage: false, silentErrors: true });
   const allocate = useServerAction(actions.allocate, {
     successMessage: false,
@@ -107,8 +109,10 @@ export function NextFreeDialog({
       description: description.trim() || null,
       siteId: siteId ? Number(siteId) : null,
     });
-    if (result.ok && !('mock' in result.data)) setCreated(result.data);
-    else if (result.ok) onOpenChange(false);
+    if (result.ok) {
+      setCreated(result.data);
+      vpnConflictHint(result.data.vpnConflicts);
+    }
   };
 
   return (

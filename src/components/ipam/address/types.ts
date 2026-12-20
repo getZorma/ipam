@@ -9,14 +9,15 @@ import type {
   AddressView,
   BulkResultDto,
 } from '@/server/contracts/addresses';
+import type { AuditCustomerDto, AuditStaffDto } from '@/server/contracts/audit';
 import type { AddressStatus } from '@/server/contracts/enums';
 import type { ActionResult } from '@/server/contracts/problem';
 
 export type AnyAddressDto = AddressStaffDto | AddressCustomerDto;
 export type AnyAddressView = AddressView<AnyAddressDto>;
 
-/** Ergebnis einer Server Action der UI; `mock` = Antwort stammt aus den UI-Mocks (Welle 1+2). */
-export type Outcome<T> = ActionResult<{ value: T; mock: boolean }>;
+/** Ergebnis einer Server Action der UI (Wert verpackt, damit auch `null` ein Erfolg sein kann). */
+export type Outcome<T> = ActionResult<{ value: T }>;
 
 export const isStaffAddress = (address: AnyAddressDto): address is AddressStaffDto =>
   'staffLocked' in address;
@@ -48,6 +49,8 @@ export interface AddressCallbacks {
     input: { networkId: number; count: number } & AddressFields,
   ) => Promise<Outcome<AnyAddressDto[]>>;
   nextFree?: (input: { networkId: number; count: number }) => Promise<Outcome<string[]>>;
+  /** Verlauf einer Adresse für die Seitenleiste (neueste Einträge zuerst). */
+  history?: (input: { id: number }) => Promise<Outcome<(AuditStaffDto | AuditCustomerDto)[]>>;
 }
 
 /** Felder, die ein Akteur ändern darf, als Menge. */
