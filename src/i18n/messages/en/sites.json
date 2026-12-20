@@ -1,0 +1,90 @@
+{
+  "title": "Sites",
+  "description": "Data centers, offices and other places that networks and VLANs belong to.",
+  "deletedBadge": "Deleted",
+  "list": {
+    "search": "Search by code, name or city",
+    "empty": "No sites have been created yet.",
+    "emptyFiltered": "No sites found.",
+    "showDeleted": "Show deleted",
+    "next": "Next",
+    "first": "First page"
+  },
+  "columns": {
+    "code": "Code",
+    "name": "Name",
+    "city": "City",
+    "country": "Country",
+    "description": "Description"
+  },
+  "fields": {
+    "code": "Code",
+    "codeHint": "Short name in capital letters, e.g. FRA1",
+    "name": "Name",
+    "street": "Street",
+    "zip": "ZIP",
+    "city": "City",
+    "country": "Country",
+    "countryHint": "Two letters (ISO 3166), e.g. DE",
+    "description": "Description"
+  },
+  "actions": {
+    "create": "Create site",
+    "edit": "Edit",
+    "delete": "Delete",
+    "restore": "Restore",
+    "open": "Open"
+  },
+  "dialog": {
+    "createTitle": "Create site",
+    "createDescription": "The code must be unique and can be changed later.",
+    "editTitle": "Edit site",
+    "deleteTitle": "Delete site?",
+    "deleteDescription": "The site “{name}” will be deleted and can be restored later. Its code becomes available again.",
+    "restoreTitle": "Restore site?",
+    "restoreDescription": "The site “{name}” becomes active again."
+  },
+  "blocked": {
+    "intro": "The site is still in use:",
+    "prefixes": "{count, plural, one {# prefix or network} other {# prefixes or networks}}",
+    "vlans": "{count, plural, one {# VLAN} other {# VLANs}}",
+    "tunnels": "{count, plural, one {# VPN tunnel} other {# VPN tunnels}}",
+    "outro": "Remove or move them first."
+  },
+  "toasts": {
+    "created": "Site created.",
+    "updated": "Site saved.",
+    "deleted": "Site deleted.",
+    "restored": "Site restored."
+  },
+  "tabs": {
+    "overview": "Overview",
+    "networks": "Networks",
+    "vlans": "VLANs",
+    "vpn": "VPN"
+  },
+  "overview": {
+    "address": "Address",
+    "noAddress": "No address on file.",
+    "noDescription": "No description.",
+    "created": "Created on {date}",
+    "updated": "Last changed on {date}"
+  },
+  "networks": {
+    "empty": "No networks are attached to this site yet.",
+    "cidr": "Network",
+    "name": "Name",
+    "kind": "Type",
+    "customer": "Customer",
+    "container": "Container",
+    "network": "Network",
+    "all": "View all prefixes in prefix management"
+  },
+  "vlans": {
+    "empty": "No VLANs have been created at this site yet."
+  },
+  "vpn": {
+    "description": "Site-to-site tunnels of this site are documented in the VPN section.",
+    "open": "Open VPN tunnels of this site"
+  }
+}

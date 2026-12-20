@@ -1,0 +1,175 @@
+{
+  "issues": {
+    "too_short": "The password is too short (at least 12 characters).",
+    "too_long": "The password is too long (at most 128 characters).",
+    "blocklisted": "This password is too common. Please choose another one.",
+    "contains_identity": "The password must not contain your e-mail address or name.",
+    "breached": "This password is known from data breaches. Please choose another one.",
+    "invalid_current_password": "The current password is wrong.",
+    "invalid_totp_code": "The code is invalid. Please enter the current code from the app.",
+    "mismatch": "The passwords do not match.",
+    "unchanged": "This already is your e-mail address.",
+    "unknown_permission": "Unknown permission.",
+    "token_forbidden": "This permission is not available for API tokens.",
+    "permission_not_held": "You do not hold this permission yourself."
+  },
+  "passwordHint": "At least 12 characters. A longer sentence is safer than special characters.",
+  "forgot": {
+    "title": "Forgot password",
+    "description": "Enter the e-mail address of your account. If an account with a local password exists, you will receive a reset link.",
+    "email": "E-mail address",
+    "submit": "Request link",
+    "sent": "If a matching account exists, a link is on its way. It is valid for 30 minutes.",
+    "noSmtp": "E-mail delivery is not configured. Please contact your administrator.",
+    "backToLogin": "Back to sign-in"
+  },
+  "reset": {
+    "title": "Set a new password",
+    "description": "Account: {email}",
+    "password": "New password",
+    "confirm": "Repeat password",
+    "submit": "Save password",
+    "done": "Your password was changed. All previous sessions were signed out.",
+    "invalid": "This link is invalid, expired or has already been used.",
+    "requestNew": "Request a new link",
+    "toLogin": "Go to sign-in"
+  },
+  "invite": {
+    "title": "Accept invitation",
+    "welcome": "Welcome, {name}!",
+    "description": "Set a password for your account {email}.",
+    "password": "Password",
+    "confirm": "Repeat password",
+    "submit": "Activate account",
+    "invalid": "This invitation is invalid, expired or has already been used. Please request a new invitation.",
+    "toLogin": "Go to sign-in"
+  },
+  "security": {
+    "title": "Account and security",
+    "description": "Sign-in, two-factor protection, sessions and API tokens of your account.",
+    "profile": {
+      "title": "E-mail address",
+      "current": "Current address",
+      "customer": "Customer",
+      "newEmail": "New e-mail address",
+      "submit": "Send confirmation link",
+      "sent": "Confirmation link sent to {email}. The change takes effect after confirmation.",
+      "noSmtp": "A change is only possible with e-mail delivery configured."
+    },
+    "password": {
+      "title": "Password",
+      "changedAt": "Last changed: {date}",
+      "never": "Never changed",
+      "current": "Current password",
+      "new": "New password",
+      "confirm": "Repeat new password",
+      "submit": "Change password",
+      "changed": "Password changed. Other sessions were signed out.",
+      "noPassword": "Your account has no local password – you sign in with Microsoft."
+    },
+    "totp": {
+      "title": "Two-factor sign-in (TOTP)",
+      "description": "Optional: in addition to the password, sign-in asks for a code from an authenticator app.",
+      "enabled": "Active since {date}",
+      "disabled": "Not set up",
+      "required": "Required for your account",
+      "requiredSetup": "Two-factor sign-in is required for your account. Please set it up now.",
+      "setup": "Set up",
+      "scan": "Scan the QR code with your authenticator app or enter the key manually:",
+      "secret": "Key",
+      "code": "Code from the app",
+      "confirm": "Confirm and enable",
+      "activated": "Two-factor sign-in enabled",
+      "recoveryTitle": "Recovery codes",
+      "recoveryHint": "Store these codes safely. Each code works exactly once if you cannot access the app. They are shown only now.",
+      "recoveryLeft": "{count, plural, =0 {No recovery codes left} one {# recovery code left} other {# recovery codes left}}",
+      "copy": "Copy",
+      "copied": "Copied",
+      "done": "Saved – done",
+      "regenerate": "New recovery codes",
+      "regenerateConfirm": "Create new recovery codes? The previous ones become invalid.",
+      "disable": "Disable",
+      "disableConfirm": "Disable two-factor sign-in? Your account will then be protected by the password only.",
+      "disabledToast": "Two-factor sign-in disabled"
+    },
+    "sessions": {
+      "title": "Active sessions",
+      "empty": "No session data available.",
+      "current": "This session",
+      "method": {
+        "password": "Password",
+        "entra": "Microsoft"
+      },
+      "since": "Signed in since",
+      "lastSeen": "Last active",
+      "device": "Device / IP",
+      "revoke": "Sign out",
+      "revoked": "Session ended"
+    },
+    "identities": {
+      "title": "Linked sign-ins",
+      "entra": "Microsoft Entra ID",
+      "linkedAt": "Linked on {date}",
+      "notLinked": "Not linked",
+      "link": "Link Microsoft account",
+      "unlink": "Unlink",
+      "unlinkConfirm": "Unlink Microsoft? Roles assigned via Entra are removed immediately; afterwards you sign in with your password only.",
+      "unlinked": "Link removed",
+      "linked": "Microsoft account linked",
+      "noPasswordHint": "Without a local password the link cannot be removed.",
+      "errors": {
+        "reauth_required": "Please confirm your sign-in first.",
+        "link_identity_in_use": "This Microsoft account is already linked to another account.",
+        "link_already_linked": "Your account is already linked to a Microsoft account.",
+        "link_session_mismatch": "Linking was started in a different session. Please try again.",
+        "reauth_stale": "The confirmation at Microsoft was not recent enough. Please try again.",
+        "reauth_identity_mismatch": "You signed in at Microsoft with a different account.",
+        "reauth_no_session": "Your session has expired. Please sign in again.",
+        "generic": "The action with Microsoft failed."
+      }
+    },
+    "tokens": {
+      "title": "API tokens",
+      "description": "For scripts and automation (`Authorization: Bearer …`). A token has at most your own permissions and expires after 365 days at the latest.",
+      "empty": "No API tokens.",
+      "name": "Name",
+      "prefix": "Identifier",
+      "scopes": "Permissions",
+      "allScopes": "All own permissions",
+      "scopesHint": "Leave empty = all your permissions (except administration and updater).",
+      "readOnly": "Read only",
+      "expiresInDays": "Valid (days)",
+      "expiresAt": "Expires",
+      "lastUsed": "Last used",
+      "never": "Never",
+      "revokedAt": "Revoked",
+      "create": "Create token",
+      "createdTitle": "New API token",
+      "createdHint": "Copy the token now – it will not be shown again.",
+      "revoke": "Revoke",
+      "revokeConfirm": "Revoke token “{name}”? Scripts using this token lose access immediately.",
+      "revoked": "Token revoked",
+      "status": {
+        "active": "Active",
+        "revoked": "Revoked",
+        "expired": "Expired"
+      }
+    }
+  },
+  "emailConfirm": {
+    "title": "Confirm new e-mail address",
+    "description": "After confirmation this address becomes the sign-in and contact address of your account.",
+    "submit": "Confirm e-mail address",
+    "done": "Your e-mail address was changed.",
+    "invalid": "This confirmation link is invalid, expired or has already been used."
+  },
+  "reauth": {
+    "title": "Confirm sign-in",
+    "description": "This action is specially protected. Please confirm your sign-in.",
+    "password": "Password",
+    "code": "Code from the authenticator app or recovery code",
+    "submit": "Confirm",
+    "entra": "Confirm with Microsoft",
+    "failed": "Confirmation failed."
+  }
+}

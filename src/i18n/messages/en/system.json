@@ -1,0 +1,152 @@
+{
+  "updates": {
+    "title": "Updates and backups",
+    "description": "Installed version, available releases, progress of running jobs and backups. Superadmins only.",
+    "installed": "Installed version",
+    "unknownVersion": "unknown",
+    "channel": "Channel",
+    "lastCheck": "Last check",
+    "neverChecked": "never",
+    "checkDisabled": "Automatic checking is turned off (UPDATE_CHECK_ENABLED).",
+    "checkError": "The last check failed: {error}",
+    "updaterUnreachable": "The updater service is not reachable. Updates and backups are unavailable right now; use setup.sh on the server.",
+    "busy": "A job is running. No further actions are possible until it ends.",
+    "checkNow": "Check now",
+    "available": "Available versions",
+    "noneAvailable": "No newer version is available.",
+    "published": "Published on {date}",
+    "badges": {
+      "security": "Security update",
+      "contract": "Not reversible without restore",
+      "intermediate": "Intermediate version required"
+    },
+    "intermediatePath": "Update via {path} first.",
+    "contractHint": "This update changes the database schema irreversibly. A rollback is only possible via the backup created before the update.",
+    "changelog": "Changes",
+    "changelogUnavailable": "No changelog is available for this version.",
+    "start": "Update to {version}",
+    "confirmTitle": "Update to version {version}?",
+    "confirmDescription": "The application is read-only for about 1–2 minutes during the update. A backup is created automatically beforehand. Type the target version to confirm.",
+    "confirmLabel": "Target version",
+    "confirmAction": "Start update",
+    "reauthNote": "You will be asked for your password again to confirm.",
+    "started": "Update started.",
+    "progress": {
+      "title": "Progress",
+      "job": "Job {id}",
+      "connecting": "Connecting …",
+      "reconnecting": "Connection lost – reconnecting …",
+      "step": {
+        "pending": "Pending",
+        "running": "Running",
+        "succeeded": "Done",
+        "failed": "Failed",
+        "skipped": "Skipped"
+      },
+      "done": "The job has finished.",
+      "reload": "Reload page",
+      "reloadHint": "After an update a new version may be running – please reload the page.",
+      "log": "Log"
+    },
+    "steps": {
+      "preflight": "Preflight",
+      "pull_images": "Pull images",
+      "maintenance_on": "Maintenance on",
+      "backup": "Backup",
+      "migrate": "Migrate database",
+      "deploy": "Start new version",
+      "verify": "Verify",
+      "finalize": "Finalize",
+      "restore_db": "Restore database",
+      "redeploy_previous": "Start previous version",
+      "maintenance_off": "Maintenance off",
+      "start_db": "Start database",
+      "scale_down": "Stop application",
+      "safety_backup": "Safety backup"
+    },
+    "jobStatus": {
+      "running": "Running",
+      "succeeded": "Succeeded",
+      "failed": "Failed",
+      "rolled_back": "Rolled back"
+    },
+    "jobKind": {
+      "install": "Installation",
+      "update": "Update",
+      "backup": "Backup",
+      "rollback": "Rollback",
+      "restore": "Restore"
+    },
+    "history": "Job history",
+    "noJobs": "No jobs yet.",
+    "colJob": "Job",
+    "colStatus": "Status",
+    "colVersion": "Version",
+    "colStarted": "Started",
+    "colBy": "By",
+    "backups": {
+      "title": "Backups",
+      "empty": "No backups yet.",
+      "create": "Create backup now",
+      "created": "Backup started.",
+      "lastBackup": "Last backup: {date}",
+      "colFile": "File",
+      "colKind": "Type",
+      "colCreated": "Created",
+      "colVersion": "Version",
+      "colSize": "Size",
+      "encrypted": "encrypted",
+      "kind": {
+        "scheduled": "Scheduled",
+        "pre_update": "Pre-update",
+        "manual": "Manual",
+        "safety": "Safety"
+      },
+      "restoreHint": "For safety, restoring is only possible with setup.sh on the server."
+    },
+    "rollback": {
+      "title": "Roll back to previous version",
+      "description": "Restores version {version}.",
+      "methodImages": "Only the images are reset; the database schema stays.",
+      "methodRestore": "The database is restored from the backup taken before the last update – changes since then are lost.",
+      "action": "Roll back",
+      "confirmTitle": "Roll back to version {version}?",
+      "confirmLabel": "Previous version",
+      "started": "Rollback started."
+    }
+  },
+  "banner": {
+    "available": "Version {version} is available.",
+    "link": "Go to updates"
+  },
+  "settings": {
+    "title": "Settings",
+    "description": "System-wide settings. URL, SMTP and retention come from the environment and are read-only here.",
+    "general": "General",
+    "baseUrl": "Public URL",
+    "version": "Version",
+    "schemaVersion": "Schema version",
+    "retention": "Audit log retention",
+    "retentionDays": "{days} days",
+    "retentionForever": "unlimited",
+    "smtp": "Email delivery (SMTP)",
+    "smtpNotConfigured": "SMTP is not set up. Invitation and reset links are shown to the inviter.",
+    "smtpHost": "Server",
+    "smtpSecurity": "Encryption",
+    "smtpFrom": "Sender",
+    "security": {
+      "none": "None",
+      "starttls": "STARTTLS",
+      "tls": "TLS"
+    },
+    "testMail": "Test email",
+    "testMailTo": "Recipient",
+    "testMailSend": "Send",
+    "testMailOk": "Test email sent.",
+    "testMailFailed": "Sending failed: {error}",
+    "policy": "Sign-in",
+    "require2fa": "Require 2FA for staff accounts",
+    "require2faHint": "Default: off. Staff set up the second factor at their next sign-in and can no longer disable it.",
+    "saved": "Settings saved."
+  }
+}

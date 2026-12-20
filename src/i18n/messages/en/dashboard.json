@@ -1,0 +1,32 @@
+{
+  "title": "Overview",
+  "description": "Address space usage and recent changes – only objects you are allowed to see.",
+  "generatedAt": "As of {time}",
+  "family": "IPv{family}",
+  "tiles": {
+    "networks": "Networks",
+    "containers": "Containers",
+    "addresses": "Used addresses",
+    "usage": "IPv4 usage",
+    "sites": "Sites",
+    "customers": "Customers",
+    "ofFamily": "IPv{family}",
+    "noPercent": "IPv6: count instead of percentage"
+  },
+  "topNetworks": {
+    "title": "Most utilized IPv4 networks",
+    "empty": "No IPv4 networks yet."
+  },
+  "recent": {
+    "title": "Recent changes",
+    "empty": "No changes yet."
+  },
+  "usage": {
+    "percent": "{percent} used",
+    "ofTotal": "{used} of {total}",
+    "count": "{used} used",
+    "high": "High usage",
+    "critical": "Almost full",
+    "label": "Usage"
+  }
+}

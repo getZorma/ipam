@@ -1,0 +1,15 @@
+# Build-Kontext des Updater-Images (BuildKit: <Dockerfile>.dockerignore) – nur, was gebraucht wird.
+*
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!packages/updater-contract
+!updater
+!deploy/stack.yml
+!deploy/caddy
+!deploy/mariadb
+!deploy/docker/ipamctl.sh
+**/node_modules
+updater/dist
+updater/test
+**/*.test.ts

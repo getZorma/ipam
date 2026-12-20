@@ -1,0 +1,175 @@
+{
+  "issues": {
+    "too_short": "Das Passwort ist zu kurz (mindestens 12 Zeichen).",
+    "too_long": "Das Passwort ist zu lang (höchstens 128 Zeichen).",
+    "blocklisted": "Dieses Passwort ist zu verbreitet. Bitte ein anderes wählen.",
+    "contains_identity": "Das Passwort darf E-Mail-Adresse oder Namen nicht enthalten.",
+    "breached": "Dieses Passwort ist aus Datenlecks bekannt. Bitte ein anderes wählen.",
+    "invalid_current_password": "Das aktuelle Passwort ist falsch.",
+    "invalid_totp_code": "Der Code ist ungültig. Bitte den aktuellen Code der App eingeben.",
+    "mismatch": "Die Passwörter stimmen nicht überein.",
+    "unchanged": "Das ist bereits Ihre E-Mail-Adresse.",
+    "unknown_permission": "Unbekanntes Recht.",
+    "token_forbidden": "Dieses Recht ist für API-Tokens gesperrt.",
+    "permission_not_held": "Dieses Recht haben Sie selbst nicht."
+  },
+  "passwordHint": "Mindestens 12 Zeichen. Ein längerer Satz ist sicherer als Sonderzeichen.",
+  "forgot": {
+    "title": "Passwort vergessen",
+    "description": "Geben Sie die E-Mail-Adresse Ihres Kontos ein. Falls ein Konto mit lokalem Passwort existiert, erhalten Sie einen Link zum Zurücksetzen.",
+    "email": "E-Mail-Adresse",
+    "submit": "Link anfordern",
+    "sent": "Falls ein passendes Konto existiert, ist ein Link unterwegs. Er ist 30 Minuten gültig.",
+    "noSmtp": "Der Mailversand ist nicht eingerichtet. Bitte wenden Sie sich an Ihre Administration.",
+    "backToLogin": "Zurück zur Anmeldung"
+  },
+  "reset": {
+    "title": "Neues Passwort festlegen",
+    "description": "Konto: {email}",
+    "password": "Neues Passwort",
+    "confirm": "Passwort wiederholen",
+    "submit": "Passwort speichern",
+    "done": "Ihr Passwort wurde geändert. Alle bisherigen Sitzungen wurden abgemeldet.",
+    "invalid": "Dieser Link ist ungültig, abgelaufen oder wurde bereits verwendet.",
+    "requestNew": "Neuen Link anfordern",
+    "toLogin": "Zur Anmeldung"
+  },
+  "invite": {
+    "title": "Einladung annehmen",
+    "welcome": "Willkommen, {name}!",
+    "description": "Legen Sie ein Passwort für Ihr Konto {email} fest.",
+    "password": "Passwort",
+    "confirm": "Passwort wiederholen",
+    "submit": "Konto aktivieren",
+    "invalid": "Diese Einladung ist ungültig, abgelaufen oder wurde bereits verwendet. Bitte fordern Sie eine neue Einladung an.",
+    "toLogin": "Zur Anmeldung"
+  },
+  "security": {
+    "title": "Konto und Sicherheit",
+    "description": "Anmeldung, Zwei-Faktor-Schutz, Sitzungen und API-Tokens Ihres Kontos.",
+    "profile": {
+      "title": "E-Mail-Adresse",
+      "current": "Aktuelle Adresse",
+      "customer": "Kunde",
+      "newEmail": "Neue E-Mail-Adresse",
+      "submit": "Bestätigungslink senden",
+      "sent": "Bestätigungslink an {email} gesendet. Die Änderung wird erst nach der Bestätigung wirksam.",
+      "noSmtp": "Eine Änderung ist nur mit eingerichtetem Mailversand möglich."
+    },
+    "password": {
+      "title": "Passwort",
+      "changedAt": "Zuletzt geändert: {date}",
+      "never": "Noch nie geändert",
+      "current": "Aktuelles Passwort",
+      "new": "Neues Passwort",
+      "confirm": "Neues Passwort wiederholen",
+      "submit": "Passwort ändern",
+      "changed": "Passwort geändert. Andere Sitzungen wurden abgemeldet.",
+      "noPassword": "Ihr Konto hat kein lokales Passwort – Sie melden sich mit Microsoft an."
+    },
+    "totp": {
+      "title": "Zwei-Faktor-Anmeldung (TOTP)",
+      "description": "Optional: Zusätzlich zum Passwort fragt die Anmeldung einen Code aus einer Authenticator-App ab.",
+      "enabled": "Aktiv seit {date}",
+      "disabled": "Nicht eingerichtet",
+      "required": "Für Ihr Konto vorgeschrieben",
+      "requiredSetup": "Für Ihr Konto ist die Zwei-Faktor-Anmeldung vorgeschrieben. Bitte jetzt einrichten.",
+      "setup": "Einrichten",
+      "scan": "QR-Code mit der Authenticator-App scannen oder den Schlüssel manuell eingeben:",
+      "secret": "Schlüssel",
+      "code": "Code aus der App",
+      "confirm": "Bestätigen und aktivieren",
+      "activated": "Zwei-Faktor-Anmeldung aktiviert",
+      "recoveryTitle": "Recovery-Codes",
+      "recoveryHint": "Bewahren Sie diese Codes sicher auf. Jeder Code funktioniert genau einmal, falls Sie keinen Zugriff auf die App haben. Sie werden nur jetzt angezeigt.",
+      "recoveryLeft": "{count, plural, =0 {Keine Recovery-Codes mehr übrig} one {# Recovery-Code übrig} other {# Recovery-Codes übrig}}",
+      "copy": "Kopieren",
+      "copied": "Kopiert",
+      "done": "Gespeichert – fertig",
+      "regenerate": "Neue Recovery-Codes",
+      "regenerateConfirm": "Neue Recovery-Codes erzeugen? Die bisherigen werden ungültig.",
+      "disable": "Deaktivieren",
+      "disableConfirm": "Zwei-Faktor-Anmeldung deaktivieren? Ihr Konto ist danach nur noch durch das Passwort geschützt.",
+      "disabledToast": "Zwei-Faktor-Anmeldung deaktiviert"
+    },
+    "sessions": {
+      "title": "Aktive Sitzungen",
+      "empty": "Keine Sitzungsdaten verfügbar.",
+      "current": "Diese Sitzung",
+      "method": {
+        "password": "Passwort",
+        "entra": "Microsoft"
+      },
+      "since": "Angemeldet seit",
+      "lastSeen": "Zuletzt aktiv",
+      "device": "Gerät / IP",
+      "revoke": "Abmelden",
+      "revoked": "Sitzung beendet"
+    },
+    "identities": {
+      "title": "Verknüpfte Anmeldungen",
+      "entra": "Microsoft Entra ID",
+      "linkedAt": "Verknüpft am {date}",
+      "notLinked": "Nicht verknüpft",
+      "link": "Microsoft-Konto verknüpfen",
+      "unlink": "Verknüpfung lösen",
+      "unlinkConfirm": "Microsoft-Verknüpfung lösen? Über Entra zugewiesene Rollen entfallen sofort; danach melden Sie sich nur noch mit Passwort an.",
+      "unlinked": "Verknüpfung gelöst",
+      "linked": "Microsoft-Konto verknüpft",
+      "noPasswordHint": "Ohne lokales Passwort lässt sich die Verknüpfung nicht lösen.",
+      "errors": {
+        "reauth_required": "Bitte bestätigen Sie zuerst Ihre Anmeldung erneut.",
+        "link_identity_in_use": "Dieses Microsoft-Konto ist bereits mit einem anderen Konto verknüpft.",
+        "link_already_linked": "Ihr Konto ist bereits mit einem Microsoft-Konto verknüpft.",
+        "link_session_mismatch": "Die Verknüpfung wurde in einer anderen Sitzung begonnen. Bitte erneut versuchen.",
+        "reauth_stale": "Die Bestätigung bei Microsoft war nicht frisch genug. Bitte erneut versuchen.",
+        "reauth_identity_mismatch": "Sie haben sich bei Microsoft mit einem anderen Konto angemeldet.",
+        "reauth_no_session": "Ihre Sitzung ist abgelaufen. Bitte erneut anmelden.",
+        "generic": "Die Aktion mit Microsoft ist fehlgeschlagen."
+      }
+    },
+    "tokens": {
+      "title": "API-Tokens",
+      "description": "Für Skripte und Automatisierung (`Authorization: Bearer …`). Ein Token hat höchstens Ihre eigenen Rechte und läuft spätestens nach 365 Tagen ab.",
+      "empty": "Keine API-Tokens vorhanden.",
+      "name": "Bezeichnung",
+      "prefix": "Kennung",
+      "scopes": "Rechte",
+      "allScopes": "Alle eigenen Rechte",
+      "scopesHint": "Leer lassen = alle Ihre Rechte (ohne Verwaltung und Updater).",
+      "readOnly": "Nur lesen",
+      "expiresInDays": "Gültig (Tage)",
+      "expiresAt": "Läuft ab",
+      "lastUsed": "Zuletzt verwendet",
+      "never": "Nie",
+      "revokedAt": "Widerrufen",
+      "create": "Token erzeugen",
+      "createdTitle": "Neues API-Token",
+      "createdHint": "Kopieren Sie das Token jetzt – es wird nicht noch einmal angezeigt.",
+      "revoke": "Widerrufen",
+      "revokeConfirm": "Token „{name}“ widerrufen? Skripte mit diesem Token verlieren sofort den Zugriff.",
+      "revoked": "Token widerrufen",
+      "status": {
+        "active": "Aktiv",
+        "revoked": "Widerrufen",
+        "expired": "Abgelaufen"
+      }
+    }
+  },
+  "emailConfirm": {
+    "title": "Neue E-Mail-Adresse bestätigen",
+    "description": "Mit der Bestätigung wird diese Adresse die Anmelde- und Kontaktadresse Ihres Kontos.",
+    "submit": "E-Mail-Adresse bestätigen",
+    "done": "Ihre E-Mail-Adresse wurde geändert.",
+    "invalid": "Dieser Bestätigungslink ist ungültig, abgelaufen oder wurde bereits verwendet."
+  },
+  "reauth": {
+    "title": "Anmeldung bestätigen",
+    "description": "Diese Aktion ist besonders geschützt. Bitte bestätigen Sie Ihre Anmeldung.",
+    "password": "Passwort",
+    "code": "Code aus der Authenticator-App oder Recovery-Code",
+    "submit": "Bestätigen",
+    "entra": "Mit Microsoft bestätigen",
+    "failed": "Die Bestätigung ist fehlgeschlagen."
+  }
+}

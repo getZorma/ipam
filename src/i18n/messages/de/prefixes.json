@@ -1,0 +1,167 @@
+{
+  "title": "Prefixe",
+  "description": "Container und Netze für IPv4 und IPv6 in einer Hierarchie.",
+  "tree": {
+    "label": "Prefix-Baum",
+    "expand": "{cidr} aufklappen",
+    "collapse": "{cidr} zuklappen",
+    "loadingChildren": "Kinder werden geladen …",
+    "noChildren": "Keine untergeordneten Prefixe",
+    "loadFailed": "Die untergeordneten Prefixe konnten nicht geladen werden.",
+    "empty": "Noch keine Prefixe",
+    "emptyHint": "Legen Sie einen Container an, z. B. 10.0.0.0/8 oder 2001:db8::/32.",
+    "emptyFiltered": "Keine Prefixe für diesen Filter",
+    "emptyFilteredHint": "Passen Sie Familie oder Standort an.",
+    "children": "{count, plural, one {# Kind} other {# Kinder}}"
+  },
+  "filter": {
+    "label": "Filter",
+    "family": "Adressfamilie",
+    "familyAll": "IPv4 und IPv6",
+    "family4": "Nur IPv4",
+    "family6": "Nur IPv6",
+    "site": "Standort",
+    "siteAll": "Alle Standorte",
+    "reset": "Filter zurücksetzen"
+  },
+  "kind": {
+    "container": "Container",
+    "network": "Netz"
+  },
+  "status": {
+    "active": "Aktiv",
+    "reserved": "Reserviert",
+    "deprecated": "Veraltet"
+  },
+  "role": {
+    "standard": "Standard",
+    "transfer": "Transfernetz"
+  },
+  "columns": {
+    "prefix": "Prefix",
+    "kind": "Art",
+    "name": "Name",
+    "site": "Standort",
+    "customer": "Kunde",
+    "status": "Status",
+    "usage": "Auslastung",
+    "size": "Größe",
+    "deletedAt": "Gelöscht am",
+    "actions": "Aktionen"
+  },
+  "usage": {
+    "addresses": "{used} von {total} Adressen belegt",
+    "count": "{used, plural, one {# Adresse belegt} other {# Adressen belegt}}",
+    "children": "{used} von {total} vergeben",
+    "childrenV6": "{used} von {total} /64-Netzen vergeben",
+    "none": "–",
+    "label": "Auslastung"
+  },
+  "actions": {
+    "createContainer": "Container anlegen",
+    "createNetwork": "Netz anlegen",
+    "nextFree": "Nächstes freies Netz",
+    "split": "Aufteilen",
+    "delete": "In den Papierkorb",
+    "restore": "Wiederherstellen",
+    "open": "Öffnen"
+  },
+  "detail": {
+    "title": "Prefix {cidr}",
+    "children": "Untergeordnete Prefixe",
+    "childrenEmpty": "Dieser Container ist leer.",
+    "childrenEmptyHint": "Legen Sie einen Container an oder teilen Sie freie Blöcke in Netze auf.",
+    "freeBlocks": "Freie Blöcke",
+    "freeBlocksHint": "Zusammenhängende, noch nicht vergebene Bereiche dieses Containers.",
+    "freeBlocksEmpty": "Der Container ist vollständig vergeben.",
+    "freeBlocksBlock": "{size} Adressen",
+    "networkFromBlock": "Netz anlegen",
+    "overview": "Überblick",
+    "parent": "Übergeordnet",
+    "noParent": "Oberste Ebene",
+    "internalNote": "Interne Notiz",
+    "isNetwork": "Dieser Prefix ist ein Netz.",
+    "openNetwork": "Zum Netz",
+    "usage": "Auslastung",
+    "freeLoadFailed": "Die freien Blöcke konnten nicht berechnet werden."
+  },
+  "createContainer": {
+    "title": "Container anlegen",
+    "description": "Ein Container gliedert den Adressraum. Bestehende Prefixe innerhalb des neuen Containers werden ihm untergeordnet.",
+    "cidr": "Netzbereich (CIDR)",
+    "name": "Name",
+    "descriptionField": "Beschreibung",
+    "site": "Standort",
+    "siteNone": "Standortübergreifend",
+    "siteHint": "Liegt der Container in einem Eltern-Prefix mit Standort, wird dieser übernommen.",
+    "status": "Status",
+    "internalNote": "Interne Notiz",
+    "submit": "Container anlegen",
+    "success": "Container {cidr} angelegt"
+  },
+  "nextFree": {
+    "title": "Nächstes freies Netz",
+    "description": "Sucht freie, ausgerichtete Blöcke in {cidr}. Die Vorschau reserviert nichts – beim Zuteilen wird die Suche unter Sperre wiederholt.",
+    "prefixLen": "Präfixlänge",
+    "count": "Anzahl",
+    "strategy": "Strategie",
+    "firstFit": "Erste Lücke",
+    "bestFit": "Kleinste passende Lücke",
+    "search": "Vorschau berechnen",
+    "searching": "Suche läuft …",
+    "results": "Gefundene Blöcke",
+    "noResult": "Kein passender Block frei.",
+    "pick": "Auswählen",
+    "allocate": "Zuteilen",
+    "allocateTitle": "Netz {cidr} zuteilen",
+    "allocateHint": "Das Netz wird ohne Gateways und DHCP-Bereiche angelegt. Diese ergänzen Sie danach über „Netz bearbeiten“.",
+    "allocateName": "Name des Netzes",
+    "allocateDescription": "Beschreibung",
+    "allocateSite": "Standort",
+    "allocateWithSettings": "Mit Einstellungen anlegen",
+    "success": "Netz zugeteilt",
+    "networkLink": "Netz öffnen",
+    "addresses": "{size} Adressen",
+    "lengthRange": "Zwischen /{min} und /{max}"
+  },
+  "split": {
+    "title": "Aufteilen",
+    "description": "Teilt {cidr} in gleich große Kinder. Ein Netz wird dabei zum Container, seine Adressen wandern in das passende Kind.",
+    "prefixLen": "Neue Präfixlänge",
+    "prefixLenHint": "Zwischen /{min} und /{max}. Höchstens {limit} Kinder je Vorgang.",
+    "preview": "Probelauf",
+    "previewing": "Probelauf läuft …",
+    "apply": "Aufteilen",
+    "previewResult": "{count, plural, one {# Kind würde angelegt} other {# Kinder würden angelegt}}",
+    "previewMore": "… und {count} weitere",
+    "conflicts": "Konflikte",
+    "conflictsHint": "Diese Adressen würden zur Netz- oder Broadcastadresse eines Kindes. Lösen Sie sie auf, bevor Sie aufteilen.",
+    "conflictNetwork": "Netzadresse von {child}",
+    "conflictBroadcast": "Broadcastadresse von {child}",
+    "noConflicts": "Keine Konflikte",
+    "tooMany": "Das ergäbe {count} Kinder – erlaubt sind höchstens {limit}. Größere Räume werden bei Bedarf über „Nächstes freies Netz“ zugeteilt.",
+    "success": "{cidr} aufgeteilt",
+    "gatewayNote": "Gateway-Adressen bleiben im Kind, das sie enthält."
+  },
+  "delete": {
+    "title": "{cidr} in den Papierkorb legen?",
+    "descriptionContainer": "Untergeordnete Prefixe rücken eine Ebene auf. Der Container lässt sich aus dem Papierkorb wiederherstellen.",
+    "descriptionNetwork": "Das Netz muss leer sein (außer Gateways) und darf keinem Kunden zugewiesen sein. Einstellungen und Gateways werden für die Wiederherstellung gesichert.",
+    "confirmLabel": "In den Papierkorb",
+    "success": "{cidr} im Papierkorb"
+  },
+  "trash": {
+    "title": "Papierkorb",
+    "description": "Gelöschte Prefixe. Beim Wiederherstellen wird die Überschneidung neu geprüft.",
+    "empty": "Der Papierkorb ist leer",
+    "emptyHint": "Gelöschte Container und Netze erscheinen hier.",
+    "restore": "Wiederherstellen",
+    "restoreSuccess": "{cidr} wiederhergestellt",
+    "restoreGateways": "{count, plural, one {Es gibt # Gateway-Vorschlag aus dem Snapshot.} other {Es gibt # Gateway-Vorschläge aus dem Snapshot.}} Prüfen Sie ihn über „Netz bearbeiten“.",
+    "reviewGateways": "Gateways prüfen",
+    "caption": "Gelöschte Prefixe"
+  },
+  "validation": {
+    "prefixLenRequired": "Bitte eine Präfixlänge angeben."
+  }
+}

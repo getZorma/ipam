@@ -1,0 +1,193 @@
+/**
+ * Navigation der Betreiber-Oberfläche als Daten (AP-00). Layouts (AP-05) rendern sie;
+ * Fachpakete ändern diese Datei nicht – neue Einträge kommen über den Koordinator.
+ */
+import {
+  ArrowLeftRight,
+  Building2,
+  Download,
+  FileClock,
+  KeyRound,
+  LayoutDashboard,
+  Network,
+  RefreshCw,
+  Search,
+  Settings,
+  ShieldCheck,
+  Tags,
+  Trash2,
+  TriangleAlert,
+  Upload,
+  UserCog,
+  Users,
+} from 'lucide-react';
+import type { NavGroup } from './types';
+
+export const STAFF_NAV: readonly NavGroup[] = [
+  {
+    id: 'ipam',
+    labelKey: 'ipam',
+    items: [
+      {
+        id: 'dashboard',
+        labelKey: 'dashboard',
+        href: '/',
+        icon: LayoutDashboard,
+        match: 'exact',
+        owner: 'AP-15',
+      },
+      {
+        id: 'prefixes',
+        labelKey: 'prefixes',
+        href: '/prefixes',
+        icon: Network,
+        permissions: ['prefix.read'],
+        owner: 'AP-11',
+      },
+      {
+        id: 'search',
+        labelKey: 'search',
+        href: '/search',
+        icon: Search,
+        permissions: ['prefix.read'],
+        owner: 'AP-15',
+      },
+    ],
+  },
+  {
+    id: 'masterData',
+    labelKey: 'masterData',
+    items: [
+      {
+        id: 'customers',
+        labelKey: 'customers',
+        href: '/customers',
+        icon: Users,
+        permissions: ['customer.read'],
+        owner: 'AP-13',
+      },
+      {
+        id: 'sites',
+        labelKey: 'sites',
+        href: '/sites',
+        icon: Building2,
+        permissions: ['site.read'],
+        owner: 'AP-13',
+      },
+      {
+        id: 'vlans',
+        labelKey: 'vlans',
+        href: '/vlans',
+        icon: Tags,
+        permissions: ['site.read'],
+        owner: 'AP-13',
+      },
+      {
+        id: 'vpn',
+        labelKey: 'vpn',
+        href: '/vpn',
+        icon: ArrowLeftRight,
+        permissions: ['vpn.read'],
+        match: 'exact',
+        owner: 'AP-B4',
+      },
+      {
+        id: 'vpnConflicts',
+        labelKey: 'vpnConflicts',
+        href: '/vpn/conflicts',
+        icon: TriangleAlert,
+        permissions: ['vpn.read'],
+        owner: 'AP-B4',
+      },
+    ],
+  },
+  {
+    id: 'tools',
+    labelKey: 'tools',
+    items: [
+      {
+        id: 'import',
+        labelKey: 'import',
+        href: '/import',
+        icon: Upload,
+        permissions: ['import.addresses', 'import.prefixes'],
+        owner: 'AP-16',
+      },
+      {
+        id: 'export',
+        labelKey: 'export',
+        href: '/export',
+        icon: Download,
+        permissions: ['export.csv'],
+        owner: 'AP-16',
+      },
+      {
+        id: 'trash',
+        labelKey: 'trash',
+        href: '/trash',
+        icon: Trash2,
+        permissions: ['prefix.write'],
+        owner: 'AP-11',
+      },
+      {
+        id: 'audit',
+        labelKey: 'audit',
+        href: '/audit',
+        icon: FileClock,
+        permissions: ['audit.read'],
+        owner: 'AP-03',
+      },
+    ],
+  },
+  {
+    id: 'admin',
+    labelKey: 'admin',
+    items: [
+      {
+        id: 'adminUsers',
+        labelKey: 'adminUsers',
+        href: '/admin/users',
+        icon: UserCog,
+        permissions: ['user.manage', 'customer_user.manage'],
+        owner: 'AP-06',
+      },
+      {
+        id: 'adminAuth',
+        labelKey: 'adminAuth',
+        href: '/admin/auth',
+        icon: KeyRound,
+        permissions: ['system.settings'],
+        owner: 'AP-B2',
+      },
+      {
+        id: 'adminSettings',
+        labelKey: 'adminSettings',
+        href: '/admin/settings',
+        icon: Settings,
+        permissions: ['system.settings'],
+        owner: 'AP-B8',
+      },
+      {
+        id: 'adminUpdates',
+        labelKey: 'adminUpdates',
+        href: '/admin/system/updates',
+        icon: RefreshCw,
+        permissions: ['system.update'],
+        owner: 'AP-B8',
+      },
+    ],
+  },
+  {
+    id: 'account',
+    labelKey: 'account',
+    items: [
+      {
+        id: 'accountSecurity',
+        labelKey: 'accountSecurity',
+        href: '/account/security',
+        icon: ShieldCheck,
+        owner: 'AP-B3',
+      },
+    ],
+  },
+];

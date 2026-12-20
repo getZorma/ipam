@@ -1,0 +1,54 @@
+{
+  "title": "VLANs",
+  "description": "VLANs are numbered uniquely per site (1–4094).",
+  "deletedBadge": "Deleted",
+  "list": {
+    "search": "Search by name, VLAN ID or site",
+    "empty": "No VLANs have been created yet.",
+    "emptyFiltered": "No VLANs found.",
+    "allSites": "All sites",
+    "showDeleted": "Show deleted",
+    "next": "Next",
+    "first": "First page"
+  },
+  "columns": {
+    "site": "Site",
+    "vid": "VLAN ID",
+    "name": "Name",
+    "description": "Description",
+    "networks": "Networks"
+  },
+  "fields": {
+    "site": "Site",
+    "vid": "VLAN ID",
+    "vidHint": "Number from 1 to 4094, unique per site",
+    "name": "Name",
+    "description": "Description"
+  },
+  "actions": {
+    "create": "Create VLAN",
+    "edit": "Edit",
+    "delete": "Delete",
+    "restore": "Restore"
+  },
+  "dialog": {
+    "createTitle": "Create VLAN",
+    "editTitle": "Edit VLAN",
+    "editDescription": "The site of a VLAN cannot be changed.",
+    "deleteTitle": "Delete VLAN?",
+    "deleteDescription": "VLAN {vid} “{name}” will be deleted and can be restored later.",
+    "restoreTitle": "Restore VLAN?",
+    "restoreDescription": "VLAN {vid} “{name}” becomes active again."
+  },
+  "blocked": {
+    "intro": "The VLAN is still in use:",
+    "networks": "{count, plural, one {# network} other {# networks}}",
+    "outro": "Assign a different VLAN to these networks first."
+  },
+  "toasts": {
+    "created": "VLAN created.",
+    "updated": "VLAN saved.",
+    "deleted": "VLAN deleted.",
+    "restored": "VLAN restored."
+  }
+}

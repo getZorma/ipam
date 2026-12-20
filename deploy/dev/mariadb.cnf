@@ -1,0 +1,13 @@
+# Entspricht den Vorgaben aus Plan A §0: InnoDB, utf8mb4, strikter sql_mode, UTC.
+[mariadb]
+character-set-server = utf8mb4
+collation-server = utf8mb4_unicode_ci
+default-time-zone = '+00:00'
+sql_mode = STRICT_TRANS_TABLES,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION,NO_ZERO_DATE,NO_ZERO_IN_DATE,ONLY_FULL_GROUP_BY
+innodb_strict_mode = ON
+transaction-isolation = REPEATABLE-READ
+innodb_lock_wait_timeout = 10
+max_connections = 300
+
+[client]
+default-character-set = utf8mb4

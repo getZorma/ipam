@@ -1,0 +1,26 @@
+{
+  "interactiveLogin": true,
+  "httpServer": "NettyWrapper",
+  "tokenCallbacks": [
+    {
+      "issuerId": "entra",
+      "tokenExpiry": 3600,
+      "requestMappings": [
+        {
+          "requestParam": "scope",
+          "match": "*",
+          "claims": {
+            "sub": "${clientId}-dev-subject",
+            "aud": ["cccccccc-0000-4000-8000-000000000002"],
+            "tid": "aaaaaaaa-0000-4000-8000-000000000001",
+            "oid": "11111111-1111-1111-1111-111111111111",
+            "name": "Erika Entra",
+            "preferred_username": "erika.entra@example.test",
+            "email": "erika.entra@example.test",
+            "roles": ["IPAM.Superadmin"]
+          }
+        }
+      ]
+    }
+  ]
+}

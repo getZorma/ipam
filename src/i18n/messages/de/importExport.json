@@ -1,0 +1,68 @@
+{
+  "export": {
+    "title": "CSV-Export",
+    "description": "Exportiert nur Daten, die Sie sehen dürfen. Die Datei ist UTF-8 mit BOM; Zellen, die mit =, +, - oder @ beginnen, werden mit einem vorangestellten ' entschärft.",
+    "kind": "Daten",
+    "kinds": {
+      "prefixes": "Prefixe und Netze",
+      "addresses": "IP-Adressen",
+      "customers": "Kunden",
+      "assignments": "Zuweisungshistorie"
+    },
+    "delimiter": "Trennzeichen",
+    "delimiters": {
+      ";": "Semikolon (deutsches Excel)",
+      ",": "Komma"
+    },
+    "family": "Adressfamilie",
+    "familyAll": "IPv4 und IPv6",
+    "prefixId": "Nur innerhalb des Prefix mit der ID",
+    "query": "Suchtext",
+    "download": "Exportieren"
+  },
+  "import": {
+    "title": "CSV-Import",
+    "description": "Zweistufig: Zuerst prüft ein Probelauf die Datei und zeigt das Ergebnis je Zeile, danach übernehmen Sie sie ausdrücklich. Grenzen: 5 MB und 10 000 Zeilen. Gateways und vom Betrieb gesperrte Adressen bleiben geschützt.",
+    "type": "Art des Imports",
+    "types": {
+      "addresses": "IP-Adressen",
+      "prefixes": "Prefixe und Netze"
+    },
+    "delimiter": "Trennzeichen",
+    "file": "CSV-Datei",
+    "networkId": "Zielnetz (Prefix-ID)",
+    "networkIdHint": "Leer lassen, um das Netz je Adresse zu bestimmen.",
+    "updateExisting": "Vorhandene Adressen aktualisieren",
+    "reason": "Begründung",
+    "reasonHint": "Pflicht, wenn die Datei Gateways enthält (wie bei „Netz bearbeiten“).",
+    "columnsAddresses": "Spalten: address (Pflicht), status, hostname, description, mac; für Betreiber zusätzlich staff_locked, internal_note.",
+    "columnsPrefixes": "Spalten: cidr (Pflicht), kind, name, description, status, site_code, internal_note; für Netze zusätzlich vlan_vid, dns_domain, dns_servers, dhcp_mode, dhcp_ranges (von-bis, getrennt mit |), gateways (adresse@rolle, getrennt mit |).",
+    "validate": "Probelauf starten",
+    "validating": "Prüfe …",
+    "reportTitle": "Probelauf-Bericht",
+    "summary": "{total} Zeilen: {ok} in Ordnung, {errors} Fehler, {conflicts} Konflikte",
+    "onlyProblems": "Nur Probleme anzeigen",
+    "line": "Zeile",
+    "label": "Objekt",
+    "result": "Ergebnis",
+    "message": "Hinweis",
+    "results": {
+      "ok": "OK",
+      "error": "Fehler",
+      "conflict": "Konflikt"
+    },
+    "skipInvalid": "Fehlerhafte Zeilen überspringen und den Rest übernehmen",
+    "commit": "Import übernehmen",
+    "committing": "Übernehme …",
+    "status": {
+      "validated": "Geprüft – noch nicht übernommen",
+      "committed": "Übernommen",
+      "failed": "Fehlgeschlagen – nur ein Teil wurde übernommen",
+      "expired": "Abgelaufen"
+    },
+    "expiresAt": "Gültig bis {date}",
+    "applied": "Übernommen",
+    "reauth": "Für Gateway-Importe ist eine frische Anmeldung nötig. Bitte bestätigen Sie Ihre Identität und versuchen Sie es erneut.",
+    "chooseFile": "Bitte wählen Sie eine Datei."
+  }
+}

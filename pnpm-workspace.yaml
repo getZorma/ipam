@@ -1,0 +1,19 @@
+packages:
+  - 'updater'
+  - 'packages/*'
+
+# Build-Skripte von Abhängigkeiten sind standardmäßig gesperrt (Lieferkette).
+# Alle hier gelisteten Pakete bringen vorgebaute Binärdateien mit.
+allowBuilds:
+  '@node-rs/argon2': false
+  '@parcel/watcher': false
+  '@swc/core': false
+  cpu-features: false
+  esbuild: true
+  protobufjs: false
+  sharp: false
+  ssh2: false
+  unrs-resolver: false
+
+# Die Next-App liegt im Workspace-Root; `pnpm add` dort ist gewollt.
+ignoreWorkspaceRootCheck: true

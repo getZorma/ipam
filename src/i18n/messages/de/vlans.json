@@ -1,0 +1,54 @@
+{
+  "title": "VLANs",
+  "description": "VLANs sind je Standort eindeutig nummeriert (1–4094).",
+  "deletedBadge": "Gelöscht",
+  "list": {
+    "search": "Suche nach Name, VLAN-ID oder Standort",
+    "empty": "Es sind noch keine VLANs angelegt.",
+    "emptyFiltered": "Keine VLANs gefunden.",
+    "allSites": "Alle Standorte",
+    "showDeleted": "Gelöschte anzeigen",
+    "next": "Weiter",
+    "first": "Erste Seite"
+  },
+  "columns": {
+    "site": "Standort",
+    "vid": "VLAN-ID",
+    "name": "Name",
+    "description": "Beschreibung",
+    "networks": "Netze"
+  },
+  "fields": {
+    "site": "Standort",
+    "vid": "VLAN-ID",
+    "vidHint": "Zahl von 1 bis 4094, je Standort eindeutig",
+    "name": "Name",
+    "description": "Beschreibung"
+  },
+  "actions": {
+    "create": "VLAN anlegen",
+    "edit": "Bearbeiten",
+    "delete": "Löschen",
+    "restore": "Wiederherstellen"
+  },
+  "dialog": {
+    "createTitle": "VLAN anlegen",
+    "editTitle": "VLAN bearbeiten",
+    "editDescription": "Der Standort eines VLANs lässt sich nicht ändern.",
+    "deleteTitle": "VLAN löschen?",
+    "deleteDescription": "VLAN {vid} „{name}“ wird gelöscht und lässt sich später wiederherstellen.",
+    "restoreTitle": "VLAN wiederherstellen?",
+    "restoreDescription": "VLAN {vid} „{name}“ wird wieder aktiv."
+  },
+  "blocked": {
+    "intro": "Das VLAN wird noch verwendet:",
+    "networks": "{count, plural, one {# Netz} other {# Netze}}",
+    "outro": "Weisen Sie diesen Netzen zuerst ein anderes VLAN zu."
+  },
+  "toasts": {
+    "created": "VLAN angelegt.",
+    "updated": "VLAN gespeichert.",
+    "deleted": "VLAN gelöscht.",
+    "restored": "VLAN wiederhergestellt."
+  }
+}

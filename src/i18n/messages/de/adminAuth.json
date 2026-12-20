@@ -1,0 +1,82 @@
+{
+  "title": "Anmeldung mit Microsoft Entra ID",
+  "description": "Optional: Anmeldung über Microsoft 365 (nur der eigene Tenant). Lokale Konten bleiben immer verfügbar.",
+  "forbidden": "Nur Superadmins können die Anmeldung konfigurieren.",
+  "status": {
+    "label": "Status",
+    "notConfigured": "Nicht eingerichtet",
+    "enabled": "Aktiv",
+    "disabled": "Deaktiviert"
+  },
+  "secretWarning": {
+    "title": "Client-Secret läuft bald ab",
+    "description": "Das Client-Secret läuft am {date} ab. Bitte rechtzeitig in Entra ein neues Secret erzeugen und hier eintragen.",
+    "expiredTitle": "Client-Secret abgelaufen",
+    "expiredDescription": "Das Client-Secret ist am {date} abgelaufen. Anmeldungen über Microsoft schlagen fehl, bis ein neues Secret eingetragen ist."
+  },
+  "provider": {
+    "title": "App-Registrierung",
+    "description": "Werte aus der App-Registrierung in Entra ID (Plattform „Web“). Kein Graph-Zugriff nötig.",
+    "enabled": "Anmeldung mit Microsoft aktivieren",
+    "enabledHint": "Abschalten ist jederzeit möglich; bestehende Entra-Sessions laufen spätestens nach 12 Stunden ab.",
+    "tenantId": "Verzeichnis-ID (Tenant)",
+    "clientId": "Anwendungs-ID (Client)",
+    "clientSecret": "Client-Secret",
+    "clientSecretKeep": "Leer lassen, um das gespeicherte Secret zu behalten",
+    "clientSecretMissing": "Noch kein Secret gespeichert",
+    "secretExpiresAt": "Secret gültig bis",
+    "redirectUri": "Umleitungs-URI (in Entra eintragen)",
+    "useAppRoles": "App-Rollen auswerten (Claim „roles“)",
+    "useGroups": "Gruppen auswerten (Claim „groups“)",
+    "useGroupsHint": "Bei mehr als ca. 200 Gruppen liefert Entra keinen groups-Claim – App-Rollen sind zuverlässiger.",
+    "jitDefaultRole": "Rolle ohne passendes Mapping",
+    "jitNone": "Kein Zugriff",
+    "domainHints": "Domains mit direkter Weiterleitung",
+    "domainHintsHint": "Kommagetrennt, z. B. firma.de. Bei passender E-Mail-Adresse leitet die Login-Seite direkt zu Microsoft.",
+    "save": "Konfiguration speichern",
+    "saved": "Konfiguration gespeichert"
+  },
+  "mappings": {
+    "title": "Rollen-Mapping",
+    "description": "App-Rollen oder Gruppen aus Entra werden bei jeder Anmeldung auf Rollen im IPAM abgebildet. Diese Rollen sind im IPAM nicht manuell änderbar. Kundenkonten erhalten nie Betreiberrollen.",
+    "empty": "Noch keine Mappings angelegt.",
+    "claimType": "Claim",
+    "claimTypes": {
+      "app_role": "App-Rolle",
+      "group": "Gruppe (Objekt-ID)"
+    },
+    "claimValue": "Wert",
+    "claimValuePlaceholder": "z. B. IPAM.NetAdmin",
+    "role": "Rolle",
+    "scope": "Geltungsbereich",
+    "site": "Standort",
+    "customer": "Kunde",
+    "selectSite": "Standort wählen",
+    "selectCustomer": "Kunde wählen",
+    "scopeId": "ID",
+    "add": "Mapping hinzufügen",
+    "added": "Mapping angelegt",
+    "remove": "Entfernen",
+    "removed": "Mapping entfernt",
+    "confirmRemove": "Mapping „{value}“ entfernen? Betroffene Benutzer verlieren die Rolle bei ihrer nächsten Anmeldung."
+  },
+  "help": {
+    "title": "Einrichtung in Entra ID",
+    "steps": {
+      "1": "App-Registrierung anlegen (nur Konten dieses Organisationsverzeichnisses).",
+      "2": "Plattform „Web“ mit der oben angezeigten Umleitungs-URI hinzufügen.",
+      "3": "Unter „Zertifikate & Geheimnisse“ ein Client-Secret erzeugen und das Ablaufdatum notieren.",
+      "4": "App-Rollen anlegen (z. B. IPAM.NetAdmin) und Benutzern oder Gruppen zuweisen.",
+      "5": "Hier die Werte eintragen, Mappings anlegen und die Anmeldung aktivieren."
+    }
+  },
+  "noAccess": {
+    "title": "Kein Zugriff",
+    "no_access": "Ihr Microsoft-Konto ist für Zorma IPAM nicht freigeschaltet. Bitte wenden Sie sich an Ihre Administration.",
+    "account_exists": "Zu dieser E-Mail-Adresse gibt es bereits ein Konto. Melden Sie sich lokal an und verknüpfen Sie Ihr Microsoft-Konto unter „Konto und Sicherheit“ – oder bitten Sie die Administration, die Verknüpfung vorzumerken.",
+    "disabled": "Ihr Konto ist deaktiviert oder gesperrt.",
+    "error": "Die Anmeldung über Microsoft ist fehlgeschlagen. Bitte erneut versuchen.",
+    "errorCode": "Fehlercode: {code}",
+    "backToLogin": "Zur Anmeldung"
+  }
+}

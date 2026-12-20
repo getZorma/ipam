@@ -1,0 +1,29 @@
+{
+  "dialog": {
+    "assignTitle": "Kunden zuweisen",
+    "assignPrefixDescription": "Das Netz {target} samt allem darunter wird dem gewählten Kunden zugewiesen.",
+    "assignAddressDescription": "Die Adresse {target} wird dem gewählten Kunden zugewiesen.",
+    "releaseTitle": "Zuweisung beenden?",
+    "releasePrefixDescription": "Das Netz {target} gehört danach keinem Kunden mehr. Der Kunde verliert sofort den Zugriff.",
+    "releaseAddressDescription": "Die Adresse {target} gehört danach keinem Kunden mehr. Der Kunde verliert sofort den Zugriff.",
+    "currentCustomer": "Aktuell zugewiesen an {customer}.",
+    "customer": "Kunde",
+    "customerPlaceholder": "Kunde wählen …",
+    "note": "Notiz",
+    "noteHint": "Optional, erscheint in der Zuweisungshistorie.",
+    "noCustomers": "Es sind keine Kunden vorhanden."
+  },
+  "actions": {
+    "assign": "Kunden zuweisen",
+    "reassign": "Anderem Kunden zuweisen",
+    "release": "Zuweisung beenden"
+  },
+  "toasts": {
+    "assigned": "Zuweisung gespeichert.",
+    "released": "Zuweisung beendet."
+  },
+  "targets": {
+    "prefix": "Netz",
+    "address": "Einzel-IP"
+  }
+}

@@ -1,0 +1,69 @@
+{
+  "switcher": {
+    "label": "Kunde"
+  },
+  "home": {
+    "title": "Übersicht",
+    "welcome": "Willkommen, {name}",
+    "customerLabel": "Kunde {name}",
+    "networks": "Meine Netze",
+    "addresses": "Meine Einzel-IPs",
+    "usage": "Auslastung",
+    "networkCount": "{count, plural, one {# Netz} other {# Netze}}",
+    "addressCount": "{count, plural, one {# Einzel-IP} other {# Einzel-IPs}}",
+    "ipv4": "IPv4",
+    "ipv6": "IPv6",
+    "viewAll": "Alle anzeigen",
+    "noNetworks": "Ihnen sind noch keine Netze zugewiesen.",
+    "noAddresses": "Ihnen sind noch keine einzelnen IP-Adressen zugewiesen.",
+    "topNetworks": "Netze nach Auslastung"
+  },
+  "usage": {
+    "used": "{used} von {total} belegt",
+    "usedPercent": "{percent} belegt",
+    "count": "{used} belegt"
+  },
+  "networks": {
+    "title": "Meine Netze",
+    "description": "Netze, die Ihnen zugewiesen sind. Hier pflegen Sie die Adressen; die Netzeinstellungen sind nur lesbar.",
+    "search": "Netz suchen (CIDR oder Name)",
+    "cidr": "Netz",
+    "name": "Name",
+    "site": "Standort",
+    "status": "Status",
+    "usage": "Auslastung",
+    "empty": "Es sind keine Netze vorhanden.",
+    "more": "Weitere Netze laden",
+    "open": "Adressen pflegen",
+    "status_active": "Aktiv",
+    "status_reserved": "Reserviert",
+    "status_deprecated": "Veraltet"
+  },
+  "network": {
+    "title": "Adressen pflegen",
+    "breadcrumbNetworks": "Meine Netze",
+    "shared": "Geteiltes Netz",
+    "sharedHint": "In diesem Netz sehen Sie nur die Ihnen einzeln zugewiesenen Adressen.",
+    "addresses": "Adressen",
+    "history": "Verlauf"
+  },
+  "addresses": {
+    "title": "Meine Einzel-IPs",
+    "description": "Einzelne IP-Adressen, die Ihnen zugewiesen sind. Hostname und Beschreibung können Sie selbst pflegen.",
+    "empty": "Es sind keine Einzel-IPs vorhanden."
+  },
+  "history": {
+    "title": "Verlauf",
+    "description": "Letzte Änderungen an Ihren Netzen und Adressen.",
+    "empty": "Noch keine Änderungen."
+  },
+  "export": {
+    "title": "Export",
+    "description": "Laden Sie Ihre Netze oder Adressen als CSV-Datei herunter (UTF-8, für Excel geeignet).",
+    "delimiter": "Trennzeichen",
+    "semicolon": "Semikolon (deutsches Excel)",
+    "comma": "Komma",
+    "downloadAddresses": "Adressen herunterladen (CSV)",
+    "downloadPrefixes": "Netze herunterladen (CSV)"
+  }
+}

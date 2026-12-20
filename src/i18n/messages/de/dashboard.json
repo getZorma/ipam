@@ -1,0 +1,32 @@
+{
+  "title": "Übersicht",
+  "description": "Belegung des Adressraums und letzte Änderungen – nur Objekte, die Sie sehen dürfen.",
+  "generatedAt": "Stand {time}",
+  "family": "IPv{family}",
+  "tiles": {
+    "networks": "Netze",
+    "containers": "Container",
+    "addresses": "Belegte Adressen",
+    "usage": "Auslastung IPv4",
+    "sites": "Standorte",
+    "customers": "Kunden",
+    "ofFamily": "IPv{family}",
+    "noPercent": "IPv6: Anzahl statt Prozent"
+  },
+  "topNetworks": {
+    "title": "Am stärksten ausgelastete IPv4-Netze",
+    "empty": "Noch keine IPv4-Netze."
+  },
+  "recent": {
+    "title": "Letzte Änderungen",
+    "empty": "Noch keine Änderungen."
+  },
+  "usage": {
+    "percent": "{percent} belegt",
+    "ofTotal": "{used} von {total}",
+    "count": "{used} belegt",
+    "high": "Hohe Auslastung",
+    "critical": "Fast voll",
+    "label": "Auslastung"
+  }
+}

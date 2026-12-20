@@ -1,0 +1,224 @@
+{
+  "title": "Audit log",
+  "description": "All changes and security-relevant events – recorded immutably.",
+  "forbidden": "You are not allowed to view the audit log.",
+  "invalidFilter": "The filter is invalid and has been ignored.",
+  "operator": "Operator",
+  "empty": "No entries found.",
+  "more": "Older entries",
+  "newest": "Back to newest",
+  "filters": {
+    "legend": "Filter",
+    "q": "Search (object, actor)",
+    "action": "Action (e.g. auth.*)",
+    "entityType": "Object type",
+    "entityId": "Object ID",
+    "actorUserId": "User ID",
+    "customerId": "Customer ID",
+    "siteId": "Site ID",
+    "from": "From",
+    "to": "To",
+    "any": "All",
+    "apply": "Apply",
+    "reset": "Reset"
+  },
+  "columns": {
+    "ts": "Time",
+    "actor": "Actor",
+    "action": "Action",
+    "entity": "Object",
+    "details": "Changes"
+  },
+  "actorTypes": {
+    "user": "User",
+    "token": "API token",
+    "system": "System"
+  },
+  "meta": {
+    "reason": "Reason",
+    "ip": "IP address",
+    "requestId": "Request ID",
+    "authMethod": "Auth method"
+  },
+  "history": {
+    "title": "History",
+    "empty": "No changes recorded yet.",
+    "more": "Load older entries"
+  },
+  "diff": {
+    "show": "Show changes",
+    "field": "Field",
+    "before": "Before",
+    "after": "After",
+    "created": "Created with",
+    "snapshot": "State before deletion",
+    "none": "No details",
+    "null": "—"
+  },
+  "entityTypes": {
+    "site": "Site",
+    "vlan": "VLAN",
+    "customer": "Customer",
+    "prefix": "Prefix",
+    "network": "Network",
+    "address": "Address",
+    "user": "User",
+    "session": "Session",
+    "api_token": "API token",
+    "auth_provider": "Sign-in provider",
+    "entra_mapping": "Entra mapping",
+    "vpn_pool": "Transfer pool",
+    "vpn_tunnel": "VPN tunnel",
+    "import_job": "Import",
+    "export": "Export",
+    "system": "System"
+  },
+  "actions": {
+    "site": {
+      "create": "Site created",
+      "update": "Site updated",
+      "delete": "Site deleted",
+      "restore": "Site restored"
+    },
+    "vlan": {
+      "create": "VLAN created",
+      "update": "VLAN updated",
+      "delete": "VLAN deleted",
+      "restore": "VLAN restored"
+    },
+    "customer": {
+      "create": "Customer created",
+      "update": "Customer updated",
+      "delete": "Customer deleted",
+      "restore": "Customer restored"
+    },
+    "prefix": {
+      "create": "Prefix created",
+      "update": "Prefix updated",
+      "reparent": "Prefix re-parented",
+      "delete": "Prefix deleted",
+      "restore": "Prefix restored",
+      "split": "Prefix split",
+      "allocate": "Network allocated"
+    },
+    "network": {
+      "create": "Network created",
+      "update": "Network edited",
+      "gateways": {
+        "update": "Gateways changed"
+      },
+      "delete": "Network deleted"
+    },
+    "address": {
+      "create": "Address created",
+      "update": "Address updated",
+      "release": "Address released",
+      "allocate": "Address allocated",
+      "bulk_update": "Addresses bulk-updated",
+      "bulk_release": "Addresses bulk-released"
+    },
+    "assignment": {
+      "prefix": {
+        "assign": "Network assigned to customer",
+        "release": "Network assignment released"
+      },
+      "address": {
+        "assign": "Single IP assigned to customer",
+        "release": "Single IP assignment released"
+      }
+    },
+    "user": {
+      "create": "User created",
+      "update": "User updated",
+      "disable": "User disabled",
+      "enable": "User enabled",
+      "delete": "User deleted",
+      "roles": {
+        "update": "Roles changed"
+      },
+      "invited": "User invited"
+    },
+    "auth": {
+      "login": {
+        "success": "Sign-in succeeded",
+        "failure": "Sign-in failed"
+      },
+      "logout": "Signed out",
+      "password": {
+        "changed": "Password changed",
+        "reset": "Password reset",
+        "reset_requested": "Password reset requested"
+      },
+      "2fa": {
+        "enabled": "2FA enabled",
+        "disabled": "2FA disabled",
+        "recovery_used": "Recovery code used"
+      },
+      "identity": {
+        "linked": "Identity linked",
+        "unlinked": "Identity unlinked"
+      },
+      "token": {
+        "created": "API token created",
+        "revoked": "API token revoked"
+      },
+      "session": {
+        "revoked": "Session revoked"
+      },
+      "account": {
+        "locked": "Account locked"
+      },
+      "email": {
+        "changed": "Email address changed"
+      },
+      "provider": {
+        "changed": "Sign-in provider changed"
+      },
+      "mapping": {
+        "changed": "Role mapping changed"
+      },
+      "entra": {
+        "denied": "Entra sign-in denied"
+      }
+    },
+    "system": {
+      "settings": {
+        "changed": "Settings changed"
+      },
+      "maintenance": {
+        "changed": "Maintenance mode changed"
+      },
+      "update": {
+        "started": "Update started",
+        "succeeded": "Update succeeded",
+        "failed": "Update failed",
+        "rolled_back": "Update rolled back"
+      },
+      "backup": {
+        "created": "Backup created"
+      }
+    },
+    "vpn": {
+      "pool": {
+        "create": "Transfer pool created",
+        "update": "Transfer pool updated",
+        "delete": "Transfer pool deleted"
+      },
+      "tunnel": {
+        "create": "Tunnel created",
+        "update": "Tunnel updated",
+        "delete": "Tunnel deleted"
+      },
+      "overlap": {
+        "overridden": "VPN overlap overridden"
+      }
+    },
+    "import": {
+      "validated": "Import validated",
+      "committed": "Import committed"
+    },
+    "export": {
+      "created": "Export created"
+    }
+  }
+}

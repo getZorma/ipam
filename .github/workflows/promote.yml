@@ -1,0 +1,83 @@
+# Promotion beta → stable (Plan B §4.3): eigener Workflow mit manueller Freigabe.
+#
+# Ein stabiles Release ist ein eigener Build mit eigener Version (`vX.Y.Z`): Die App meldet ihre
+# Version im Health-Endpunkt, und der Updater verifiziert nach dem Deploy genau diese Version –
+# die Images der Beta (`X.Y.Z-beta.N`) lassen sich deshalb nicht einfach umetikettieren.
+# Der Workflow
+#   1. prüft, dass der Beta-Tag existiert und der Upgrade-Test für diesen Stand bestanden hat,
+#   2. wartet auf die Freigabe im Environment `release-promotion` (erforderliche Prüfer),
+#   3. setzt den Tag `vX.Y.Z` auf denselben Commit und startet den Release-Workflow dafür.
+name: Promote beta to stable
+
+on:
+  workflow_dispatch:
+    inputs:
+      beta_tag:
+        description: 'Zu befördernder Beta-Tag, z. B. v1.4.0-beta.2'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Beta prüfen
+    runs-on: ubuntu-latest
+    outputs:
+      stable_tag: ${{ steps.parse.outputs.stable_tag }}
+      sha: ${{ steps.parse.outputs.sha }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+      - name: Tags prüfen
+        id: parse
+        env:
+          BETA_TAG: ${{ inputs.beta_tag }}
+        run: |
+          if [[ ! "${BETA_TAG}" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)-beta\.[0-9]+$ ]]; then
+            echo "::error::Erwartet vX.Y.Z-beta.N, erhalten: ${BETA_TAG}"; exit 1
+          fi
+          stable_tag="v${BASH_REMATCH[1]}"
+          if git rev-parse -q --verify "refs/tags/${stable_tag}" >/dev/null; then
+            echo "::error::${stable_tag} existiert bereits"; exit 1
+          fi
+          git rev-parse -q --verify "refs/tags/${BETA_TAG}" >/dev/null \
+            || { echo "::error::${BETA_TAG} existiert nicht"; exit 1; }
+          sha="$(git rev-list -n 1 "${BETA_TAG}")"
+          # Nur Commits, die auf main liegen, dürfen stabil werden.
+          git merge-base --is-ancestor "${sha}" origin/main \
+            || { echo "::error::${BETA_TAG} liegt nicht auf main"; exit 1; }
+          echo "stable_tag=${stable_tag}" >> "${GITHUB_OUTPUT}"
+          echo "sha=${sha}" >> "${GITHUB_OUTPUT}"
+
+  upgrade-test:
+    name: Upgrade-Test vor Promotion
+    needs: verify
+    if: ${{ vars.UPGRADE_TEST_ENABLED == 'true' }}
+    uses: ./.github/workflows/upgrade-test.yml
+    with:
+      candidate_version: ${{ inputs.beta_tag }}
+
+  promote:
+    name: Freigabe und Tag setzen
+    needs: [verify, upgrade-test]
+    # `upgrade-test` darf übersprungen sein (noch nicht aktiviert), aber nicht fehlschlagen.
+    if: ${{ !cancelled() && needs.verify.result == 'success' && (needs.upgrade-test.result == 'success' || needs.upgrade-test.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    environment: release-promotion
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - name: Stabilen Tag setzen und Release starten
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STABLE_TAG: ${{ needs.verify.outputs.stable_tag }}
+          SHA: ${{ needs.verify.outputs.sha }}
+        run: |
+          gh api "repos/${GITHUB_REPOSITORY}/git/refs" \
+            -f ref="refs/tags/${STABLE_TAG}" -f sha="${SHA}"
+          # Ein mit GITHUB_TOKEN gesetzter Tag löst kein `push`-Ereignis aus – deshalb direkt starten.
+          gh workflow run release.yml --repo "${GITHUB_REPOSITORY}" --ref "${STABLE_TAG}" -f tag="${STABLE_TAG}"

@@ -1,0 +1,117 @@
+{
+  "status": {
+    "reserved": "Reserviert",
+    "assigned": "Vergeben",
+    "dhcp": "DHCP",
+    "gateway": "Gateway"
+  },
+  "gatewayRole": {
+    "primary": "Primary",
+    "secondary": "Secondary",
+    "vrrp_vip": "VRRP-VIP",
+    "hsrp_vip": "HSRP-VIP",
+    "fhrp_member": "FHRP-Mitglied",
+    "anycast": "Anycast"
+  },
+  "fields": {
+    "address": "IP-Adresse",
+    "status": "Status",
+    "hostname": "Hostname",
+    "description": "Beschreibung",
+    "mac": "MAC-Adresse",
+    "staffLocked": "Für Kunden sperren",
+    "internalNote": "Interne Notiz",
+    "network": "Netz",
+    "customer": "Kunde"
+  },
+  "actions": {
+    "cancel": "Abbrechen",
+    "save": "Speichern",
+    "close": "Schließen"
+  },
+  "toast": {
+    "created": "Adresse angelegt.",
+    "allocated": "Adresse(n) belegt.",
+    "updated": "Adresse gespeichert.",
+    "released": "Adresse(n) freigegeben.",
+    "bulkUpdated": "Änderungen übernommen."
+  },
+  "toolbar": {
+    "search": "Hostname, IP oder MAC suchen",
+    "statusFilter": "Nach Status filtern",
+    "allStatuses": "Alle Status",
+    "viewMode": "Ansicht",
+    "list": "Liste",
+    "grid": "Raster",
+    "nextFree": "Nächste freie IP",
+    "create": "Adresse anlegen"
+  },
+  "table": {
+    "selectAll": "Alle auswählen",
+    "select": "{address} auswählen",
+    "actions": "Aktionen",
+    "empty": "Keine Adressen vorhanden.",
+    "free": "frei: {start} – {end} ({count})",
+    "assign": "Vergeben",
+    "dhcpBand": "DHCP-Bereich",
+    "gatewayLocked": "Gateway – nur über „Netz bearbeiten“ änderbar",
+    "locked": "Gesperrt",
+    "rowActions": "Aktionen für {address}",
+    "details": "Details und Verlauf",
+    "edit": "Hostname/Beschreibung bearbeiten",
+    "release": "Freigeben",
+    "more": "Weitere Adressen laden"
+  },
+  "create": {
+    "title": "Adresse anlegen",
+    "description": "Legt eine einzelne Adresse in diesem Netz an.",
+    "descriptionRange": "Freier Abschnitt {range}: Wählen Sie die Adresse und ihre Daten.",
+    "submit": "Anlegen"
+  },
+  "nextFree": {
+    "title": "Nächste freie IP",
+    "description": "Belegt die nächsten freien Adressen. Gateways und DHCP-Bereiche werden übersprungen.",
+    "count": "Anzahl",
+    "preview": "Vorschau",
+    "previewFailed": "Die Vorschau konnte nicht geladen werden.",
+    "loading": "Wird berechnet …",
+    "none": "Keine freie Adresse mehr verfügbar.",
+    "submit": "{count, plural, one {Adresse belegen} other {# Adressen belegen}}"
+  },
+  "bulk": {
+    "region": "Mehrfachauswahl",
+    "selected": "{count, plural, one {# Adresse ausgewählt} other {# Adressen ausgewählt}}",
+    "edit": "Bearbeiten …",
+    "release": "Freigeben …",
+    "clear": "Auswahl aufheben",
+    "title": "{count, plural, one {# Adresse bearbeiten} other {# Adressen bearbeiten}}",
+    "description": "Nur ausgefüllte Felder werden geändert. Gateway-Adressen sind ausgenommen.",
+    "unchanged": "unverändert",
+    "lock": "Sperren",
+    "unlock": "Entsperren",
+    "submit": "{count, plural, one {Änderung übernehmen} other {Änderungen übernehmen}}"
+  },
+  "release": {
+    "title": "{count, plural, one {Adresse freigeben?} other {# Adressen freigeben?}}",
+    "descriptionOne": "{address} wird freigegeben und gilt danach wieder als frei.",
+    "descriptionMany": "{count} Adressen werden freigegeben und gelten danach wieder als frei.",
+    "confirm": "Freigeben"
+  },
+  "detail": {
+    "gatewayNote": "Gateway-Adressen lassen sich nur über „Netz bearbeiten“ ändern.",
+    "editNetwork": "Netz bearbeiten",
+    "lockedNote": "Diese Adresse wurde vom Betreiber gesperrt und ist nicht änderbar.",
+    "updatedAt": "Zuletzt geändert",
+    "version": "Version",
+    "history": "Verlauf",
+    "historyFailed": "Der Verlauf konnte nicht geladen werden.",
+    "dhcpNote": "Diese Adresse wird per DHCP vergeben und kann nur vom Betreiber geändert werden."
+  },
+  "grid": {
+    "legend": "Legende",
+    "free": "Frei",
+    "unusable": "Netz-/Broadcastadresse",
+    "unknown": "Nicht geladen",
+    "truncated": "Die Ansicht ist unvollständig – es sind mehr Zeilen vorhanden als geladen werden. Bitte die Liste verwenden."
+  }
+}

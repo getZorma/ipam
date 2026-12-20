@@ -1,0 +1,69 @@
+{
+  "switcher": {
+    "label": "Customer"
+  },
+  "home": {
+    "title": "Overview",
+    "welcome": "Welcome, {name}",
+    "customerLabel": "Customer {name}",
+    "networks": "My networks",
+    "addresses": "My single IPs",
+    "usage": "Utilization",
+    "networkCount": "{count, plural, one {# network} other {# networks}}",
+    "addressCount": "{count, plural, one {# single IP} other {# single IPs}}",
+    "ipv4": "IPv4",
+    "ipv6": "IPv6",
+    "viewAll": "Show all",
+    "noNetworks": "No networks have been assigned to you yet.",
+    "noAddresses": "No individual IP addresses have been assigned to you yet.",
+    "topNetworks": "Networks by utilization"
+  },
+  "usage": {
+    "used": "{used} of {total} in use",
+    "usedPercent": "{percent} in use",
+    "count": "{used} in use"
+  },
+  "networks": {
+    "title": "My networks",
+    "description": "Networks assigned to you. Maintain addresses here; network settings are read-only.",
+    "search": "Search networks (CIDR or name)",
+    "cidr": "Network",
+    "name": "Name",
+    "site": "Site",
+    "status": "Status",
+    "usage": "Utilization",
+    "empty": "There are no networks.",
+    "more": "Load more networks",
+    "open": "Maintain addresses",
+    "status_active": "Active",
+    "status_reserved": "Reserved",
+    "status_deprecated": "Deprecated"
+  },
+  "network": {
+    "title": "Maintain addresses",
+    "breadcrumbNetworks": "My networks",
+    "shared": "Shared network",
+    "sharedHint": "In this network you only see the addresses assigned to you individually.",
+    "addresses": "Addresses",
+    "history": "History"
+  },
+  "addresses": {
+    "title": "My single IPs",
+    "description": "Individual IP addresses assigned to you. You can maintain hostname and description yourself.",
+    "empty": "There are no single IPs."
+  },
+  "history": {
+    "title": "History",
+    "description": "Recent changes to your networks and addresses.",
+    "empty": "No changes yet."
+  },
+  "export": {
+    "title": "Export",
+    "description": "Download your networks or addresses as a CSV file (UTF-8, Excel-compatible).",
+    "delimiter": "Delimiter",
+    "semicolon": "Semicolon (German Excel)",
+    "comma": "Comma",
+    "downloadAddresses": "Download addresses (CSV)",
+    "downloadPrefixes": "Download networks (CSV)"
+  }
+}

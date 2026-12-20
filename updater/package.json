@@ -1,0 +1,30 @@
+{
+  "name": "@zorma-ipam/updater",
+  "version": "0.1.0",
+  "private": true,
+  "description": "ipamctl und Updater-Service für Zorma IPAM",
+  "license": "AGPL-3.0-or-later",
+  "type": "module",
+  "bin": {
+    "ipamctl": "./dist/ipamctl.mjs"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "typecheck": "tsc --noEmit",
+    "dev": "tsx src/bin.ts",
+    "test": "cd .. && vitest run --project unit updater/src",
+    "test:integration": "vitest run --config vitest.integration.config.ts",
+    "test:e2e": "bash e2e/dind.sh"
+  },
+  "dependencies": {
+    "@zorma-ipam/updater-contract": "workspace:*",
+    "mysql2": "^3.27.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "esbuild": "^0.28.2",
+    "tsx": "^4.23.16",
+    "typescript": "6.0.3"
+  }
+}

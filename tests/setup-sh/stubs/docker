@@ -1,0 +1,116 @@
+#!/usr/bin/env bash
+# Attrappe für `docker` in den bats-Tests von setup.sh (AP-B7). Zustand unter $STUB_STATE,
+# Aufrufprotokoll in $STUB_STATE/docker.log (eine Zeile je Aufruf).
+set -u
+state=${STUB_STATE:?}
+mkdir -p "$state/secrets" "$state/services"
+printf '%s\n' "$*" >>"$state/docker.log"
+cmd=${1:-}
+shift || true
+
+has_arg() {
+  local want=$1 a
+  shift
+  for a in "$@"; do [[ $a == "$want" ]] && return 0; done
+  return 1
+}
+
+case $cmd in
+  version) echo "${STUB_DOCKER_VERSION:-27.3.1}" ;;
+  info)
+    case "$*" in
+      *LocalNodeState*) cat "$state/swarm" 2>/dev/null || echo inactive ;;
+      *ControlAvailable*) echo "${STUB_CONTROL_AVAILABLE:-true}" ;;
+      *NodeID*) echo node1 ;;
+    esac
+    ;;
+  swarm)
+    if [[ ${1:-} == init ]]; then echo active >"$state/swarm"; echo "Swarm initialized"; fi
+    ;;
+  node) ;;
+  secret)
+    sub=${1:-}
+    shift || true
+    case $sub in
+      inspect)
+        name=${!#}
+        [[ -f $state/secrets/$name ]] || exit 1
+        if has_arg --format "$@"; then cat "$state/secrets/$name"; fi
+        ;;
+      create)
+        label=""
+        args=("$@")
+        i=0
+        while ((i < ${#args[@]})); do
+          if [[ ${args[i]} == --label ]]; then label=${args[i + 1]#ipam.sha256=}; i=$((i + 2)); else break; fi
+        done
+        printf '%s' "$label" >"$state/secrets/${args[i]}"
+        ;;
+      rm)
+        for n in "$@"; do rm -f "$state/secrets/$n"; done
+        ;;
+      ls) ls "$state/secrets" ;;
+    esac
+    ;;
+  run)
+    # ipamctl-Aufruf: letztes Vorkommen von Image + Befehl bestimmen
+    rc=${STUB_IPAMCTL_RC:-0}
+    args=("$@")
+    manifest=""
+    for ((i = 0; i < ${#args[@]}; i++)); do
+      [[ ${args[i]} == --manifest ]] && manifest=${args[i + 1]}
+    done
+    case " $* " in
+      *" --dry-run "*) ;;
+      *" install "*)
+        if ((rc == 0)) && [[ -n $manifest && ${STUB_IPAMCTL_NO_STATE:-} != 1 ]]; then
+          mkdir -p "$IPAM_HOME/state"
+          jq '{version, channel, installedAt: "2026-12-19T10:00:00.000Z", manifestSha256: ("a" * 64), images, schemaVersion: .db.schemaVersion}' "$manifest" >"$IPAM_HOME/state/current.json"
+        fi
+        ;;
+      *" update "*)
+        if ((rc == 0)) && [[ -n $manifest ]]; then
+          cp "$IPAM_HOME/state/current.json" "$IPAM_HOME/state/previous.json"
+          jq '{version, channel, installedAt: "2026-12-20T10:00:00.000Z", manifestSha256: ("b" * 64), images, schemaVersion: .db.schemaVersion}' "$manifest" >"$IPAM_HOME/state/current.json"
+        fi
+        ;;
+      *" status "*) echo "ipamctl-status-stub" ;;
+    esac
+    exit "$rc"
+    ;;
+  service)
+    sub=${1:-}
+    shift || true
+    case $sub in
+      create) ;;
+      ps) echo "Complete 1 second ago" ;;
+      logs) printf '%s\n' "${STUB_ADMIN_OUTPUT:-{\"ok\":true,\"userId\":1,\"inviteLink\":\"https://ipam.test/invite/TOKEN123\"}}" ;;
+      rm) printf '%s\n' "$*" >>"$state/service-rm.log" ;;
+      ls) for n in ${STUB_SERVICES:-}; do echo "$n"; done ;;
+    esac
+    ;;
+  stack)
+    sub=${1:-}
+    shift || true
+    case $sub in
+      deploy) env | grep -E '^(IPAM_VERSION|IPAM_BUNDLE_DIR|IPAM_IMAGE_[A-Z]+|IPAM_SECRETS_VERSION|BACKUP_CRON|SMTP_SECURITY|TLS_MODE)=' | sort >"$state/stack-env.txt" ;;
+      services) printf 'ipam_app 1/1\nipam_proxy 1/1\nipam_dbgrants 0/1 (1/1 completed)\n' ;;
+      ls) echo "${STUB_STACK_LS:-ipam}" ;;
+      rm) ;;
+    esac
+    ;;
+  ps) echo "${STUB_PS-abc123}" ;;
+  exec) echo '{"status":"ok","version":"1.2.0","db":"ok","schemaVersion":2,"expectedSchemaVersion":2,"schemaCompatible":true,"maintenance":false}' ;;
+  create) echo cid1 ;;
+  cp)
+    # docker cp cid:/bundle/. <ziel>/
+    dest=${!#}
+    mkdir -p "$dest/caddy" "$dest/mariadb"
+    echo "services: {}" >"$dest/stack.yml"
+    echo ":80" >"$dest/caddy/Caddyfile"
+    ;;
+  rm) ;;
+  volume) ;;
+  *) ;;
+esac
+exit 0

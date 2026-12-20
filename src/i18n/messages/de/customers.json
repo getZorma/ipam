@@ -1,0 +1,117 @@
+{
+  "title": "Kunden",
+  "description": "Mandanten, denen Netze und Einzel-IPs zugewiesen sind.",
+  "deletedBadge": "Gelöscht",
+  "status": {
+    "active": "Aktiv",
+    "suspended": "Gesperrt"
+  },
+  "list": {
+    "search": "Suche nach Kundennummer oder Name",
+    "empty": "Es sind noch keine Kunden angelegt.",
+    "emptyFiltered": "Keine Kunden gefunden.",
+    "allStatuses": "Alle Status",
+    "showDeleted": "Gelöschte anzeigen",
+    "next": "Weiter",
+    "first": "Erste Seite"
+  },
+  "columns": {
+    "customerNo": "Kundennr.",
+    "name": "Name",
+    "status": "Status",
+    "contact": "Kontakt",
+    "networks": "Netze",
+    "addresses": "Einzel-IPs",
+    "users": "Benutzer",
+    "require2fa": "2FA"
+  },
+  "fields": {
+    "customerNo": "Kundennummer",
+    "customerNoHint": "Buchstaben, Ziffern sowie . _ / -, eindeutig",
+    "name": "Name",
+    "status": "Status",
+    "statusHint": "Gesperrte Kunden können sich nicht mehr anmelden; laufende Sitzungen werden beendet.",
+    "contactEmail": "Kontakt-E-Mail",
+    "require2fa": "Zwei-Faktor-Anmeldung erzwingen",
+    "require2faHint": "Alle Benutzer dieses Kunden müssen beim nächsten Login einen zweiten Faktor einrichten.",
+    "internalNote": "Interne Notiz",
+    "internalNoteHint": "Nur für Betreiber sichtbar."
+  },
+  "actions": {
+    "create": "Kunde anlegen",
+    "edit": "Bearbeiten",
+    "delete": "Löschen",
+    "restore": "Wiederherstellen"
+  },
+  "dialog": {
+    "createTitle": "Kunde anlegen",
+    "editTitle": "Kunde bearbeiten",
+    "deleteTitle": "Kunde löschen?",
+    "deleteDescription": "Der Kunde „{name}“ wird gelöscht, seine Anmeldungen enden sofort. Das Löschen lässt sich rückgängig machen.",
+    "restoreTitle": "Kunde wiederherstellen?",
+    "restoreDescription": "Der Kunde „{name}“ wird wieder aktiv."
+  },
+  "blocked": {
+    "intro": "Dem Kunden sind noch Ressourcen zugewiesen:",
+    "prefixes": "{count, plural, one {# Netz} other {# Netze}}",
+    "addresses": "{count, plural, one {# Einzel-IP} other {# Einzel-IPs}}",
+    "outro": "Beenden Sie diese Zuweisungen zuerst."
+  },
+  "toasts": {
+    "created": "Kunde angelegt.",
+    "updated": "Kunde gespeichert.",
+    "deleted": "Kunde gelöscht.",
+    "restored": "Kunde wiederhergestellt."
+  },
+  "tabs": {
+    "networks": "Netze",
+    "addresses": "Einzel-IPs",
+    "users": "Benutzer",
+    "history": "Historie"
+  },
+  "summary": {
+    "suspendedNotice": "Dieser Kunde ist gesperrt. Seine Benutzer können sich nicht anmelden.",
+    "deletedNotice": "Dieser Kunde ist gelöscht.",
+    "noContact": "Keine Kontaktadresse hinterlegt.",
+    "noNote": "Keine interne Notiz.",
+    "twoFactorOn": "2FA erzwungen",
+    "twoFactorOff": "2FA optional"
+  },
+  "networks": {
+    "empty": "Dem Kunden sind keine Netze zugewiesen.",
+    "range": "Netz",
+    "assignedAt": "Zugewiesen seit",
+    "releasedAt": "Beendet am",
+    "open": "Netz öffnen",
+    "history": "Beendete Zuweisungen",
+    "active": "Aktuelle Zuweisungen"
+  },
+  "addresses": {
+    "empty": "Dem Kunden sind keine Einzel-IPs zugewiesen.",
+    "range": "Adresse"
+  },
+  "users": {
+    "empty": "Für diesen Kunden sind noch keine Benutzer angelegt.",
+    "name": "Name",
+    "email": "E-Mail",
+    "role": "Rolle",
+    "status": "Status",
+    "lastLogin": "Letzte Anmeldung",
+    "never": "nie",
+    "manage": "Benutzer verwalten"
+  },
+  "history": {
+    "time": "Zeit",
+    "empty": "Noch keine Einträge.",
+    "actor": "Von",
+    "action": "Aktion",
+    "operator": "Betreiber",
+    "system": "System"
+  },
+  "assignNetwork": {
+    "title": "Netz zuweisen",
+    "description": "Geben Sie das Netz als CIDR ein, z. B. 10.1.2.0/24. Das Netz samt Unterbau gehört danach diesem Kunden.",
+    "cidr": "Netz (CIDR)",
+    "notFound": "Es wurde kein Netz mit dieser CIDR gefunden."
+  }
+}

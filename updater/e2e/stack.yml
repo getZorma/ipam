@@ -1,0 +1,84 @@
+# Fixture-Stack für den E2E-Test im dind (AP-B6) – NICHT die Produktions-Stack-Datei (AP-B5).
+# Verwendet dieselben Variablen wie der Vertrag in updater/README.md.
+services:
+  app:
+    image: ${IPAM_IMAGE_APP}
+    environment:
+      DB_HOST: mariadb
+      DB_NAME: ipam
+      DB_USER: ipam_migrate
+      DB_PASSWORD_FILE: /run/secrets/db_migrate_password
+    secrets: [db_migrate_password]
+    networks: [db_net, updater_net]
+    deploy:
+      replicas: ${APP_REPLICAS:-1}
+      update_config: { order: start-first, parallelism: 1, monitor: 5s, failure_action: rollback }
+      rollback_config: { order: start-first }
+      restart_policy: { condition: on-failure }
+
+  mariadb:
+    image: ${IPAM_IMAGE_MARIADB}
+    environment:
+      MARIADB_ROOT_PASSWORD_FILE: /run/secrets/db_root_password
+      MARIADB_DATABASE: ipam
+      MARIADB_USER: ipam_migrate
+      MARIADB_PASSWORD_FILE: /run/secrets/db_migrate_password
+    command:
+      [
+        '--character-set-server=utf8mb4',
+        '--collation-server=utf8mb4_unicode_ci',
+        '--default-time-zone=+00:00',
+      ]
+    secrets: [db_root_password, db_migrate_password]
+    volumes: [db_data:/var/lib/mysql]
+    networks: [db_net]
+    healthcheck:
+      test: ['CMD', 'healthcheck.sh', '--connect', '--innodb_initialized']
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    deploy:
+      update_config: { order: stop-first }
+
+  updater:
+    image: ${IPAM_IMAGE_UPDATER}
+    command: ['serve']
+    environment:
+      IPAM_HOME: ${IPAM_HOME}
+      UPDATER_TOKEN_FILE: /run/secrets/updater_token
+    secrets: [updater_token]
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ${IPAM_HOME}/state:${IPAM_HOME}/state
+      - ${IPAM_HOME}/backups:${IPAM_HOME}/backups:ro
+      - ${IPAM_HOME}/config:${IPAM_HOME}/config:ro
+    networks: [updater_net]
+    deploy:
+      placement: { constraints: ['node.role == manager'] }
+
+  backup:
+    image: ${IPAM_IMAGE_UPDATER}
+    command: ['backup-scheduler']
+    environment:
+      IPAM_HOME: ${IPAM_HOME}
+      IPAM_VERSION: ${IPAM_VERSION}
+      DB_HOST: mariadb
+      DB_MIGRATE_PASSWORD_FILE: /run/secrets/db_migrate_password
+    secrets: [db_migrate_password]
+    volumes:
+      - ${IPAM_HOME}/backups:${IPAM_HOME}/backups
+      - ${IPAM_HOME}/config:${IPAM_HOME}/config:ro
+    networks: [db_net]
+
+networks:
+  db_net: { driver: overlay, internal: true }
+  # attachable nur für den Test-Client (signierte API-Aufrufe aus einem Container).
+  updater_net: { driver: overlay, internal: true, attachable: true }
+
+volumes:
+  db_data:
+
+secrets:
+  db_root_password: { external: true, name: ipam_db_root_password_v1 }
+  db_migrate_password: { external: true, name: ipam_db_migrate_password_v1 }
+  updater_token: { external: true, name: ipam_updater_token_v1 }

@@ -1,0 +1,110 @@
+# Zorma IPAM – Caddy (AP-B5). Läuft als Docker-Config `caddyfile` des Dienstes `proxy`.
+#
+# Umgebung (aus config/ipam.env, durchgereicht von deploy/stack.yml):
+#   IPAM_DOMAIN   Hostname der Installation (ohne Schema), z. B. ipam.example.com
+#   TLS_MODE      acme | custom | internal | off
+#   ACME_EMAIL    Kontakt für Let's Encrypt (nur acme)
+#
+# TLS_MODE:
+#   acme      Zertifikat automatisch von Let's Encrypt (Ports 80/443 aus dem Internet erreichbar)
+#   custom    eigenes Zertifikat aus den Docker-Secrets ipam_tls_cert / ipam_tls_key
+#   internal  interne Caddy-CA (selbstsigniert; für Test und isolierte Netze)
+#   off       kein TLS: Caddy lauscht nur auf Port 80 hinter einem vorgelagerten
+#             TLS-Terminator (Load Balancer, anderer Reverse Proxy)
+
+(global_acme) {
+	email {$ACME_EMAIL}
+}
+(global_custom) {
+}
+(global_internal) {
+}
+(global_off) {
+	auto_https off
+}
+
+{
+	admin off
+	import global_{$TLS_MODE}
+	servers {
+		timeouts {
+			read_header 10s
+			idle 2m
+		}
+	}
+}
+
+# --- Gemeinsame Direktiven ----------------------------------------------------------------
+
+(ipam_site) {
+	encode zstd gzip
+
+	# Health-Endpunkte sind für den Betrieb (Docker, Updater, setup.sh), nicht für das Internet.
+	@health path /api/health /api/health/*
+	respond @health 404
+
+	# CSV-Import bis 5 MB, Server Actions bis 6 MB (siehe next.config.ts).
+	request_body {
+		max_size 8MB
+	}
+
+	log {
+		output stdout
+		format json
+	}
+
+	reverse_proxy app:3000 {
+		# Caddy ist der einzige Proxy vor der App (TRUST_PROXY_HOPS=1): Ohne `trusted_proxies`
+		# verwirft Caddy vom Client mitgeschickte X-Forwarded-*-Header und setzt sie selbst
+		# (die Ports 80/443 sind im Modus `host` veröffentlicht, die Client-IP bleibt erhalten).
+		transport http {
+			dial_timeout 5s
+			response_header_timeout 5m
+		}
+	}
+}
+
+(hsts) {
+	# `>`: erst beim Schreiben der Antwort setzen und damit ersetzen – die App sendet den Header
+	# hinter HTTPS selbst (src/proxy.ts); ohne das Ersetzen käme er doppelt beim Browser an.
+	header >Strict-Transport-Security "max-age=31536000"
+}
+
+# --- TLS-Varianten ------------------------------------------------------------------------
+
+(tls_acme) {
+	{$IPAM_DOMAIN} {
+		import hsts
+		import ipam_site
+	}
+}
+
+(tls_custom) {
+	{$IPAM_DOMAIN} {
+		tls /run/secrets/tls_cert /run/secrets/tls_key
+		import hsts
+		import ipam_site
+	}
+}
+
+(tls_internal) {
+	{$IPAM_DOMAIN} {
+		tls internal
+		import hsts
+		import ipam_site
+	}
+}
+
+(tls_off) {
+	http://{$IPAM_DOMAIN}, http://:80 {
+		import ipam_site
+	}
+}
+
+import tls_{$TLS_MODE}
+
+# --- Interner Healthcheck des Proxys (nur im Container erreichbar) -------------------------
+http://127.0.0.1:8081 {
+	bind 127.0.0.1
+	respond /healthz 200
+}

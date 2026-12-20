@@ -1,0 +1,348 @@
+# Release (Plan B §4.3): Tag `vX.Y.Z` (stable) bzw. `vX.Y.Z-beta.N` (beta).
+#   1. CI-Pipeline vollständig grün
+#   2. Öffentliche Release-Schlüssel (Repository-Variable `RELEASE_PUBLIC_KEYS`) einbetten:
+#      scripts/ci/embed-release-keys.sh → updater/keys/trusted-keys.json (Updater-Image, ipamctl)
+#      und deploy/embed-keys.sh → setup.sh. Beides vor dem Bauen; setup.sh wird Release-Asset.
+#   3. Multi-Arch-Images (amd64/arm64) nach ghcr.io/getzorma/ipam-{app,updater}, SBOM + Provenance
+#   4. Manifest `release.json` mit Digests erzeugen, mit Ed25519 signieren (geschütztes
+#      Environment `release-signing` – dort allein liegt das Secret `RELEASE_SIGNING_KEY`),
+#      Signatur und Schema prüfen (auch mit `ipamctl verify-manifest`)
+#   5. GitHub-Release mit Assets (release.json, Signatur, SBOMs, setup.sh + Prüfsumme), Kanal-Index (`channels`-Release) aktualisieren
+#   6. Upgrade-Test N-1 → N (nur wenn aktiviert)
+# Promotion beta → stable: promote.yml.
+name: Release
+
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+', 'v[0-9]+.[0-9]+.[0-9]+-beta.[0-9]+']
+  # Auch von promote.yml gestartet (Tags, die ein Workflow mit GITHUB_TOKEN setzt, lösen kein
+  # `push` aus). `ref` ist der Tag.
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release-Tag (vX.Y.Z oder vX.Y.Z-beta.N), muss bereits existieren'
+        required: true
+        type: string
+
+concurrency:
+  group: release-${{ github.event.inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  REGISTRY: ghcr.io
+  TAG: ${{ github.event.inputs.tag || github.ref_name }}
+
+jobs:
+  ci:
+    name: CI
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+      security-events: write
+
+  prepare:
+    name: Version und Kanal bestimmen
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.parse.outputs.version }}
+      channel: ${{ steps.parse.outputs.channel }}
+    steps:
+      - name: Tag prüfen
+        id: parse
+        run: |
+          if [[ "${TAG}" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
+            echo "version=${TAG#v}" >> "${GITHUB_OUTPUT}"
+            echo "channel=stable" >> "${GITHUB_OUTPUT}"
+          elif [[ "${TAG}" =~ ^v([0-9]+\.[0-9]+\.[0-9]+-beta\.[0-9]+)$ ]]; then
+            echo "version=${TAG#v}" >> "${GITHUB_OUTPUT}"
+            echo "channel=beta" >> "${GITHUB_OUTPUT}"
+          else
+            echo "::error::Ungültiger Release-Tag: ${TAG}"
+            exit 1
+          fi
+
+  keys:
+    name: Release-Schlüssel einbetten
+    needs: [prepare]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ env.TAG }}
+      - name: Schlüssel in trusted-keys.json und setup.sh eintragen
+        env:
+          # Nur öffentliche Schlüssel (primär + Offline-Reserve) – der private liegt allein im
+          # Environment `release-signing` und wird erst im Job `manifest` gebraucht.
+          RELEASE_PUBLIC_KEYS: ${{ vars.RELEASE_PUBLIC_KEYS }}
+        run: scripts/ci/embed-release-keys.sh
+      - name: Prüfsumme von setup.sh
+        run: sha256sum setup.sh > setup.sh.sha256
+      # Ein Artefakt für alle folgenden Jobs: Images, ipamctl und das Release-Asset setup.sh
+      # tragen denselben Schlüsselsatz.
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: release-keys
+          path: |
+            updater/keys/trusted-keys.json
+            setup.sh
+            setup.sh.sha256
+          retention-days: 30
+          if-no-files-found: error
+
+  images:
+    name: Image ${{ matrix.image }}
+    needs: [ci, prepare, keys]
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - image: app
+            dockerfile: deploy/docker/app.Dockerfile
+          - image: updater
+            dockerfile: deploy/docker/updater.Dockerfile
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ env.TAG }}
+      # Vor dem Build: eingebettete Schlüssel in den Build-Kontext legen.
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: release-keys
+      - name: Schlüssel im Build-Kontext prüfen
+        run: |
+          test "$(jq '.keys | length' updater/keys/trusted-keys.json)" -ge 1
+          if sed -n '/^# BEGIN EMBEDDED KEYS$/,/^# END EMBEDDED KEYS$/p' setup.sh | grep -q 'PLACEHOLDER-'; then
+            echo "::error::setup.sh enthält noch Platzhalter-Schlüssel"; exit 1
+          fi
+          sha256sum --check setup.sh.sha256
+      - uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130 # v3.7.0
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Bauen und veröffentlichen
+        id: build
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+        with:
+          context: .
+          file: ${{ matrix.dockerfile }}
+          platforms: linux/amd64,linux/arm64
+          push: true
+          # Nur die Versionsmarke – die Installation läuft über Digests aus dem Manifest.
+          tags: ${{ env.REGISTRY }}/getzorma/ipam-${{ matrix.image }}:${{ needs.prepare.outputs.version }}
+          build-args: |
+            APP_VERSION=${{ needs.prepare.outputs.version }}
+          provenance: mode=max
+          sbom: true
+          cache-from: type=gha,scope=${{ matrix.image }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.image }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.version=${{ needs.prepare.outputs.version }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.licenses=AGPL-3.0-or-later
+      - name: Digest festhalten
+        id: digest
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+          IMAGE: ${{ matrix.image }}
+        run: |
+          # Matrix-Jobs teilen sich ihre Outputs; die Digests laufen deshalb als Artefakt weiter.
+          reference="${REGISTRY}/getzorma/ipam-${IMAGE}@${DIGEST}"
+          echo "reference=${reference}" >> "${GITHUB_OUTPUT}"
+          printf '%s\n' "${reference}" > "digest-${IMAGE}.txt"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: digest-${{ matrix.image }}
+          path: digest-${{ matrix.image }}.txt
+          retention-days: 30
+      - name: Image-Scan (Trivy)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ steps.digest.outputs.reference }}
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: '1'
+          format: table
+      - name: SBOM erzeugen
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          image: ${{ steps.digest.outputs.reference }}
+          format: spdx-json
+          output-file: sbom-${{ matrix.image }}.spdx.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: sbom-${{ matrix.image }}
+          path: sbom-${{ matrix.image }}.spdx.json
+          retention-days: 30
+
+  manifest:
+    name: Manifest erzeugen und signieren
+    needs: [prepare, images]
+    runs-on: ubuntu-latest
+    # Geschütztes Environment: erforderliche Prüfer, nur Tags `v*`. Nur hier existiert der
+    # private Signaturschlüssel.
+    environment: release-signing
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ env.TAG }}
+          fetch-depth: 0
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: digest-*
+          merge-multiple: true
+      - name: Offizielle Images zu Digests auflösen
+        run: scripts/ci/resolve-external-images.sh "$(cat digest-app.txt)" "$(cat digest-updater.txt)" images.json
+      - name: Vorgänger-Schemaversion ermitteln
+        id: previous
+        run: |
+          previous="$(git tag --list 'v[0-9]*' --sort=-v:refname | grep -Ev -- '-beta\.' | grep -Fvx "${TAG}" | head -n 1 || true)"
+          count=0
+          if [ -n "${previous}" ]; then
+            count="$(git ls-tree --name-only "${previous}" drizzle/ | grep -Ec '^drizzle/[0-9]{4}_.*\.sql$' || true)"
+          fi
+          echo "schema_version=${count}" >> "${GITHUB_OUTPUT}"
+      - name: Manifest erzeugen
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+          PREVIOUS_SCHEMA_VERSION: ${{ steps.previous.outputs.schema_version }}
+          MIN_UPGRADE_FROM: ${{ vars.MIN_UPGRADE_FROM }}
+        run: |
+          args=(--tag "${TAG}" --images images.json --out release.json
+                --previous-schema-version "${PREVIOUS_SCHEMA_VERSION}")
+          if [ -n "${MIN_UPGRADE_FROM}" ]; then args+=(--min-upgrade-from "${MIN_UPGRADE_FROM}"); fi
+          pnpm exec tsx scripts/ci/release.ts manifest "${args[@]}"
+          cat release.json
+      - name: Signieren (Ed25519)
+        env:
+          RELEASE_SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
+        run: pnpm exec tsx scripts/ci/release.ts sign --manifest release.json --out release.json.sig
+      - name: Signatur und Schema prüfen
+        env:
+          RELEASE_PUBLIC_KEYS: ${{ vars.RELEASE_PUBLIC_KEYS }}
+        run: |
+          # Öffentliche Schlüssel (primär + Reserve) als JSON-Liste in der Repository-Variable.
+          if [ -z "${RELEASE_PUBLIC_KEYS}" ]; then
+            echo "::error::Repository-Variable RELEASE_PUBLIC_KEYS fehlt"; exit 1
+          fi
+          printf '%s' "${RELEASE_PUBLIC_KEYS}" > public-keys.json
+          pnpm exec tsx scripts/ci/release.ts verify \
+            --manifest release.json --signature release.json.sig --keys public-keys.json
+      # ipamctl wird mit denselben eingebetteten Schlüsseln gebaut wie das Updater-Image.
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: release-keys
+      - name: ipamctl verify-manifest
+        run: |
+          pnpm --filter @zorma-ipam/updater build
+          node updater/dist/ipamctl.mjs verify-manifest \
+            --manifest release.json --signature release.json.sig
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: release-manifest
+          path: |
+            release.json
+            release.json.sig
+          retention-days: 30
+
+  publish:
+    name: GitHub-Release und Kanal-Index
+    needs: [prepare, manifest]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ env.TAG }}
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: release-manifest
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: sbom-*
+          merge-multiple: true
+      # setup.sh mit eingebetteten Schlüsseln – das ist die Datei, die Betreiber herunterladen
+      # (docs/installation.md: releases/latest/download/setup.sh).
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: release-keys
+          path: release-keys
+      - name: setup.sh für das Release bereitstellen
+        run: |
+          cp release-keys/setup.sh setup.sh
+          cp release-keys/setup.sh.sha256 setup.sh.sha256
+          sha256sum --check setup.sh.sha256
+          bash -n setup.sh
+          if sed -n '/^# BEGIN EMBEDDED KEYS$/,/^# END EMBEDDED KEYS$/p' setup.sh | grep -q 'PLACEHOLDER-'; then
+            echo "::error::setup.sh enthält noch Platzhalter-Schlüssel"; exit 1
+          fi
+      - name: GitHub-Release anlegen
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHANNEL: ${{ needs.prepare.outputs.channel }}
+        run: |
+          flags=(--title "${TAG}" --verify-tag)
+          if [ "${CHANNEL}" = "beta" ]; then flags+=(--prerelease); fi
+          gh release create "${TAG}" release.json release.json.sig sbom-*.spdx.json \
+            setup.sh setup.sh.sha256 \
+            --notes-file <(jq -r .changelog release.json) "${flags[@]}" --repo "${GITHUB_REPOSITORY}"
+      - name: Kanal-Index aktualisieren
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p channels
+          if ! gh release view channels --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
+            gh release create channels --title "Kanal-Indizes" --prerelease \
+              --notes "Automatisch gepflegte Kanal-Indizes (stable.json, beta.json). Nicht manuell ändern." \
+              --repo "${GITHUB_REPOSITORY}"
+          fi
+          for channel in stable beta; do
+            gh release download channels --pattern "${channel}.json" --dir channels --repo "${GITHUB_REPOSITORY}" || true
+          done
+          pnpm exec tsx scripts/ci/release.ts index --manifest release.json \
+            --base-url "https://github.com/${GITHUB_REPOSITORY}/releases" --dir channels
+          gh release upload channels channels/stable.json channels/beta.json --clobber --repo "${GITHUB_REPOSITORY}"
+
+  upgrade-test:
+    name: Upgrade-Test N-1 → N
+    needs: [prepare, publish]
+    # Gegen die veröffentlichten Releases; der Test im dind (ohne Releases) läuft nachts.
+    if: ${{ vars.UPGRADE_TEST_ENABLED == 'true' }}
+    uses: ./.github/workflows/upgrade-test.yml
+    with:
+      candidate_version: ${{ needs.prepare.outputs.version }}
