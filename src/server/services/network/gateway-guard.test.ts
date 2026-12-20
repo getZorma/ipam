@@ -14,8 +14,15 @@ const stripComments = (text: string) =>
 
 const sources = globSync('src/**/*.{ts,tsx}', { cwd: root })
   .map((file) => file.split(path.sep).join('/'))
-  // Tests und Mock-Daten in DTO-Form schreiben nicht in die Datenbank.
-  .filter((file) => !/\.test\.tsx?$/.test(file) && !file.startsWith('src/server/mocks/'))
+  // Nur Servercode kann in die Datenbank schreiben; Komponenten und Seiten erreichen sie nur über
+  // Services (dependency-cruiser). Tests und Mock-Daten in DTO-Form bleiben außen vor.
+  .filter(
+    (file) =>
+      (file.startsWith('src/server/') || file.startsWith('src/app/')) &&
+      !/\.test\.tsx?$/.test(file) &&
+      !file.startsWith('src/server/mocks/') &&
+      !/\/_mocks\//.test(file),
+  )
   .map((file) => ({ file, text: stripComments(readFileSync(path.join(root, file), 'utf8')) }));
 
 const filesMatching = (pattern: RegExp) =>

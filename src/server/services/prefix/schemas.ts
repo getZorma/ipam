@@ -10,6 +10,7 @@ import { createNetworkInputSchema } from '../../contracts/networks';
 import {
   FREE_BLOCK_STRATEGIES,
   deletePrefixInputSchema,
+  prefixListQuerySchema,
   splitPrefixInputSchema,
   updateContainerInputSchema,
 } from '../../contracts/prefixes';
@@ -38,12 +39,19 @@ export const containerPatchBodySchema = containerPatchSchema.extend(optionalVers
 export const deletePrefixBodySchema = deletePrefixInputSchema.extend(optionalVersion);
 export const splitPrefixBodySchema = splitPrefixInputSchema.extend(optionalVersion);
 
+/**
+ * Boolesche Query-Parameter: `z.coerce.boolean()` aus dem Vertrag wertet jede nicht-leere
+ * Zeichenkette – auch `"false"` – als `true`. Die Routen verwenden deshalb `z.stringbool()`.
+ */
+const queryBoolean = z.stringbool().optional();
+
+/** Query von `GET /prefixes` (Vertragsschema mit korrigiertem `withUsage`). */
+export const prefixListRouteQuerySchema = prefixListQuerySchema.extend({
+  withUsage: queryBoolean,
+});
+
 /** Query von `GET /prefixes/{id}/children`. */
 export const childrenQuerySchema = z.object({
   family: ipFamilyQuerySchema.optional(),
-  /** Bewusst nicht `z.coerce.boolean()`: das wertet auch `"false"` als `true`. */
-  withUsage: z
-    .enum(['true', 'false', '1', '0'])
-    .transform((value) => value === 'true' || value === '1')
-    .optional(),
+  withUsage: queryBoolean,
 });

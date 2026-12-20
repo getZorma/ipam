@@ -140,6 +140,17 @@ describe('Route Handler Prefixe', () => {
     const page = await list.json();
     expect(page.items.map((p: { cidr: string }) => p.cidr)).toEqual(['10.0.0.0/8']);
     expect(page.nextCursor).toEqual(expect.any(String));
+    // `withUsage=false` heißt wirklich „ohne Auslastung“.
+    const plain = await prefixes.GET(
+      request('GET', '/api/v1/prefixes?withUsage=false&limit=1'),
+      none,
+    );
+    expect((await plain.json()).items[0]).not.toHaveProperty('usage');
+    const withUsage = await prefixes.GET(
+      request('GET', '/api/v1/prefixes?withUsage=true&limit=1'),
+      none,
+    );
+    expect((await withUsage.json()).items[0]).toHaveProperty('usage');
     const kids = await children.GET(
       request('GET', `/api/v1/prefixes/${root.id}/children?withUsage=true`),
       ctx(root.id),
