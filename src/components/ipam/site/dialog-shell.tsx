@@ -128,7 +128,7 @@ export function ActionConfirmDialog({
   action: ActionFn;
   input: unknown;
   successMessage: string;
-  onDone?: () => void;
+  onDone?: (data: unknown) => void;
   blocked?: Omit<Parameters<typeof BlockedList>[0], 'problem'>;
 }) {
   const runner = useServerAction<never, unknown>(action, {
@@ -150,7 +150,7 @@ export function ActionConfirmDialog({
       onConfirm={async () => {
         const result = await runner.run(input as never);
         if (!result.ok) throw new Error(result.error.code);
-        onDone?.();
+        onDone?.(result.data);
       }}
     >
       <FormRootError problem={runner.error} />

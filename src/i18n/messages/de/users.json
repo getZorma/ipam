@@ -11,5 +11,149 @@
     "global": "Global",
     "site": "Standort",
     "customer": "Kunde"
+  },
+  "title": "Benutzer und Rollen",
+  "description": "Betreiberkonten, Kundenbenutzer und ihre Rollen. Rollen gelten global, für einen Standort oder für einen Kunden.",
+  "status": {
+    "invited": "Eingeladen",
+    "active": "Aktiv",
+    "disabled": "Deaktiviert"
+  },
+  "types": {
+    "staff": "Betreiber",
+    "customer": "Kunde"
+  },
+  "locales": {
+    "de": "Deutsch",
+    "en": "English"
+  },
+  "list": {
+    "search": "Suche nach E-Mail, Name oder Benutzername",
+    "empty": "Es sind noch keine Benutzer angelegt.",
+    "emptyFiltered": "Keine Benutzer gefunden.",
+    "allTypes": "Alle Arten",
+    "allStatuses": "Alle Status",
+    "allCustomers": "Alle Kunden",
+    "next": "Weiter",
+    "first": "Erste Seite"
+  },
+  "columns": {
+    "name": "Name",
+    "email": "E-Mail",
+    "type": "Art",
+    "customer": "Kunde",
+    "roles": "Rollen",
+    "status": "Status",
+    "lastLogin": "Letzte Anmeldung",
+    "actions": "Aktionen"
+  },
+  "never": "nie",
+  "noRoles": "keine Rolle",
+  "fields": {
+    "type": "Art des Kontos",
+    "customer": "Kunde",
+    "customerHint": "Heimat-Mandant des Benutzers",
+    "email": "E-Mail-Adresse",
+    "displayName": "Anzeigename",
+    "username": "Benutzername",
+    "usernameHint": "Optional; Kleinbuchstaben, Ziffern sowie . _ -",
+    "locale": "Sprache",
+    "sendInvite": "Einladung senden",
+    "sendInviteHint": "Ohne Mailserver zeigt das System den Einladungslink einmalig an.",
+    "entraLinkPending": "Für Entra-Verknüpfung vormerken",
+    "entraLinkPendingHint": "Beim ersten Microsoft-Login wird das Konto mit der Entra-Identität verknüpft.",
+    "role": "Rolle",
+    "roles": "Rollen"
+  },
+  "actions": {
+    "create": "Benutzer anlegen",
+    "edit": "Bearbeiten",
+    "disable": "Deaktivieren",
+    "enable": "Aktivieren",
+    "delete": "Löschen",
+    "resendInvite": "Einladung erneut senden",
+    "saveRoles": "Rollen speichern",
+    "addRole": "Rolle hinzufügen",
+    "removeRole": "Entfernen",
+    "copy": "Link kopieren",
+    "open": "Öffnen"
+  },
+  "dialog": {
+    "createTitle": "Benutzer anlegen",
+    "createDescription": "Das Konto wird eingeladen; der Benutzer setzt sein Passwort selbst.",
+    "editTitle": "Benutzer bearbeiten",
+    "deleteTitle": "Benutzer löschen?",
+    "deleteDescription": "Das Konto von {name} wird gelöscht, alle Anmeldungen enden sofort. Die E-Mail-Adresse wird wieder frei.",
+    "disableTitle": "Benutzer deaktivieren?",
+    "disableDescription": "{name} kann sich nicht mehr anmelden, laufende Sitzungen enden sofort.",
+    "enableTitle": "Benutzer aktivieren?",
+    "enableDescription": "{name} kann sich wieder anmelden.",
+    "resendTitle": "Einladung erneut senden?",
+    "resendDescription": "Ein neuer Einladungslink für {name} wird erzeugt; ältere Links werden ungültig."
+  },
+  "rolesEditor": {
+    "role": "Rolle",
+    "scope": "Geltungsbereich",
+    "site": "Standort",
+    "customer": "Kunde",
+    "empty": "Keine Rollen vergeben. Ohne Rolle sieht und darf das Konto nichts.",
+    "pickSite": "Standort wählen …",
+    "pickCustomer": "Kunde wählen …",
+    "manual": "Manuell vergebene Rollen",
+    "entra": "Von Entra ID verwaltet",
+    "entraNote": "Diese Rollen werden bei der Anmeldung aus Entra synchronisiert und lassen sich hier nicht ändern.",
+    "entraBadge": "Entra",
+    "superadminNote": "Der Superadmin gilt immer global. Der letzte lokale Superadmin lässt sich nicht entfernen.",
+    "incomplete": "Bitte wählen Sie für jede Rolle den Standort bzw. Kunden aus."
+  },
+  "invite": {
+    "title": "Einladungslink",
+    "description": "Der Link wird nur jetzt angezeigt. Geben Sie ihn {name} auf sicherem Weg weiter; er ist 7 Tage gültig und einmalig nutzbar.",
+    "copied": "Link kopiert",
+    "mailed": "Die Einladung wurde per E-Mail versendet.",
+    "close": "Schließen"
+  },
+  "blocked": {
+    "lastSuperadmin": "Der letzte lokale Superadmin muss erhalten bleiben."
+  },
+  "toasts": {
+    "created": "Benutzer angelegt.",
+    "updated": "Benutzer gespeichert.",
+    "rolesUpdated": "Rollen gespeichert.",
+    "deleted": "Benutzer gelöscht.",
+    "disabled": "Benutzer deaktiviert.",
+    "enabled": "Benutzer aktiviert.",
+    "invited": "Einladung erzeugt.",
+    "roleChanged": "Rolle geändert."
+  },
+  "detail": {
+    "profile": "Profil",
+    "roles": "Rollen",
+    "security": "Anmeldung",
+    "identity": "Anmeldeweg",
+    "password": "Lokales Passwort",
+    "passwordSet": "gesetzt",
+    "passwordNone": "nicht gesetzt",
+    "totp": "Zwei-Faktor (TOTP)",
+    "totpOn": "eingerichtet",
+    "totpOff": "nicht eingerichtet",
+    "entra": "Entra ID",
+    "entraLinked": "verknüpft seit {date}",
+    "entraNone": "nicht verknüpft",
+    "created": "Angelegt am {date}",
+    "customerLink": "Zum Kunden"
+  },
+  "portal": {
+    "title": "Benutzer",
+    "description": "Verwalten Sie die Benutzer Ihres Unternehmens. Sie können Benutzer einladen, ihre Rolle ändern und Konten deaktivieren.",
+    "create": "Benutzer einladen",
+    "createTitle": "Benutzer einladen",
+    "createDescription": "Die Person erhält einen Einladungslink und legt ihr Passwort selbst fest.",
+    "role": "Rolle",
+    "roleHint": "Kunde-Admin darf Benutzer verwalten, Kunde-Benutzer pflegt Adressen, Nur lesen sieht alles, ändert aber nichts.",
+    "selectCustomer": "Kunde",
+    "empty": "Es sind noch keine weiteren Benutzer angelegt.",
+    "emptyFiltered": "Keine Benutzer gefunden.",
+    "you": "Sie"
   }
 }

@@ -15,12 +15,10 @@ import { requireStaffPage } from '@/server/authz/actor';
 import { can } from '@/server/authz/can';
 import type { StaffActor } from '@/server/authz/types';
 import { ForbiddenError, NotFoundError } from '@/server/errors';
-import { withMockFallback } from '@/server/mocks/fallback';
 import { assignmentService } from '@/server/services/assignment';
 import { auditService } from '@/server/services/audit';
 import { customerService } from '@/server/services/customer';
 import { userService } from '@/server/services/user';
-import { mockCustomerUsers } from '../_mocks';
 import { assignNetworkByCidrAction, releaseCustomerAction } from '../assignment-actions';
 import { deleteCustomerAction, restoreCustomerAction, updateCustomerAction } from '../actions';
 
@@ -215,10 +213,7 @@ async function AddressesTab({
 
 async function UsersTab({ actor, customerId }: { actor: StaffActor; customerId: number }) {
   const t = await getTranslations('customers');
-  const page = await withMockFallback(
-    () => userService.listCustomerUsers(actor, customerId, { limit: 100 }),
-    () => ({ items: mockCustomerUsers, nextCursor: null }),
-  );
+  const page = await userService.listCustomerUsers(actor, customerId, { limit: 100 });
   return (
     <CustomerUsersTable
       users={page.items}
