@@ -97,7 +97,8 @@ export type CreateContainerInput = z.infer<typeof createContainerInputSchema>;
 export const updateContainerInputSchema = createContainerInputSchema
   .omit({ cidr: true })
   .partial()
-  .extend({ version: versionSchema });
+  // ohne Default: ein PATCH ohne `status` darf den Status nicht auf `active` zurücksetzen
+  .extend({ status: z.enum(PREFIX_STATUSES).optional(), version: versionSchema });
 export type UpdateContainerInput = z.infer<typeof updateContainerInputSchema>;
 
 export const prefixListQuerySchema = pageQuerySchema.extend({

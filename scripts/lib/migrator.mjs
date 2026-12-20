@@ -4,7 +4,7 @@
  *
  * - Liest SQL-Dateien aus `drizzle/` in der Reihenfolge von `drizzle/meta/_journal.json`.
  * - Buchführung in `__drizzle_migrations` – kompatibel zu `drizzle-orm/mysql2/migrator`.
- * - Nimmt den Advisory-Lock `GET_LOCK('ipam_migrate')`, damit parallele Läufe warten.
+ * - Nimmt den Advisory-Lock `GET_LOCK('ipam_migrate:<datenbank>')`, damit parallele Läufe warten.
  * - Hängt bewusst nur von `mysql2` ab (läuft im Standalone-Image ohne Build-Werkzeuge).
  *
  * MariaDB-DDL ist nicht transaktional: Bricht eine Migration mittendrin ab, hilft nur das
@@ -17,6 +17,16 @@ import { fileURLToPath } from 'node:url';
 
 export const MIGRATIONS_TABLE = '__drizzle_migrations';
 export const LOCK_NAME = 'ipam_migrate';
+
+/**
+ * Lock-Name je Datenbank: `ipam_migrate:<datenbank>` (MariaDB erlaubt max. 64 Zeichen).
+ * @param {Queryable} conn
+ * @returns {Promise<string>}
+ */
+export async function migrateLockName(conn) {
+  const [[row]] = await conn.query('SELECT DATABASE() AS db');
+  return `${LOCK_NAME}:${row.db ?? ''}`.slice(0, 64);
+}
 export const SCHEMA_META_KEY = 'schema_meta';
 export const DEFAULT_MIGRATIONS_DIR = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -173,13 +183,16 @@ export async function runMigrations(conn, options = {}) {
     );
   }
 
+  // GET_LOCK gilt serverweit – der Name enthält deshalb die Datenbank, damit Migrationen
+  // verschiedener Datenbanken auf demselben Server (Tests, mehrere Instanzen) sich nicht blockieren.
+  const lockName = await migrateLockName(conn);
   const [[lock]] = await conn.query('SELECT GET_LOCK(?, ?) AS acquired', [
-    LOCK_NAME,
+    lockName,
     lockTimeoutSec,
   ]);
   if (Number(lock.acquired) !== 1) {
     throw new MigrationError(
-      `Advisory-Lock '${LOCK_NAME}' nach ${lockTimeoutSec}s nicht erhalten`,
+      `Advisory-Lock '${lockName}' nach ${lockTimeoutSec}s nicht erhalten`,
       EXIT.LOCK_TIMEOUT,
     );
   }
@@ -238,7 +251,7 @@ export async function runMigrations(conn, options = {}) {
     }
     return { ...status, newlyApplied };
   } finally {
-    await conn.query('SELECT RELEASE_LOCK(?)', [LOCK_NAME]).catch(() => {});
+    await conn.query('SELECT RELEASE_LOCK(?)', [lockName]).catch(() => {});
   }
 }
 

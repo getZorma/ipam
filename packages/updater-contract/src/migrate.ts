@@ -5,6 +5,7 @@
 import { z } from 'zod';
 
 export const MIGRATE_COMMAND = ['node', 'scripts/migrate.mjs', '--json'] as const;
+/** Präfix; der tatsächliche Lock heißt `ipam_migrate:<datenbank>`. */
 export const MIGRATE_LOCK_NAME = 'ipam_migrate';
 
 export const MIGRATE_EXIT = {

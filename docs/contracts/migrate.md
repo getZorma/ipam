@@ -20,7 +20,7 @@ node scripts/migrate.mjs [--status] [--json] [--lock-timeout <s>] [--dir <pfad>]
 ## Verhalten
 
 - **Idempotent:** Bereits eingespielte Migrationen werden übersprungen.
-- **Lock:** `GET_LOCK('ipam_migrate', <timeout>)` – parallele Läufe warten; der Lock hängt an der
+- **Lock:** `GET_LOCK('ipam_migrate:<datenbank>', <timeout>)` – parallele Läufe warten; der Lock hängt an der
   Verbindung und wird immer freigegeben.
 - **Buchführung:** Tabelle `__drizzle_migrations` (kompatibel zu `drizzle-orm/mysql2/migrator`).
 - **Schemaversion** = Anzahl eingespielter Migrationen (0 = leere Datenbank).
