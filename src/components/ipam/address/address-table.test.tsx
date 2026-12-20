@@ -23,7 +23,7 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(),
 }));
 
-const ok = <T,>(value: T) => Promise.resolve({ ok: true as const, data: { value, mock: false } });
+const ok = <T,>(value: T) => Promise.resolve({ ok: true as const, data: { value } });
 
 function callbacks(): Required<AddressCallbacks> {
   return {

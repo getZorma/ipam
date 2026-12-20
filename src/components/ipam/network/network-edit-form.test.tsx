@@ -21,7 +21,7 @@ vi.mock('next/navigation', () => ({
 const sites = [{ id: 1, code: 'FRA1', name: 'Frankfurt 1' }];
 const vlans = { 1: [{ id: 1, vid: 103, name: 'Shared' }] };
 
-const ok = <T,>(value: T): Outcome<T> => ({ ok: true, data: { value, mock: false } });
+const ok = <T,>(value: T): Outcome<T> => ({ ok: true, data: { value } });
 const fail = (code: string, extra: object = {}): ActionResult<never> => ({
   ok: false,
   error: {

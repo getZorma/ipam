@@ -6,8 +6,6 @@ import {
 } from '@/components/ipam/portal/active-customer';
 import { CustomerSwitcherSelect } from '@/components/ipam/portal/customer-switcher-select';
 import { getActor } from '@/server/authz/actor';
-import type { CustomerCustomerDto } from '@/server/contracts/customers';
-import { withMockFallback } from '@/server/mocks/fallback';
 import { customerService } from '@/server/services/customer';
 
 /**
@@ -25,11 +23,7 @@ export async function CustomerSwitcherSlot() {
     actor,
     (await cookies()).get(ACTIVE_CUSTOMER_COOKIE)?.value,
   );
-  const customers = await withMockFallback<CustomerCustomerDto[]>(
-    () => customerService.listAll(actor),
-    () =>
-      customerIdsOf(actor).map((id) => ({ id, customerNo: `K${10000 + id}`, name: `Kunde ${id}` })),
-  );
+  const customers = await customerService.listAll(actor);
   if (customers.length < 2) return null;
   return <CustomerSwitcherSelect customers={customers} activeId={activeId} />;
 }

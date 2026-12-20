@@ -107,8 +107,7 @@ export function NextFreeDialog({
       description: description.trim() || null,
       siteId: siteId ? Number(siteId) : null,
     });
-    if (result.ok && !('mock' in result.data)) setCreated(result.data);
-    else if (result.ok) onOpenChange(false);
+    if (result.ok) setCreated(result.data);
   };
 
   return (

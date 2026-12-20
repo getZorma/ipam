@@ -19,8 +19,7 @@
   },
   "recent": {
     "title": "Letzte Änderungen",
-    "empty": "Noch keine Änderungen.",
-    "unavailable": "Das Audit-Log ist noch nicht verfügbar."
+    "empty": "Noch keine Änderungen."
   },
   "usage": {
     "percent": "{percent} belegt",

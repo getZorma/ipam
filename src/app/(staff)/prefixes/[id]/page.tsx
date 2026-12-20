@@ -3,7 +3,7 @@ import { notFound, redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { IpText } from '@/components/common/ip-text';
 import { PageHeader } from '@/components/common/page-header';
-import { ErrorState, MockNotice } from '@/components/common/states';
+import { ErrorState } from '@/components/common/states';
 import { ContainerToolbar } from '@/components/ipam/prefix/container-toolbar';
 import { FreeBlocks } from '@/components/ipam/prefix/free-blocks';
 import { KindBadge, StatusBadge } from '@/components/ipam/prefix/prefix-meta';
@@ -15,7 +15,6 @@ import { requireStaffPage } from '@/server/authz/actor';
 import type { FreeBlockDto, PrefixStaffDto, UsageDto } from '@/server/contracts/prefixes';
 import type { SiteRef } from '@/server/contracts/sites';
 import { ForbiddenError } from '@/server/errors';
-import { mockSites } from '@/server/mocks/fixtures';
 import { prefixService, siteService } from '@/server/services';
 import {
   allocateAction,
@@ -27,8 +26,7 @@ import {
   restoreAction,
 } from '../actions';
 import { prefixCapabilities } from '../_lib/capabilities';
-import { forbiddenProblem, isCode, mockTracker } from '../_lib/data';
-import { mockAncestors, mockChildren, mockFreeBlocks, mockPrefixes, mockUsage } from '../_mocks';
+import { forbiddenProblem, isCode } from '../_lib/data';
 
 interface PageData {
   prefix: PrefixStaffDto;
@@ -58,43 +56,21 @@ export default async function PrefixPage({ params }: PageProps<'/prefixes/[id]'>
   const id = Number(rawId);
   if (!Number.isInteger(id) || id <= 0) notFound();
 
-  const tracker = mockTracker();
   let data: PageData | null = null;
   try {
-    const prefix = await tracker.wrap<PrefixStaffDto>(
-      () => prefixService.get(actor, id),
-      () => {
-        const found = mockPrefixes.find((p) => p.id === id);
-        if (!found) notFound();
-        return found;
-      },
-    );
+    const prefix = await prefixService.get(actor, id);
+    // Netze gehören zur Adresspflege – freie Blöcke gibt es nur für Container.
+    if (prefix.kind === 'network') redirect(`/networks/${prefix.id}`);
     const [ancestors, children, usage, free, sites] = await Promise.all([
-      tracker.wrap(
-        () => prefixService.ancestors(actor, id),
-        () => mockAncestors(id),
+      prefixService.ancestors(actor, id),
+      prefixService.children(actor, id, { withUsage: true }),
+      prefixService.usage(actor, id),
+      // Ohne `prefix.next_free` (z. B. Nur-Lesen) bleibt die Liste leer statt die Seite zu sperren.
+      prefixService.freeBlocks(actor, id).then(
+        (blocks) => ({ blocks, failed: false }),
+        () => ({ blocks: [] as FreeBlockDto[], failed: true }),
       ),
-      tracker.wrap(
-        () => prefixService.children(actor, id, { withUsage: true }),
-        () => mockChildren(id),
-      ),
-      tracker.wrap(
-        () => prefixService.usage(actor, id),
-        () => mockUsage(prefix),
-      ),
-      tracker
-        .wrap<FreeBlockDto[]>(
-          () => prefixService.freeBlocks(actor, id),
-          () => mockFreeBlocks(prefix.cidr),
-        )
-        .then(
-          (blocks) => ({ blocks, failed: false }),
-          () => ({ blocks: [] as FreeBlockDto[], failed: true }),
-        ),
-      tracker.wrap(
-        () => siteService.listAll(actor),
-        () => mockSites.map(({ id: siteId, code, name }) => ({ id: siteId, code, name })),
-      ),
+      siteService.listAll(actor),
     ]);
     data = { prefix, ancestors, children, usage, free, sites };
   } catch (error) {
@@ -110,7 +86,6 @@ export default async function PrefixPage({ params }: PageProps<'/prefixes/[id]'>
       </div>
     );
   }
-  if (data.prefix.kind === 'network') redirect(`/networks/${data.prefix.id}`);
   const { prefix, ancestors, children, usage, free, sites } = data;
 
   const capabilities = prefixCapabilities(actor);
@@ -158,7 +133,6 @@ export default async function PrefixPage({ params }: PageProps<'/prefixes/[id]'>
           />
         }
       />
-      {tracker.used ? <MockNotice /> : null}
 
       <section
         aria-label={t('detail.overview')}

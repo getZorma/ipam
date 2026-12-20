@@ -15,8 +15,8 @@ import type { ActionResult } from '@/server/contracts/problem';
 export type AnyAddressDto = AddressStaffDto | AddressCustomerDto;
 export type AnyAddressView = AddressView<AnyAddressDto>;
 
-/** Ergebnis einer Server Action der UI; `mock` = Antwort stammt aus den UI-Mocks (Welle 1+2). */
-export type Outcome<T> = ActionResult<{ value: T; mock: boolean }>;
+/** Ergebnis einer Server Action der UI (Wert verpackt, damit auch `null` ein Erfolg sein kann). */
+export type Outcome<T> = ActionResult<{ value: T }>;
 
 export const isStaffAddress = (address: AnyAddressDto): address is AddressStaffDto =>
   'staffLocked' in address;

@@ -1,5 +1,5 @@
 import { getTranslations } from 'next-intl/server';
-import { ErrorState, MockNotice } from '@/components/common/states';
+import { ErrorState } from '@/components/common/states';
 import { PageHeader } from '@/components/common/page-header';
 import { PrefixFilter } from '@/components/ipam/prefix/prefix-filter';
 import { PrefixTree } from '@/components/ipam/prefix/prefix-tree';
@@ -9,9 +9,8 @@ import type { SiteRef } from '@/server/contracts/sites';
 import { requireStaffPage } from '@/server/authz/actor';
 import { ForbiddenError } from '@/server/errors';
 import { siteService } from '@/server/services';
-import { mockSites } from '@/server/mocks/fixtures';
 import { createContainerAction, loadChildrenAction } from './actions';
-import { forbiddenProblem, loadChildren, mockTracker } from './_lib/data';
+import { forbiddenProblem, loadChildren } from './_lib/data';
 import { prefixCapabilities } from './_lib/capabilities';
 
 export async function generateMetadata() {
@@ -36,15 +35,11 @@ export default async function PrefixesPage({ searchParams }: PageProps<'/prefixe
   const siteParam = Number(first(query.site));
   const siteId = Number.isInteger(siteParam) && siteParam > 0 ? siteParam : undefined;
 
-  const tracker = mockTracker();
   let data: { roots: PrefixStaffDto[]; sites: SiteRef[] } | null = null;
   try {
     const [roots, sites] = await Promise.all([
-      loadChildren(actor, null, { family, siteId }, tracker.mark),
-      tracker.wrap(
-        () => siteService.listAll(actor),
-        () => mockSites.map(({ id, code, name }) => ({ id, code, name })),
-      ),
+      loadChildren(actor, null, { family, siteId }),
+      siteService.listAll(actor),
     ]);
     data = { roots, sites };
   } catch (error) {
@@ -72,7 +67,6 @@ export default async function PrefixesPage({ searchParams }: PageProps<'/prefixe
   return (
     <div className="flex flex-col gap-4">
       <PageHeader title={t('title')} description={t('description')} actions={toolbar} />
-      {tracker.used ? <MockNotice /> : null}
       <PrefixFilter sites={sites} />
       <PrefixTree
         key={`${family ?? ''}-${siteId ?? ''}`}

@@ -14,8 +14,6 @@ import {
 } from '@/server/contracts';
 import { NotFoundError } from '@/server/errors';
 import { authedAction } from '@/server/http';
-import { mockPrefixes } from '@/server/mocks/fixtures';
-import { withMockFallback } from '@/server/mocks/fallback';
 import { assignmentService } from '@/server/services/assignment';
 import { prefixService } from '@/server/services/prefix';
 
@@ -61,13 +59,7 @@ export const assignNetworkByCidrAction = authedAction(
     }),
   },
   async ({ actor }, { customerId, cidr, note }) => {
-    const found = await withMockFallback(
-      () => prefixService.list(actor, { q: cidr, kind: 'network', limit: 20 }),
-      () => ({
-        items: mockPrefixes.filter((p) => p.cidr === cidr && p.kind === 'network'),
-        nextCursor: null,
-      }),
-    );
+    const found = await prefixService.list(actor, { q: cidr, kind: 'network', limit: 20 });
     const network = found.items.find((item) => item.cidr === cidr);
     if (!network) throw new NotFoundError('prefix');
     return assignmentService.assignPrefix(actor, network.id, { customerId, note });

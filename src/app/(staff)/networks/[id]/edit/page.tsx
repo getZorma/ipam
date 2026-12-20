@@ -4,9 +4,7 @@ import { PageHeader } from '@/components/common/page-header';
 import { NetworkEditForm, valuesFromNetwork } from '@/components/ipam/network';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { requireStaffPage } from '@/server/authz/actor';
-import type { SiteRef, VlanRef } from '@/server/contracts/sites';
-import { mockNetwork, mockSites } from '@/server/mocks/fixtures';
-import { withMockFallback } from '@/server/mocks/fallback';
+import type { SiteRef } from '@/server/contracts/sites';
 import { networkService } from '@/server/services/network';
 import { siteService } from '@/server/services/site';
 import { vlanService } from '@/server/services/vlan';
@@ -24,12 +22,7 @@ export default async function Page(props: PageProps<'/networks/[id]/edit'>) {
   const actor = await requireStaffPage();
   const id = await parseIdParam(props.params);
 
-  const network = await orNotFound(() =>
-    withMockFallback(
-      () => networkService.get(actor, id),
-      () => mockNetwork,
-    ),
-  );
+  const network = await orNotFound(() => networkService.get(actor, id));
   const { prefix, capabilities } = network;
 
   if (!capabilities.canEditNetwork) {
@@ -49,21 +42,9 @@ export default async function Page(props: PageProps<'/networks/[id]/edit'>) {
     );
   }
 
-  const sites: readonly SiteRef[] = await withMockFallback(
-    () => siteService.listAll(actor),
-    () => mockSites.map(({ id, code, name }) => ({ id, code, name })),
-  );
+  const sites: readonly SiteRef[] = await siteService.listAll(actor);
   const vlanEntries = await Promise.all(
-    sites.map(
-      async (site) =>
-        [
-          site.id,
-          await withMockFallback<VlanRef[]>(
-            () => vlanService.listForSite(actor, site.id),
-            () => (network.vlan ? [network.vlan] : []),
-          ),
-        ] as const,
-    ),
+    sites.map(async (site) => [site.id, await vlanService.listForSite(actor, site.id)] as const),
   );
 
   return (

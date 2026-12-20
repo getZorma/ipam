@@ -7,7 +7,7 @@ import { and, eq, isNull } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import { passwordService } from '@/server/auth/password-service';
 import { grantsFromRows } from '@/server/authz/actor';
-import type { Actor } from '@/server/authz/types';
+import type { Actor, CustomerActor, StaffActor } from '@/server/authz/types';
 import { networkCustomerDtoSchema } from '@/server/contracts/networks';
 import { getDb } from '@/server/db/client';
 import { auditLog, ipAddresses, prefixes, users } from '@/server/db/schema';
@@ -43,6 +43,18 @@ async function actorFor(email: string): Promise<Actor> {
   return user.type === 'customer'
     ? { ...base, type: 'customer', customerId: user.customerId! }
     : { ...base, type: 'staff', customerId: null };
+}
+
+async function staffFor(email: string): Promise<StaffActor> {
+  const actor = await actorFor(email);
+  if (actor.type !== 'staff') throw new Error(`${email} ist kein Betreiber-Konto`);
+  return actor;
+}
+
+async function customerFor(email: string): Promise<CustomerActor> {
+  const actor = await actorFor(email);
+  if (actor.type !== 'customer') throw new Error(`${email} ist kein Kundenkonto`);
+  return actor;
 }
 
 const counts = async () => ({
@@ -87,7 +99,7 @@ describe('Demodaten', () => {
   });
 
   it('hat Standorte, IPv4/IPv6-Netze mit mehreren Gateways, DHCP-Bereiche und VPN-Tunnel', async () => {
-    const admin = await actorFor('superadmin@demo.example.test');
+    const admin = await staffFor('superadmin@demo.example.test');
     expect((await siteService.listAll(admin)).map((s) => s.code).sort()).toEqual([
       'BER1',
       'FRA1',
@@ -118,12 +130,12 @@ describe('Demodaten', () => {
   });
 
   it('trennt die Kunden: eigenes Netz, Einzel-IPs im geteilten Netz, nichts vom anderen', async () => {
-    const admin = await actorFor('superadmin@demo.example.test');
+    const admin = await staffFor('superadmin@demo.example.test');
     const byCidr = new Map(
       (await prefixService.list(admin, { limit: 500 })).items.map((p) => [p.cidr, p]),
     );
-    const nordwind = await actorFor('user@nordwind.example.test');
-    const alpenblick = await actorFor('admin@alpenblick.example.test');
+    const nordwind = await customerFor('user@nordwind.example.test');
+    const alpenblick = await customerFor('admin@alpenblick.example.test');
 
     const visible = (await prefixService.list(nordwind, { limit: 500 })).items.map((p) => p.cidr);
     expect(visible).toEqual(

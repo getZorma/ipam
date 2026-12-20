@@ -6,11 +6,6 @@ import { Badge } from '@/components/ui/badge';
 import { requireStaffPage } from '@/server/authz/actor';
 import { can } from '@/server/authz/can';
 import { entraService } from '@/server/auth/entra-service';
-import type { CustomerCustomerDto } from '@/server/contracts/customers';
-import type { SiteRef } from '@/server/contracts/sites';
-import { NotImplementedError } from '@/server/errors';
-import { mockCustomers, mockSites } from '@/server/mocks/fixtures';
-import { withMockFallback } from '@/server/mocks/fallback';
 import { customerService, siteService } from '@/server/services';
 import { MappingTable } from './_components/mapping-table';
 import { ProviderForm } from './_components/provider-form';
@@ -29,33 +24,6 @@ function daysUntil(date: Date, now = new Date()): number {
   return (date.getTime() - now.getTime()) / 86_400_000;
 }
 
-/** Auswahllisten für Scopes; ohne Stammdaten-Service (noch nicht gemergt) bleibt die ID-Eingabe. */
-async function scopeOptions(actor: Awaited<ReturnType<typeof requireStaffPage>>) {
-  const safe = async <T,>(fn: () => Promise<T[]>): Promise<T[] | null> => {
-    try {
-      return await fn();
-    } catch (error) {
-      if (error instanceof NotImplementedError) return null;
-      throw error;
-    }
-  };
-  const [sites, customers] = await Promise.all([
-    safe<SiteRef>(() =>
-      withMockFallback(
-        () => siteService.listAll(actor),
-        () => mockSites.map((s) => ({ id: s.id, code: s.code, name: s.name })),
-      ),
-    ),
-    safe<CustomerCustomerDto>(() =>
-      withMockFallback(
-        () => customerService.listAll(actor),
-        () => mockCustomers.map((c) => ({ id: c.id, customerNo: c.customerNo, name: c.name })),
-      ),
-    ),
-  ]);
-  return { sites, customers };
-}
-
 export default async function AdminAuthPage() {
   const actor = await requireStaffPage();
   const t = await getTranslations('adminAuth');
@@ -67,10 +35,11 @@ export default async function AdminAuthPage() {
     );
   }
 
-  const [provider, mappings, options] = await Promise.all([
+  const [provider, mappings, sites, customers] = await Promise.all([
     entraService.getProvider(actor),
     entraService.listMappings(actor),
-    scopeOptions(actor),
+    siteService.listAll(actor),
+    customerService.listAll(actor),
   ]);
   const format = await getFormatter();
   const expiresAt = provider.secretExpiresAt ? new Date(provider.secretExpiresAt) : null;
@@ -108,7 +77,7 @@ export default async function AdminAuthPage() {
 
       <ProviderForm provider={provider} />
 
-      <MappingTable mappings={mappings} sites={options.sites} customers={options.customers} />
+      <MappingTable mappings={mappings} sites={sites} customers={customers} />
 
       <Alert>
         <ShieldCheck />

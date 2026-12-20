@@ -126,7 +126,7 @@ describe('Portal – geteilte Komponenten mit Kunden-DTOs', () => {
     };
     const update = vi.fn(async () => ({
       ok: true as const,
-      data: { value: address, mock: false },
+      data: { value: address },
     }));
     renderWithIntl(
       <AddressTable
