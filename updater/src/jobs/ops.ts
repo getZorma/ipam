@@ -5,6 +5,7 @@
  */
 import {
   IMAGE_SERVICES,
+  isTerminalEvent,
   JOB_SERVICE_PREFIX,
   MIGRATE_COMMAND,
   MIGRATE_EXIT,
@@ -12,7 +13,6 @@ import {
   releaseManifestSchema,
   type BackupMeta,
   type ImageService,
-  type InstalledRelease,
   type MigrateOutput,
   type ReleaseManifest,
 } from '@zorma-ipam/updater-contract';
@@ -36,7 +36,6 @@ import { journalPath, listStoredVersions, loadStoredRelease, readCurrent, readPr
 import { compareLooseVersion } from '../trust/verify';
 import { redact } from '../redact';
 import { CodedError, type JobContext } from './context';
-import { isTerminalEvent } from '@zorma-ipam/updater-contract';
 
 export type Images = ReleaseManifest['images'];
 
@@ -388,8 +387,4 @@ export async function cleanup(ctx: JobContext): Promise<void> {
     const { events } = await readJournalEvents(journalPath(deps.paths, id));
     if (events.some(isTerminalEvent)) await deps.docker.removeService(name).catch(() => {});
   }
-}
-
-export function releaseFromStored(manifest: ReleaseManifest, base: InstalledRelease | null): Images {
-  return base?.images ?? manifest.images;
 }
