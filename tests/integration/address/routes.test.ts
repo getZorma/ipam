@@ -99,6 +99,37 @@ describe('Route Handler Adressen', () => {
     expect(await addressRow(row.id)).toBeNull();
   });
 
+  it('POST legt an: 201 mit Location auf die neue Adresse (Betrieb und Kunde)', async () => {
+    const net = await freshNetwork(f, { customerId: f.customerA.id });
+    const created = await networkAddressesRoute.POST(
+      request('POST', `/api/v1/networks/${net.network.id}/addresses`, {
+        address: net.ip(20),
+        hostname: 'neu.example.test',
+      }),
+      ctx(net.network.id),
+    );
+    expect(created.status).toBe(201);
+    const body = (await created.json()) as { id: number; address: string; status: string };
+    expect(body).toMatchObject({ address: net.ip(20), status: 'assigned' });
+    expect(created.headers.get('location')).toBe(`/api/v1/addresses/${body.id}`);
+    // Die Location führt zur angelegten Adresse.
+    const fetched = await addressRoute.GET(
+      request('GET', created.headers.get('location')!),
+      ctx(body.id),
+    );
+    expect(fetched.status).toBe(200);
+
+    currentActor = asApiToken(customerActor('customer_admin', f.customerA.id));
+    const byCustomer = await networkAddressesRoute.POST(
+      request('POST', `/api/v1/networks/${net.network.id}/addresses`, { address: net.ip(21) }),
+      ctx(net.network.id),
+    );
+    expect(byCustomer.status).toBe(201);
+    const customerBody = (await byCustomer.json()) as { id: number };
+    expect(byCustomer.headers.get('location')).toBe(`/api/v1/addresses/${customerBody.id}`);
+    expect(customerBody).not.toHaveProperty('internalNote');
+  });
+
   it('unbekannte Felder und status=gateway ⇒ 400; Gateway-Zeile ⇒ 409', async () => {
     const unknown = await addressRoute.PATCH(
       request('PATCH', `/api/v1/addresses/${f.addressA.id}`, { version: 1, prefixId: 5 }),

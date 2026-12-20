@@ -85,7 +85,7 @@ export function ErrorState({
   );
 }
 
-/** Ladezustand mit Skeleton-Zeilen (für `loading.tsx` und Nachladen). */
+/** Ladezustand mit Skeleton-Zeilen (Nachladen in Client-Komponenten). */
 export function LoadingState({
   rows = 5,
   label,

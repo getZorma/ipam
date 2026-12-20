@@ -244,7 +244,7 @@ export const ROUTE_RESPONSES: Record<string, ResponseSpec> = {
     '`view=list` (Standard): Seite belegter Adressen. `view=table`: Zeilen inklusive freier ' +
       'Abschnitte und DHCP-Bereiche.',
   ),
-  'POST /v1/networks/[id]/addresses': ok(address),
+  'POST /v1/networks/[id]/addresses': created(address),
   'GET /v1/networks/[id]/addresses/next-free': ok(object({ addresses: list(z.string()) })),
   'POST /v1/networks/[id]/addresses/allocate': ok(
     object({ items: list(addressStaffDtoSchema, addressCustomerDtoSchema) }),
