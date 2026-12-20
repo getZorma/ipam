@@ -9,9 +9,12 @@
     "ipamctl": "./dist/ipamctl.mjs"
   },
   "scripts": {
-    "build": "esbuild src/cli.ts --bundle --platform=node --target=node24 --format=esm --outfile=dist/ipamctl.mjs --banner:js='#!/usr/bin/env node'",
+    "build": "node build.mjs",
     "typecheck": "tsc --noEmit",
-    "dev": "tsx src/cli.ts"
+    "dev": "tsx src/bin.ts",
+    "test": "cd .. && vitest run --project unit updater/src",
+    "test:integration": "vitest run --config vitest.integration.config.ts",
+    "test:e2e": "bash e2e/dind.sh"
   },
   "dependencies": {
     "@zorma-ipam/updater-contract": "workspace:*",
