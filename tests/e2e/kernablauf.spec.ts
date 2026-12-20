@@ -243,8 +243,11 @@ test.describe('Netzadmin', () => {
     const create = page.getByRole('dialog', { name: 'Adresse anlegen' });
     await create.getByLabel('IP-Adresse').fill('10.30.0.1');
     await create.getByRole('button', { name: 'Anlegen' }).click();
-    // Die Ablehnung erscheint als Meldung (Toast); der Dialog bleibt offen, nichts wurde angelegt.
-    await expect(page.locator('[data-sonner-toast]').first()).toBeVisible();
+    // Die Ablehnung steht im Dialog am Adressfeld; der Dialog bleibt offen, nichts wurde angelegt.
+    await expect(create.getByRole('alert')).toContainText(
+      'Gateway-Adressen lassen sich nur über „Netz bearbeiten“ ändern',
+    );
+    await expect(create.getByLabel('IP-Adresse')).toHaveAttribute('aria-invalid', 'true');
     await expect(create).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(gatewayRow(page, '10.30.0.1')).toHaveCount(1);
@@ -351,10 +354,11 @@ for (const [label, getPage] of [
       await expect(page.getByRole('main')).not.toContainText(CONTAINER);
       await expect(table.getByRole('row')).toHaveCount(3);
 
-      // Fremde Netze sind auch per URL und API nicht erreichbar.
-      // (Die Seite streamt – der Status ist deshalb 200, der Inhalt die „Nicht gefunden“-Seite.)
-      for (const id of [world().networks.beta, world().networks.internal]) {
+      // Fremde Netze sind auch per URL und API nicht erreichbar: HTTP 404 mit der
+      // „Nicht gefunden“-Seite – nicht von einer unbekannten ID zu unterscheiden.
+      for (const id of [world().networks.beta, world().networks.internal, 999_999]) {
         const foreign = await page.goto(`/portal/networks/${id}`);
+        expect(foreign!.status(), `/portal/networks/${id}`).toBe(404);
         await expect(page.getByRole('heading', { name: NOT_FOUND_HEADING })).toBeVisible();
         await expect(page.locator('body')).not.toContainText('10.20.2.');
         await expect(page.locator('body')).not.toContainText('10.20.3.');
