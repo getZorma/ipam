@@ -55,7 +55,7 @@ Dienst, sondern als einmaliger Swarm-Job von `ipamctl` im Netz `ipam_db_net`.
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_FROM`, `SMTP_SECURITY`                         | –       | leer, `587`, leer, leer, `starttls`   | Mail; `SMTP_SECURITY = none \| starttls \| tls`       |
 | `UPDATE_CHANNEL`, `UPDATE_CHECK_ENABLED`, `UPDATE_MANIFEST_BASE_URL`                        | –       | `stable`, `true`, Projekt-URL         | Updater                                               |
 | `BACKUP_CRON`, `BACKUP_RETENTION_DAILY`, `BACKUP_RETENTION_WEEKLY`, `BACKUP_AGE_RECIPIENTS` | –       | `0 2 * * *`, `14`, `8`, leer          | Backups                                               |
-| `AUDIT_RETENTION_DAYS`                                                                      | –       | `365`                                 | Aufbewahrung; `0` = unbegrenzt                        |
+| `AUDIT_RETENTION_DAYS`                                                                      | –       | `0`                                   | Aufbewahrung; `0` = unbegrenzt                        |
 | `DB_MIGRATE_USER`                                                                           | –       | `ipam_migrate`                        | Benutzer des Backup-Dienstes                          |
 
 ## Secrets
@@ -94,40 +94,43 @@ Alle Modi außer `off` setzen HSTS und leiten HTTP auf HTTPS um. `/api/health/*`
 - Konfiguration `deploy/mariadb/ipam.cnf` (utf8mb4, UTC, strikter `sql_mode`, `skip-name-resolve`, kein Binlog).
 - **Beim ersten Start** legt `deploy/mariadb/init/10-ipam-users.sh` die Datenbank und die Benutzer an:
   `ipam_migrate` mit allen Rechten auf `ipam.*` (`WITH GRANT OPTION`), `ipam_app` zunächst **ohne** Rechte.
-- **Tabellenrechte von `ipam_app`** setzt `deploy/mariadb/sync-grants.sh` (im Updater-Image: `/bundle/mariadb/sync-grants.sh`, ausgeführt vom Stack-Job `dbgrants`):
+- **Tabellenrechte von `ipam_app`** setzt `deploy/mariadb/sync-grants.sh` (im Updater-Image: `/bundle/mariadb/sync-grants.sh`, ausgeführt vom Stack-Dienst `dbgrants`):
   `SELECT, INSERT, UPDATE, DELETE` je Tabelle, auf `audit_log` nur `SELECT, INSERT`, auf
   `__drizzle_migrations` nur `SELECT`. MariaDB kennt keine Teil-Rücknahme eines Datenbankrechts,
-  deshalb gibt es je Tabelle ein Recht – das Skript muss **nach jeder Migration** laufen, ist idempotent und räumt zu weit gefasste Rechte wieder ab.
+  deshalb gibt es je Tabelle ein Recht – das Skript muss nach jeder Migration laufen (Dienst `dbgrants`), ist idempotent und räumt zu weit gefasste Rechte wieder ab.
   Umgebung: `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_APP_USER`, `DB_ADMIN_USER` (Standard `root`; im Stack-Job `ipam_migrate`), `DB_ADMIN_PASSWORD_FILE`.
 - Der Audit-Löschlauf (`ipamctl audit-purge`) nutzt `ipam_migrate` (`DELETE` + `@ipam_audit_purge = 1`).
 
-## Schnittstelle zu `ipamctl` (AP-B6)
+## Stack-Vertrag mit `ipamctl` (AP-B6)
 
-Damit Installation, Update und Rollback mit diesem Stack funktionieren, muss `ipamctl`:
+Maßgeblich ist [updater/README.md](../../updater/README.md) „Vertrag mit dem Stack“; `stack.yml` hält ihn ein:
 
-1. **Variablen** wie oben setzen (insbesondere `IPAM_VERSION` und die vier `IPAM_IMAGE_*` aus dem Manifest) und
-   `docker stack deploy -c /bundle/stack.yml ipam` aus dem **Bundle-Verzeichnis** ausführen: `stack.yml`
-   verweist relativ auf `./caddy/Caddyfile`, `./mariadb/ipam.cnf` und `./mariadb/init/10-ipam-users.sh`.
-2. **Das ganze Bundle** (nicht nur `stack.yml`) nach `state/releases/<version>/bundle/` kopieren, sonst fehlen
-   beim `redeploy_previous` die Config-Dateien.
-3. **Tabellenrechte:** Der Stack enthält den einmaligen Job `dbgrants` (`deploy.mode: replicated-job`, Updater-Image,
-   Benutzer `ipam_migrate`), der `sync-grants.sh` bei jedem Deploy mit geändertem Updater-Image ausführt – also bei jedem
-   Release. `ipamctl` muss die Migration deshalb **vor** dem `stack deploy` ausführen (Schritt `migrate` vor `deploy`);
-   dann stehen die neuen Tabellen beim Start der neuen App schon unter den richtigen Rechten. Zusätzlich darf `ipamctl`
-   `sh /bundle/mariadb/sync-grants.sh` direkt nach der Migration aufrufen (Job im Netz `ipam_db_net`, Variablen wie im
-   `dbgrants`-Dienst) – das schließt das kurze Fenster beim Rolling Update.
-4. Beim **`install`** zuerst nur `mariadb` starten (`start_db`): `docker stack deploy` legt alle Dienste an;
-   die App meldet sich erst nach Migration + Rechten gesund (`/api/health/ready`). Der Rolling-Update-Monitor
-   (`monitor: 30s`, `failure_action: rollback`) gilt erst für Updates, nicht für die Erstinstallation.
-5. Jobs mit `docker service create --mode replicated-job … --network ipam_db_net` und **`--detach`** starten
-   (ohne `-d` wartet die CLI bei einem fehlgeschlagenen Job endlos). Secrets mit `uid=10001` einhängen, wenn der Job
-   das App-Image nutzt (non-root).
-6. Secret-Namen: `ipam_<name>_<IPAM_SECRETS_VERSION>`; Ziel im Job `/run/secrets/<name>`.
-7. Der Eintrittspunkt des Images ist `node /opt/ipamctl/ipamctl.mjs` (kein Symlink – der Direktaufruf-Test in
-   `cli.ts` vergleicht `argv[1]` mit `import.meta.url`).
+- **Variablen:** `ipamctl` ruft `docker stack deploy --prune --with-registry-auth` mit dem Inhalt von
+  `config/ipam.env` plus `IPAM_IMAGE_APP|UPDATER|PROXY|MARIADB`, `IPAM_VERSION`, `IPAM_HOME` und `APP_REPLICAS`
+  (`${APP_REPLICAS:-1}`; `0` während `start_db` der Installation). Alles andere muss aus `ipam.env` kommen
+  oder einen Standard haben – `setup.sh` schreibt deshalb u. a. `IPAM_DOMAIN`, `BASE_URL`, `TLS_MODE`,
+  `IPAM_SECRETS_VERSION` und `IPAM_SECRET_DB_MIGRATE` dorthin (keine Dateipfade zu Secrets).
+- **Binds** `state/` (rw), `backups/` (im Dienst `updater` ro) und `config/` (ro) liegen im Container unter
+  demselben Pfad wie auf dem Host; der Dienst `backup` bindet `backups/` (rw) und `config/` (ro), bekommt
+  `IPAM_VERSION` und das Migrationspasswort, hat **keinen** Socket und führt nach jedem geplanten Backup den
+  Audit-Löschlauf aus (`AUDIT_RETENTION_DAYS`, Standard `0` = nie).
+- **Docker-Configs** (Caddyfile, `ipam.cnf`, Init-Skript) liest die CLI aus `${IPAM_BUNDLE_DIR:-/bundle}` – im
+  Job-Container ist das `/bundle` des Updater-Images der Zielversion. `ipamctl` legt je Release nur `stack.yml`
+  unter `state/releases/<version>/` ab; `setup.sh config` entpackt das Bundle des installierten Releases nach
+  `state/releases/<version>/bundle/` und setzt `IPAM_BUNDLE_DIR` entsprechend.
+- **Swarm-Secrets:** `ipam_<name>_<IPAM_SECRETS_VERSION>` (Standard `v1`); das Migrationspasswort für Jobs
+  steht in `IPAM_SECRET_DB_MIGRATE` (`ipam_db_migrate_password_v1`) → `/run/secrets/db_migrate_password`.
+- **Tabellenrechte:** Der Dienst `dbgrants` (Updater-Image, Benutzer `ipam_migrate`) führt `sync-grants.sh` im
+  Dauerbetrieb aus (`SYNC_INTERVAL=5`): Neue Tabellen nach einer Migration erhalten binnen Sekunden ihre Rechte,
+  unabhängig von der Reihenfolge der Deploy-Schritte; `audit_log` bleibt `SELECT, INSERT`.
+- **App-Image:** kein `ENTRYPOINT`, das Argumente verschluckt; der Migrations-Job startet
+  `node scripts/migrate.mjs --json`.
+- **Updater-Image:** Einstieg `tini -- ipamctl`, Standardbefehl `serve`; das Image trägt den öffentlichen
+  Schlüsselsatz aus `updater/keys/trusted-keys.json` (Test-Builds: Build-Arg `IPAM_TRUSTED_KEYS_JSON`). Genau
+  ein Dockerfile: `deploy/docker/updater.Dockerfile` (Build-Arg `APP_VERSION`).
 
-Health-Verifikation: `GET http://app:3000/api/health/ready` im Netz `updater_net`/`edge_net` bzw. im Job-Netz
-`ipam_edge_net` – nie über den Proxy (der blockt `/api/health/*`).
+Health-Verifikation: `ipamctl` ruft `http://ipam_app:3000/api/health/ready` aus einem Job im Stack-Netz auf – nie
+über den Proxy (der blockt `/api/health/*`).
 
 ## Health-Endpunkte
 

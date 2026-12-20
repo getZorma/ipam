@@ -191,7 +191,20 @@ entfernt die alten.
 ```bash
 shellcheck -x setup.sh              # Lint
 pnpm exec bats tests/setup-sh       # Tests (docker/curl als Attrappen, kein Root nötig)
+deploy/validate.sh                  # stack config, Caddyfile je TLS-Modus, shellcheck
+bash deploy/e2e/dind.sh             # echter Durchlauf in docker:dind (siehe unten)
 ```
+
+`deploy/e2e/dind.sh` baut App- und Updater-Image (Testschlüssel per `IPAM_TRUSTED_KEYS_JSON`), startet
+`docker:dind` (`ipam-b5-dind`) mit lokaler Registry unter `ghcr.io`, signiert zwei Releases und ruft dann
+`setup.sh install` → Login-Seite → `status` → `update` → `rollback` → `backup` → `restore` → `reset-admin` →
+`config` → `uninstall` auf. Auf dem Host wird nichts deployt; Container und `ipam-b5-e2e/*`-Images werden am
+Ende entfernt (`KEEP=1` behält den dind-Container).
+
+Die Release-Pipeline trägt die öffentlichen Schlüssel aus `updater/keys/trusted-keys.json` mit
+`deploy/embed-keys.sh` in `setup.sh` ein (Block `EMBEDDED_KEYS`); `IPAM_TRUSTED_KEYS_FILE` akzeptiert auch
+diese JSON-Datei. Der Proxy-Port lässt sich über `IPAM_HTTP_PORT`/`IPAM_HTTPS_PORT` in `config/ipam.env`
+verschieben (nur für Tests und Sonderfälle).
 
 Die bats-Tests prüfen Ablauf, Idempotenz, Signaturprüfung (mit einem frisch erzeugten Schlüssel),
 Entra-/SMTP-Pfade, `--dry-run`, Exit-Codes und alle Befehle.
