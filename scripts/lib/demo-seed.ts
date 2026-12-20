@@ -41,8 +41,12 @@ import {
 
 // --- Konten -----------------------------------------------------------------------------
 
-/** Gemeinsames Passwort aller Demo-Konten (überschreibbar mit `DEMO_PASSWORD`). */
-export const DEMO_PASSWORD_DEFAULT = 'Zorma-Demo-2026!';
+/**
+ * Gemeinsames Passwort aller Demo-Konten (überschreibbar mit `DEMO_PASSWORD`). Erfüllt die
+ * Passwortregeln für jedes Demo-Konto (Länge, Sperrliste, kein Bestandteil von Name oder
+ * E-Mail-Adresse) – der Integrationstest prüft das.
+ */
+export const DEMO_PASSWORD_DEFAULT = 'Zorma-IPAM-2026!';
 
 interface DemoUser {
   email: string;

@@ -28,7 +28,7 @@ Quelle: [`scripts/lib/demo-seed.ts`](../scripts/lib/demo-seed.ts) · Test:
 
 Alle Konten sind lokale Konten ohne 2FA und verwenden dasselbe Passwort:
 
-**`Zorma-Demo-2026!`** (überschreibbar beim Anlegen mit `DEMO_PASSWORD=… pnpm db:seed:demo`)
+**`Zorma-IPAM-2026!`** (überschreibbar beim Anlegen mit `DEMO_PASSWORD=… pnpm db:seed:demo`)
 
 | E-Mail                           | Name            | Rolle          | Scope                     | Oberfläche |
 | -------------------------------- | --------------- | -------------- | ------------------------- | ---------- |

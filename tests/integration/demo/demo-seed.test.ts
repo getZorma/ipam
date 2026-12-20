@@ -92,6 +92,14 @@ describe('Demodaten', () => {
       expect(user!.status).toBe('active');
       expect(user!.mustChangePassword).toBe(false);
       expect(await passwordService.verify(user!.passwordHash, DEMO_PASSWORD_DEFAULT)).toBe(true);
+      // Das dokumentierte Passwort erfüllt die Passwortregeln des Kontos.
+      expect(
+        await passwordService.checkPolicy(DEMO_PASSWORD_DEFAULT, {
+          email: user!.email,
+          displayName: user!.displayName,
+        }),
+        demo.email,
+      ).toEqual([]);
       const actor = await actorFor(demo.email);
       expect(actor.grants.map((g) => g.role)).toEqual([demo.role]);
       expect(actor.type).toBe(demo.customer ? 'customer' : 'staff');
