@@ -1,1 +1,41 @@
-{}
+{
+  "title": "Search",
+  "description": "IP address, CIDR, VLAN ID, customer number, MAC address or text (hostname, network name, customer, site).",
+  "placeholder": "IP, CIDR, hostname, MAC, customer …",
+  "label": "Search term",
+  "submit": "Search",
+  "shortcut": "Press / to search",
+  "showAll": "Show all results",
+  "noHits": "No results for “{q}”.",
+  "hint": "Enter a search term.",
+  "truncated": "There are more results – narrow your search.",
+  "classification": {
+    "label": "Recognized as",
+    "address": "IP address",
+    "prefix": "CIDR",
+    "number": "Number (VLAN ID, customer number)",
+    "mac": "MAC address",
+    "text": "Text"
+  },
+  "type": {
+    "address": "Address",
+    "network": "Network",
+    "container": "Container",
+    "customer": "Customer",
+    "site": "Site",
+    "vlan": "VLAN",
+    "user": "User"
+  },
+  "matched": {
+    "address": "Address",
+    "cidr": "CIDR",
+    "hostname": "Hostname",
+    "mac": "MAC",
+    "name": "Name",
+    "description": "Description",
+    "vid": "VLAN ID",
+    "customerNo": "Customer number"
+  },
+  "loading": "Searching …",
+  "hits": "{count, plural, =0 {no results} one {# result} other {# results}}"
+}
