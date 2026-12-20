@@ -1,5 +1,9 @@
-// Platzhalter aus AP-00 – Besitzer: AP-04 (siehe src/server/contracts/api-routes.ts).
-import { notImplementedRoute } from '@/server/http/stub';
+import { idParamsSchema } from '@/server/contracts';
+import { withApi } from '@/server/http';
+import { vlanService } from '@/server/services/vlan';
 
 /** VLAN wiederherstellen */
-export const POST = notImplementedRoute('AP-04', 'vlan.write');
+export const POST = withApi(
+  { permission: 'vlan.write', audience: 'staff', params: idParamsSchema },
+  ({ actor, params }) => vlanService.restore(actor, params.id),
+);

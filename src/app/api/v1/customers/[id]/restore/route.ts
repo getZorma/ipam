@@ -1,5 +1,9 @@
-// Platzhalter aus AP-00 – Besitzer: AP-04 (siehe src/server/contracts/api-routes.ts).
-import { notImplementedRoute } from '@/server/http/stub';
+import { idParamsSchema } from '@/server/contracts';
+import { withApi } from '@/server/http';
+import { customerService } from '@/server/services/customer';
 
 /** Kunde wiederherstellen */
-export const POST = notImplementedRoute('AP-04', 'customer.delete');
+export const POST = withApi(
+  { permission: 'customer.delete', audience: 'staff', params: idParamsSchema },
+  ({ actor, params }) => customerService.restore(actor, params.id),
+);
