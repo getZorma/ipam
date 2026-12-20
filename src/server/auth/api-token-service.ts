@@ -36,7 +36,7 @@ import {
 } from '../repo/auth/api-token-repo';
 import { findAuthUserById, isLoginAllowed } from '../repo/auth/identity-repo';
 import { readDb } from '../repo/base';
-import { requireRecentAuth } from './context';
+import { requireRecentAuth } from './recent-auth';
 
 const REAUTH_MINUTES = 5;
 const TOKEN_PATTERN = /^ipam_pat_([0-9a-f]{16})_([A-Za-z0-9_-]{43})$/;
