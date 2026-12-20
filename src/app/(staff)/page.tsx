@@ -3,6 +3,12 @@ import { getFormatter, getLocale, getTranslations } from 'next-intl/server';
 import { IpText } from '@/components/common/ip-text';
 import { PageHeader } from '@/components/common/page-header';
 import { EmptyState } from '@/components/common/states';
+import {
+  EntryAction,
+  EntryActor,
+  EntryEntity,
+  EntryTime,
+} from '@/components/ipam/history/entry-parts';
 import { StatTile, UsageBar } from '@/components/ipam/usage';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { formatCount } from '@/lib/client/format';
@@ -130,17 +136,14 @@ export default async function DashboardPage() {
             ) : (
               <ul className="flex flex-col divide-y text-sm" data-testid="dashboard-recent">
                 {recent.map((entry) => (
-                  <li key={entry.id} className="flex flex-wrap items-baseline gap-x-2 py-1.5">
-                    <span className="text-xs text-muted-foreground tabular-nums">
-                      {format.dateTime(new Date(entry.ts), {
-                        dateStyle: 'short',
-                        timeStyle: 'short',
-                      })}
+                  <li key={entry.id} className="flex flex-col gap-0.5 py-2">
+                    <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <EntryAction action={entry.action} />
+                      <EntryEntity entry={entry} />
                     </span>
-                    <span className="font-mono text-xs">{entry.action}</span>
-                    {entry.entityLabel ? <IpText>{entry.entityLabel}</IpText> : null}
-                    <span className="ml-auto text-xs text-muted-foreground">
-                      {entry.actorLabel}
+                    <span className="flex flex-wrap gap-x-2 text-xs text-muted-foreground">
+                      <EntryTime ts={entry.ts} />
+                      <EntryActor entry={entry} />
                     </span>
                   </li>
                 ))}
