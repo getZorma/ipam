@@ -1,6 +1,7 @@
 // AP-08 – Prüfseite von „Netz bearbeiten“: Differenz und Konflikte, ohne zu schreiben.
 import { idParamsSchema } from '@/server/contracts/common';
-import { requireVersion, withApi } from '@/server/http/wrappers';
+import { withApi } from '@/server/http/wrappers';
+import { resolveVersion } from '@/server/services/address/version';
 import { networkService } from '@/server/services/network';
 import { editNetworkBodySchema } from '@/server/services/network/schemas';
 
@@ -15,6 +16,6 @@ export const POST = withApi(
   ({ actor, params, body, ifMatch }) =>
     networkService.previewEdit(actor, params.id, {
       ...body,
-      version: requireVersion(body.version, ifMatch),
+      version: resolveVersion(body.version, ifMatch),
     }),
 );

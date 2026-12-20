@@ -1,6 +1,7 @@
 // AP-07 – Prefix lesen, Container-Metadaten ändern, Prefix löschen.
 import { idParamsSchema } from '@/server/contracts/common';
-import { requireVersion, withApi } from '@/server/http/wrappers';
+import { withApi } from '@/server/http/wrappers';
+import { resolveVersion } from '@/server/services/address/version';
 import { prefixService } from '@/server/services/prefix';
 import { containerPatchBodySchema, deletePrefixBodySchema } from '@/server/services/prefix/schemas';
 
@@ -21,7 +22,7 @@ export const PATCH = withApi(
   ({ actor, params, body, ifMatch }) =>
     prefixService.updateContainer(actor, params.id, {
       ...body,
-      version: requireVersion(body.version, ifMatch),
+      version: resolveVersion(body.version, ifMatch),
     }),
 );
 
@@ -35,7 +36,7 @@ export const DELETE = withApi(
   },
   async ({ actor, params, body, ifMatch }) => {
     await prefixService.remove(actor, params.id, {
-      version: requireVersion(body.version, ifMatch),
+      version: resolveVersion(body.version, ifMatch),
     });
   },
 );

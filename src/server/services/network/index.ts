@@ -157,14 +157,19 @@ async function resolveSite(
     : null;
   const parentSiteId = parent?.siteId ?? null;
   const siteId = parentSiteId ?? requested;
-  if (siteId === row.siteId) return siteId;
-  requirePermission(actor, 'network.edit', { siteId, customerId: row.effectiveCustomerId });
   if (parentSiteId !== null && requested !== null && requested !== parentSiteId) {
+    // Wer am Standort des Elternprefix nicht schreiben darf, erhält 403 statt Details.
+    requirePermission(actor, 'network.edit', {
+      siteId: parentSiteId,
+      customerId: row.effectiveCustomerId,
+    });
     throw new ConflictError('prefix_site_mismatch', {
       detail: `Der Elternprefix ${parent!.cidr} gehört zu einem anderen Standort.`,
       details: { cidr: row.cidr, parent: parent!.cidr },
     });
   }
+  if (siteId === row.siteId) return siteId;
+  requirePermission(actor, 'network.edit', { siteId, customerId: row.effectiveCustomerId });
   if (siteId !== null && siteId !== parentSiteId) {
     if (!(await findSite(tx, visibilityFor(actor), siteId))) {
       throw invalid('siteId', 'unknown_site', 'Standort nicht gefunden.');

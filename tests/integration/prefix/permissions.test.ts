@@ -127,7 +127,7 @@ describe.each(MATRIX_ROLES)('Matrix – Rolle %s', (role) => {
       const restored = await prefixService.restore(actor, target.id);
       expect(restored.prefix.deletedAt).toBeNull();
     } else {
-      // Gelöschtes ist für Kunden nie sichtbar; Betreiber ohne Recht erhalten 403.
+      // Ohne Recht bleibt der Papierkorb zu: 403 – auch für den Kunden, dem der Prefix gehörte.
       const deleted = await freshOwnChild();
       await prefixService.remove(actors.superadmin, deleted.id, { version: 1 });
       await expectCode(prefixService.restore(actor, deleted.id), 'forbidden');

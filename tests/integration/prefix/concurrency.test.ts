@@ -9,6 +9,7 @@ import { containsRange, parsePrefix } from '@/lib/ip';
 import { getDb } from '@/server/db/client';
 import { prefixes } from '@/server/db/schema';
 import { prefixService } from '@/server/services/prefix';
+import { runTx } from '@/server/services/prefix/shared';
 import { staffActor } from '@tests/factories';
 import { parentMap, prefixByCidr, prefixById } from './support/helpers';
 
@@ -147,5 +148,42 @@ describe('parallele createContainer', () => {
     );
     expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
     expect(await prefixService.children(admin, target.id)).toHaveLength(4);
+  });
+});
+
+describe('Snapshot-Konflikte (MariaDB-Fehler 1020)', () => {
+  it('runTx wiederholt die Transaktion, wenn eine gelesene Zeile inzwischen geändert wurde', async () => {
+    const target = await create('10.202.0.0/16');
+    const [variables] = (await getDb().execute(
+      sql`SELECT @@innodb_snapshot_isolation AS v`,
+    )) as unknown as [{ v: number | string | null }[]];
+    const snapshotIsolation = Number(variables[0]?.v ?? 0) === 1;
+
+    let attempts = 0;
+    await runTx(async (tx) => {
+      attempts += 1;
+      // Erstes Lesen öffnet den Snapshot der Transaktion.
+      await tx.select().from(prefixes).where(eq(prefixes.id, target.id));
+      if (attempts === 1) {
+        // Eine andere Verbindung ändert die Zeile und committet – wie ein „Netz bearbeiten“
+        // oder eine Adressänderung, die nicht denselben Adressraum sperrt.
+        await getDb()
+          .update(prefixes)
+          .set({ name: 'von nebenan' })
+          .where(eq(prefixes.id, target.id));
+      }
+      await tx
+        .update(prefixes)
+        .set({ description: 'aus der Transaktion' })
+        .where(eq(prefixes.id, target.id));
+    });
+
+    // Mit Snapshot-Isolation (Standard ab MariaDB 11.6) scheitert der erste Versuch mit 1020 und
+    // wird wiederholt; ohne sie überschreibt InnoDB stillschweigend und ein Versuch genügt.
+    expect(attempts).toBe(snapshotIsolation ? 2 : 1);
+    expect(await prefixById(target.id)).toMatchObject({
+      name: 'von nebenan',
+      description: 'aus der Transaktion',
+    });
   });
 });

@@ -1,6 +1,7 @@
 // AP-07 – Prefix aufteilen (mit `dryRun` als Vorschau).
 import { idParamsSchema } from '@/server/contracts/common';
-import { requireVersion, withApi } from '@/server/http/wrappers';
+import { withApi } from '@/server/http/wrappers';
+import { resolveVersion } from '@/server/services/address/version';
 import { prefixService } from '@/server/services/prefix';
 import { splitPrefixBodySchema } from '@/server/services/prefix/schemas';
 
@@ -15,6 +16,6 @@ export const POST = withApi(
   ({ actor, params, body, ifMatch }) =>
     prefixService.split(actor, params.id, {
       ...body,
-      version: requireVersion(body.version, ifMatch),
+      version: resolveVersion(body.version, ifMatch),
     }),
 );
