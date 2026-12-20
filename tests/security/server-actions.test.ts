@@ -97,10 +97,18 @@ const NON_STAFF_ACTIONS: Record<string, string> = {
   'portal/_actions/address-actions.ts#createAddressAction': 'Adresse (Kunden-Schema)',
   'portal/_actions/address-actions.ts#allocateAddressAction': 'Adresse (Kunden-Schema)',
   'portal/_actions/address-actions.ts#nextFreeAddressAction': 'Vorschau',
+  'portal/_actions/address-actions.ts#addressHistoryAction': 'Verlauf einer eigenen Adresse',
   'portal/users/actions.ts#createPortalUserAction': 'Benutzer des eigenen Kunden',
   'portal/users/actions.ts#setPortalUserRoleAction': 'Benutzer des eigenen Kunden',
   'portal/users/actions.ts#setPortalUserStatusAction': 'Benutzer des eigenen Kunden',
 };
+
+/**
+ * Einträge, die es noch nicht in jedem Stand gibt (Welle 3 läuft parallel): bereits geprüft und
+ * eingeordnet, aber kein Fehler, solange die Action fehlt. Der Test weiter unten greift, sobald
+ * sie existiert.
+ */
+const NOT_YET_EVERYWHERE = new Set(['portal/_actions/address-actions.ts#addressHistoryAction']);
 
 /** Actions ohne Anmeldung (Plan B §1.5: Login, Passwort vergessen/zurücksetzen, Einladung). */
 const PUBLIC_ACTIONS = [
@@ -176,9 +184,9 @@ describe('Bestandsaufnahme', () => {
       (name) => !Object.keys(NON_STAFF_ACTIONS).some((known) => name.endsWith(known)),
     );
     expect(unknown).toEqual([]);
-    const stale = Object.keys(NON_STAFF_ACTIONS).filter(
-      (known) => !reachable.some((name) => name.endsWith(known)),
-    );
+    const stale = Object.keys(NON_STAFF_ACTIONS)
+      .filter((known) => !NOT_YET_EVERYWHERE.has(known))
+      .filter((known) => !reachable.some((name) => name.endsWith(known)));
     expect(stale).toEqual([]);
   });
 
@@ -341,6 +349,31 @@ describe('Portal-Actions wirken nur im eigenen Mandanten', () => {
     }
     // Die eigene Adresse aus dem gemischten Bulk-Aufruf ist noch da.
     expect(await addressRow(world.addressA.id)).toBeDefined();
+  });
+
+  it('Verlauf einer Adresse: nur für eigene Adressen, ohne interne Akteure', async () => {
+    const history = actions.find((a) =>
+      a.name.endsWith('portal/_actions/address-actions.ts#addressHistoryAction'),
+    );
+    // Die Action kommt mit der UI-Verdrahtung (Welle 3); ohne sie gibt es nichts zu prüfen.
+    if (!history) return;
+    for (const subject of customerASubjects(world)) {
+      for (const id of [
+        world.addressB.id,
+        world.sharedB.id,
+        world.sharedInternal.id,
+        world.internalAddress.id,
+        world.gatewayB.addressId,
+        987_654_321,
+      ]) {
+        const result = await action(subject, history.fn, { id });
+        expect(actionCode(result), `${subject.label} → Adresse ${id}`).toBe('not_found');
+        expect(findLeaks(JSON.stringify(result))).toEqual([]);
+      }
+      const own = await action(subject, history.fn, { id: world.addressA.id });
+      expect(own.ok, JSON.stringify(own)).toBe(true);
+      expect(findLeaks(JSON.stringify(own))).toEqual([]);
+    }
   });
 
   it('Betreiber-Felder sind im Kunden-Schema nicht vorhanden (staff_locked, interne Notiz, DHCP)', async () => {
