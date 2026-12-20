@@ -16,6 +16,7 @@ IPAM_VERSION=0.0.0 \
 	IPAM_IMAGE_PROXY="$CADDY_IMAGE" \
 	IPAM_IMAGE_MARIADB=docker.io/library/mariadb:11.8 \
 	IPAM_HOME=/opt/zorma-ipam IPAM_DOMAIN=ipam.example.com BASE_URL=https://ipam.example.com \
+	IPAM_BUNDLE_DIR="$PWD" \
 	docker stack config --compose-file stack.yml >/dev/null
 echo "ok"
 
@@ -45,6 +46,6 @@ done
 
 if command -v shellcheck >/dev/null 2>&1; then
 	echo "== shellcheck"
-	shellcheck validate.sh mariadb/sync-grants.sh mariadb/init/10-ipam-users.sh docker/ipamctl.sh
+	shellcheck validate.sh embed-keys.sh mariadb/sync-grants.sh mariadb/init/10-ipam-users.sh docker/ipamctl.sh
 	echo "ok"
 fi

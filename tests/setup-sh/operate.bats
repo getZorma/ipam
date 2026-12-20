@@ -218,6 +218,7 @@ ipamctl_lines() { grep -E '^run ' "$STUB_STATE/docker.log" || true; }
   [ "$status" -eq 0 ]
   [ "$(cat "$IPAM_HOME/config/secrets/smtp_password")" = "neues-smtp-passwort" ]
   grep -qx 'IPAM_SECRETS_VERSION=v2' "$IPAM_HOME/config/ipam.env"
+  grep -qx 'IPAM_SECRET_DB_MIGRATE=ipam_db_migrate_password_v2' "$IPAM_HOME/config/ipam.env"
   [ -f "$STUB_STATE/secrets/ipam_smtp_password_v2" ]
   [ -f "$STUB_STATE/secrets/ipam_db_app_password_v2" ]
   [ ! -f "$STUB_STATE/secrets/ipam_smtp_password_v1" ]
@@ -302,4 +303,41 @@ ipamctl_lines() { grep -E '^run ' "$STUB_STATE/docker.log" || true; }
   [ "$status" -eq 0 ]
   [ -d "$IPAM_HOME" ]
   ! grep -qE '^(stack rm|volume rm|secret rm)' "$STUB_STATE/docker.log"
+}
+
+@test "config: stack deploy bekommt IPAM_BUNDLE_DIR (Configs aus dem Bundle) und die Migrations-Secret-Variable" {
+  run "$SETUP_SH" config set LOG_LEVEL=debug
+  [ "$status" -eq 0 ]
+  grep -q '^IPAM_BUNDLE_DIR=.*/state/releases/1.1.0/bundle$' "$STUB_STATE/stack-env.txt"
+  grep -qx 'IPAM_SECRET_DB_MIGRATE=ipam_db_migrate_password_v1' "$IPAM_HOME/config/ipam.env"
+  [ -f "$IPAM_HOME/state/releases/1.1.0/bundle/stack.yml" ]
+}
+
+@test "config: veraltete Schlüssel *_PASSWORD_FILE werden aus ipam.env entfernt" {
+  printf 'DB_MIGRATE_PASSWORD_FILE=/x\nUPDATER_TOKEN_FILE=/y\n' >>"$IPAM_HOME/config/ipam.env"
+  run "$SETUP_SH" config set LOG_LEVEL=debug
+  [ "$status" -eq 0 ]
+  ! grep -q 'PASSWORD_FILE\|UPDATER_TOKEN_FILE' "$IPAM_HOME/config/ipam.env"
+}
+
+@test "restore --identity: age-Schlüssel wird gemountet und an ipamctl weitergegeben" {
+  : >"$IPAM_HOME/backups/b.sql.zst.age"
+  printf 'AGE-SECRET-KEY-X' >"$BATS_TEST_TMPDIR/age.key"
+  run "$SETUP_SH" restore --non-interactive --yes --identity "$BATS_TEST_TMPDIR/age.key" "$IPAM_HOME/backups/b.sql.zst.age"
+  [ "$status" -eq 0 ]
+  line=$(ipamctl_lines | grep ' restore ')
+  [[ $line == *"-v $BATS_TEST_TMPDIR/age.key:$BATS_TEST_TMPDIR/age.key:ro"* ]]
+  [[ $line == *"--identity $BATS_TEST_TMPDIR/age.key"* ]]
+}
+
+@test "Upgrade-Test-Gerüst: backup/restore/rollback/update laufen mit --non-interactive --yes" {
+  run "$SETUP_SH" update --non-interactive --yes --version 1.2.0
+  [ "$status" -eq 0 ]
+  run "$SETUP_SH" rollback --non-interactive --yes
+  [ "$status" -eq 0 ]
+  run "$SETUP_SH" backup --non-interactive
+  [ "$status" -eq 0 ]
+  : >"$IPAM_HOME/backups/x.sql.zst"
+  run "$SETUP_SH" restore "$IPAM_HOME/backups/x.sql.zst" --non-interactive --yes
+  [ "$status" -eq 0 ]
 }

@@ -92,7 +92,7 @@ case $cmd in
     sub=${1:-}
     shift || true
     case $sub in
-      deploy) env | grep -E '^(IPAM_VERSION|IPAM_IMAGE_[A-Z]+|IPAM_SECRETS_VERSION|BACKUP_CRON|SMTP_SECURITY|TLS_MODE)=' | sort >"$state/stack-env.txt" ;;
+      deploy) env | grep -E '^(IPAM_VERSION|IPAM_BUNDLE_DIR|IPAM_IMAGE_[A-Z]+|IPAM_SECRETS_VERSION|BACKUP_CRON|SMTP_SECURITY|TLS_MODE)=' | sort >"$state/stack-env.txt" ;;
       services) printf 'ipam_app 1/1\nipam_proxy 1/1\nipam_dbgrants 0/1 (1/1 completed)\n' ;;
       ls) echo "${STUB_STACK_LS:-ipam}" ;;
       rm) ;;

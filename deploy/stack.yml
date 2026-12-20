@@ -9,7 +9,9 @@
 #   Pflicht (ohne Vorgabe, `docker stack config` bricht sonst ab):
 #     IPAM_VERSION          Release-Version (Namensbestandteil der unveränderlichen Docker-Configs)
 #     IPAM_IMAGE_APP / _UPDATER / _PROXY / _MARIADB     Image-Referenzen (Manifest: mit @sha256:)
-#     IPAM_HOME             Host-Verzeichnis (config/, state/, backups/)
+#     IPAM_HOME             Host-Verzeichnis (config/, state/, backups/), im Container unter demselben Pfad
+#     APP_REPLICAS          Standard 1; ipamctl setzt 0 während `start_db` der Installation
+#   Optional: IPAM_BUNDLE_DIR (Standard /bundle) – Verzeichnis mit caddy/ und mariadb/ des Release
 #     IPAM_DOMAIN           Hostname der Installation, z. B. ipam.example.com
 #     BASE_URL              öffentliche URL, z. B. https://ipam.example.com
 #
@@ -18,7 +20,8 @@
 #   app      Next.js, ohne Docker-Socket, read-only, non-root
 #   mariadb  Datenbank (Volume db_data, gepinnt per Node-Label ipam.db=true)
 #   updater  Updater-API mit Docker-Socket – nur im internen Netz updater_net erreichbar
-#   backup   Backup-Zeitplan (Updater-Image, `ipamctl backup-scheduler`), ohne Docker-Socket
+#   backup   Backup-Zeitplan und Audit-Löschlauf (Updater-Image, `ipamctl backup-scheduler`), ohne Docker-Socket
+#   dbgrants einmaliger Job: Tabellenrechte von ipam_app (audit_log nur SELECT, INSERT)
 #
 #   edge_net     proxy ⇄ app (und Ausgang ins Internet für ACME, SMTP, Entra)
 #   db_net       app, mariadb, backup – intern, kein Ausgang
@@ -125,7 +128,7 @@ services:
       UPDATE_MANIFEST_BASE_URL: ${UPDATE_MANIFEST_BASE_URL:-https://github.com/getZorma/ipam/releases}
       UPDATER_URL: http://updater:9000
       UPDATER_TOKEN_FILE: /run/secrets/updater_token
-      AUDIT_RETENTION_DAYS: ${AUDIT_RETENTION_DAYS:-365}
+      AUDIT_RETENTION_DAYS: ${AUDIT_RETENTION_DAYS:-0}
     secrets:
       - source: db_app_password
         target: db_app_password
@@ -246,12 +249,8 @@ services:
     networks: [updater_net]
     environment:
       IPAM_HOME: ${IPAM_HOME:?IPAM_HOME fehlt}
-      UPDATE_CHANNEL: ${UPDATE_CHANNEL:-stable}
-      UPDATE_MANIFEST_BASE_URL: ${UPDATE_MANIFEST_BASE_URL:-https://github.com/getZorma/ipam/releases}
+      # Kanal, Manifest-URL, BACKUP_* usw. liest ipamctl aus config/ipam.env (Bind unten).
       UPDATER_TOKEN_FILE: /run/secrets/updater_token
-      BACKUP_RETENTION_DAILY: ${BACKUP_RETENTION_DAILY:-14}
-      BACKUP_RETENTION_WEEKLY: ${BACKUP_RETENTION_WEEKLY:-8}
-      BACKUP_AGE_RECIPIENTS: ${BACKUP_AGE_RECIPIENTS:-}
       DOCKER_CONFIG: /tmp/.docker
     secrets:
       - source: updater_token
@@ -330,6 +329,7 @@ services:
     networks: [db_net]
     environment:
       IPAM_HOME: ${IPAM_HOME:?IPAM_HOME fehlt}
+      IPAM_VERSION: ${IPAM_VERSION:?IPAM_VERSION fehlt}
       DB_HOST: mariadb
       DB_PORT: '3306'
       DB_NAME: ${DB_NAME:-ipam}
@@ -339,16 +339,22 @@ services:
       BACKUP_RETENTION_DAILY: ${BACKUP_RETENTION_DAILY:-14}
       BACKUP_RETENTION_WEEKLY: ${BACKUP_RETENTION_WEEKLY:-8}
       BACKUP_AGE_RECIPIENTS: ${BACKUP_AGE_RECIPIENTS:-}
-      AUDIT_RETENTION_DAYS: ${AUDIT_RETENTION_DAYS:-365}
+      AUDIT_RETENTION_DAYS: ${AUDIT_RETENTION_DAYS:-0}
       TZ: UTC
     secrets:
       - source: db_migrate_password
         target: db_migrate_password
         <<: *secret-defaults
     volumes:
-      # Kein Docker-Socket: nur Dumps schreiben und den Zustand lesen.
+      # Kein Docker-Socket: nur Dumps schreiben (backups/) und die Konfiguration lesen (config/);
+      # Pfade im Container wie auf dem Host (Vertrag: updater/README.md).
       - { type: bind, source: '${IPAM_HOME}/backups', target: '${IPAM_HOME}/backups' }
-      - { type: bind, source: '${IPAM_HOME}/state', target: '${IPAM_HOME}/state', read_only: true }
+      - {
+          type: bind,
+          source: '${IPAM_HOME}/config',
+          target: '${IPAM_HOME}/config',
+          read_only: true,
+        }
       - { type: tmpfs, target: /tmp, tmpfs: { size: 268435456 } }
     read_only: true
     cap_drop: [ALL]
@@ -385,13 +391,13 @@ volumes:
 configs:
   caddyfile:
     name: ipam_caddyfile_${IPAM_VERSION:?IPAM_VERSION fehlt}
-    file: ./caddy/Caddyfile
+    file: ${IPAM_BUNDLE_DIR:-/bundle}/caddy/Caddyfile
   mariadb_cnf:
     name: ipam_mariadb_cnf_${IPAM_VERSION}
-    file: ./mariadb/ipam.cnf
+    file: ${IPAM_BUNDLE_DIR:-/bundle}/mariadb/ipam.cnf
   mariadb_init_users:
     name: ipam_mariadb_init_users_${IPAM_VERSION}
-    file: ./mariadb/init/10-ipam-users.sh
+    file: ${IPAM_BUNDLE_DIR:-/bundle}/mariadb/init/10-ipam-users.sh
 
 # Secrets legt `setup.sh` einmalig an (docker secret create); die Namen tragen eine Version für
 # die Rotation: ipam_<name>_<IPAM_SECRETS_VERSION>. Optionale Werte (SMTP, Entra, TLS-Zertifikat)

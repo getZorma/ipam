@@ -45,6 +45,7 @@ EMBEDDED_KEYS=(
 # --- Zustand --------------------------------------------------------------------------------
 COMMAND=""
 POSITIONALS=()
+CTL_MOUNTS=()
 NON_INTERACTIVE=false
 ASSUME_YES=false
 DRY_RUN=false
@@ -56,6 +57,7 @@ OPT_SIGNATURE=""
 OPT_OUTPUT=""
 OPT_EMAIL=""
 OPT_NAME=""
+OPT_IDENTITY=""
 OPT_PURGE_DATA=false
 OPT_PURGE_HOME=false
 OPT_JSON=false
@@ -370,11 +372,10 @@ env_load() {
 # Reihenfolge der Schlüssel in ipam.env (restliche Schlüssel, z. B. von ipamctl, folgen alphabetisch).
 readonly ENV_KEY_ORDER=(
   IPAM_HOME IPAM_DOMAIN BASE_URL TLS_MODE ACME_EMAIL TRUST_PROXY_HOPS LOG_LEVEL
-  UPDATE_CHANNEL UPDATE_CHECK_ENABLED UPDATE_MANIFEST_BASE_URL IPAM_SECRETS_VERSION APP_REPLICAS
+  UPDATE_CHANNEL UPDATE_CHECK_ENABLED UPDATE_MANIFEST_BASE_URL IPAM_SECRETS_VERSION IPAM_SECRET_DB_MIGRATE APP_REPLICAS
   SMTP_HOST SMTP_PORT SMTP_USER SMTP_FROM SMTP_SECURITY
   ENTRA_TENANT_ID ENTRA_CLIENT_ID
   BACKUP_CRON BACKUP_RETENTION_DAILY BACKUP_RETENTION_WEEKLY BACKUP_AGE_RECIPIENTS AUDIT_RETENTION_DAYS
-  DB_ROOT_PASSWORD_FILE DB_MIGRATE_PASSWORD_FILE UPDATER_TOKEN_FILE
 )
 
 # env_write: schreibt ENVF (nach CFG-Übernahme) atomar mit Rechten 0600.
@@ -811,12 +812,13 @@ collect_settings() {
   set_cfg TRUST_PROXY_HOPS "${ENVF[TRUST_PROXY_HOPS]:-1}"
   set_cfg LOG_LEVEL "${ENVF[LOG_LEVEL]:-info}"
   set_cfg UPDATE_CHECK_ENABLED "${ENVF[UPDATE_CHECK_ENABLED]:-true}"
-  set_cfg AUDIT_RETENTION_DAYS "${ENVF[AUDIT_RETENTION_DAYS]:-365}"
+  set_cfg AUDIT_RETENTION_DAYS "${ENVF[AUDIT_RETENTION_DAYS]:-0}"
   set_cfg APP_REPLICAS "${ENVF[APP_REPLICAS]:-1}"
   set_cfg IPAM_SECRETS_VERSION "${ENVF[IPAM_SECRETS_VERSION]:-v1}"
-  set_cfg DB_ROOT_PASSWORD_FILE "$(secret_dir)/db_root_password"
-  set_cfg DB_MIGRATE_PASSWORD_FILE "$(secret_dir)/db_migrate_password"
-  set_cfg UPDATER_TOKEN_FILE "$(secret_dir)/updater_token"
+  # Swarm-Secret, das ipamctl in Jobs einbindet (updater/README.md); folgt der Secret-Version.
+  set_cfg IPAM_SECRET_DB_MIGRATE "ipam_db_migrate_password_${CFG[IPAM_SECRETS_VERSION]}"
+  # Frühere Fassungen trugen Host-Pfade ein, die ipamctl als Secret-Dateien missverstehen würde.
+  unset 'ENVF[DB_ROOT_PASSWORD_FILE]' 'ENVF[DB_MIGRATE_PASSWORD_FILE]' 'ENVF[UPDATER_TOKEN_FILE]'
 }
 
 # --- Secrets ------------------------------------------------------------------------------------
@@ -934,7 +936,12 @@ write_spki() {
 trusted_keys() {
   if [[ -n ${IPAM_TRUSTED_KEYS_FILE:-} ]]; then
     warn "Vertrauenswürdige Schlüssel kommen aus IPAM_TRUSTED_KEYS_FILE – nur für eigene Test-Releases verwenden."
-    grep -v '^[[:space:]]*\(#\|$\)' "$IPAM_TRUSTED_KEYS_FILE"
+    if [[ $IPAM_TRUSTED_KEYS_FILE == *.json ]]; then
+      # Format von updater/keys/trusted-keys.json: {"keys":[{"id":…,"key":…}]}
+      jq -r '.keys[] | "\(.id):\(.key)"' "$IPAM_TRUSTED_KEYS_FILE"
+    else
+      grep -v '^[[:space:]]*\(#\|$\)' "$IPAM_TRUSTED_KEYS_FILE"
+    fi
     return 0
   fi
   printf '%s\n' "${EMBEDDED_KEYS[@]}"
@@ -1051,6 +1058,11 @@ ipamctl_run() {
   shift
   local args=(run --rm --name "ipam-setup-ctl-$$" -e "IPAM_HOME=$IPAM_HOME"
     -v /var/run/docker.sock:/var/run/docker.sock -v "$IPAM_HOME:$IPAM_HOME")
+  # Zusätzliche Bind-Mounts (z. B. age-Schlüssel für restore), jeweils gleicher Pfad im Container.
+  local extra
+  for extra in ${CTL_MOUNTS[@]+"${CTL_MOUNTS[@]}"}; do
+    args+=(-v "$extra:$extra:ro")
+  done
   [[ -t 1 ]] && args+=(-t)
   args+=("$image" "$@")
   docker "${args[@]}"
@@ -1212,6 +1224,8 @@ redeploy_current() {
     IPAM_IMAGE_PROXY=$(installed_image proxy)
     IPAM_IMAGE_MARIADB=$(installed_image mariadb)
     export IPAM_IMAGE_APP IPAM_IMAGE_UPDATER IPAM_IMAGE_PROXY IPAM_IMAGE_MARIADB IPAM_HOME
+    # Die Docker-Configs (Caddyfile, MariaDB) liest die CLI aus dem Bundle der installierten Version.
+    export IPAM_BUNDLE_DIR=$dir
     cd "$dir"
     docker stack deploy --detach=true -c stack.yml "$STACK_NAME" >/dev/null
   ) || die "$EX_ERROR" "docker stack deploy ist fehlgeschlagen."
@@ -1574,7 +1588,14 @@ cmd_restore() {
     file="$backups/$(basename "$file")"
   fi
   confirm_destructive "ACHTUNG: Die Datenbank wird durch den Stand der Datei ersetzt; alle Änderungen seitdem gehen verloren. Zuvor wird ein Sicherheits-Dump erstellt." restore
-  run_ipamctl "$(installed_image updater)" restore "$file"
+  local restore_args=("$file")
+  if [[ -n $OPT_IDENTITY ]]; then
+    [[ -f $OPT_IDENTITY ]] || die "$EX_USAGE" "age-Schlüssel nicht gefunden: $OPT_IDENTITY"
+    OPT_IDENTITY=$(readlink -f "$OPT_IDENTITY")
+    CTL_MOUNTS+=("$OPT_IDENTITY")
+    restore_args+=(--identity "$OPT_IDENTITY")
+  fi
+  run_ipamctl "$(installed_image updater)" restore "${restore_args[@]}"
 }
 
 cmd_config() {
@@ -1641,9 +1662,10 @@ config_set() {
 # config_apply: schreibt CFG/SECRET_SRC, rotiert geänderte Secrets und stellt den Stack neu bereit.
 config_apply() {
   info "Änderungen:"
-  local before_count=${#CFG[@]}
   apply_cfg
-  ((before_count > 0)) || true
+  # Bestandsinstallationen: Schlüssel nachziehen, die ipamctl erwartet.
+  ENVF[IPAM_SECRET_DB_MIGRATE]=${ENVF[IPAM_SECRET_DB_MIGRATE]:-ipam_db_migrate_password_$(secrets_version)}
+  unset 'ENVF[DB_ROOT_PASSWORD_FILE]' 'ENVF[DB_MIGRATE_PASSWORD_FILE]' 'ENVF[UPDATER_TOKEN_FILE]'
   local name changed=() version new_version
   version=$(secrets_version)
   for name in "${!SECRET_SRC[@]}"; do
@@ -1663,6 +1685,7 @@ config_apply() {
     step "Secrets rotieren ($version → $new_version)"
     ensure_docker_secrets "$new_version"
     ENVF[IPAM_SECRETS_VERSION]=$new_version
+    ENVF[IPAM_SECRET_DB_MIGRATE]="ipam_db_migrate_password_${new_version}"
   fi
   env_write
   redeploy_current
@@ -1815,6 +1838,7 @@ Optionen:
   --manifest <datei> --signature <datei>   lokales Release statt Kanal-Index
   --email <mail> --name <name>             für reset-admin
   --output <datei>    Ausgabe für export-keys
+  --identity <datei>  age-Schlüssel zum Entschlüsseln eines Backups (restore)
   --json              ipamctl-Ausgabe als JSON-Zeilen
   --help, -h          diese Hilfe
   --setup-version     Version von setup.sh
@@ -1840,7 +1864,7 @@ parse_args() {
       --json) OPT_JSON=true ;;
       --purge-data) OPT_PURGE_DATA=true ;;
       --purge-home) OPT_PURGE_HOME=true ;;
-      --config | --ipam-home | --version | --channel | --manifest | --signature | --output | --email | --name)
+      --config | --ipam-home | --version | --channel | --manifest | --signature | --output | --email | --name | --identity)
         (($# >= 2)) || die "$EX_USAGE" "$1 braucht einen Wert."
         case $1 in
           --config) CONFIG_FILE=$2 ;;
@@ -1852,10 +1876,11 @@ parse_args() {
           --output) OPT_OUTPUT=$2 ;;
           --email) OPT_EMAIL=$2 ;;
           --name) OPT_NAME=$2 ;;
+          --identity) OPT_IDENTITY=$2 ;;
         esac
         shift
         ;;
-      --config=* | --ipam-home=* | --version=* | --channel=* | --manifest=* | --signature=* | --output=* | --email=* | --name=*)
+      --config=* | --ipam-home=* | --version=* | --channel=* | --manifest=* | --signature=* | --output=* | --email=* | --name=* | --identity=*)
         parse_args "${1%%=*}" "${1#*=}"
         ;;
       --help | -h)
