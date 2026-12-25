@@ -1,0 +1,10 @@
+# Begründete Ausnahmen für Trivy, je Datei. Schwachstellen (CVEs) hier nur mit `expired_at` eintragen.
+misconfigurations:
+  - id: DS-0002
+    paths:
+      - deploy/docker/updater.Dockerfile
+    statement: Der Updater braucht root für den Docker-Socket und das Installationsverzeichnis.
+  - id: DS-0002
+    paths:
+      - updater/e2e/fake-app/Dockerfile
+    statement: Test-Attrappe, wird nicht ausgeliefert.

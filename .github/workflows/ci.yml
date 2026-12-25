@@ -1,7 +1,7 @@
 # CI (AP-00 Grundgerüst, AP-B9/AP-17 Ausbau): Lint, Typecheck, Tests, Build, Migrations-Lint,
 # Integration gegen MariaDB 10.11 und 11.8, Sicherheits-Suite, Playwright (E2E je Rolle gegen
 # den Produktions-Build), shellcheck/bats, Prüfung der Bereitstellungsdateien, hadolint,
-# Abhängigkeits-Audit, Secret-Scan und SAST (CodeQL).
+# Abhängigkeits-Audit, Trivy, Secret-Scan und SAST (CodeQL).
 # `ci-ok` ist die einzige Pflicht-Prüfung für den Branch-Schutz von `main`.
 #
 # Der langsame Stack-Test im dind (setup.sh install → update → rollback → restore) läuft nicht
@@ -285,6 +285,25 @@ jobs:
       # Produktionsabhängigkeiten: bekannte Schwachstellen ab „high“ brechen den Build.
       - run: pnpm audit --prod --audit-level high
 
+  # Trivy: Abhängigkeiten, Secrets und Fehlkonfigurationen. Behebbare Funde ab „high“ brechen den Build.
+  trivy:
+    name: Trivy (Repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Trivy
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: v0.77.0
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln,secret,misconfig
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: '1'
+          trivyignores: .trivyignore.yaml
+
   secret-scan:
     name: Secret-Scan (gitleaks)
     runs-on: ubuntu-latest
@@ -332,6 +351,7 @@ jobs:
         deploy,
         hadolint,
         audit,
+        trivy,
         secret-scan,
         codeql,
       ]
