@@ -210,6 +210,7 @@ describe('Workflows', () => {
       'deploy',
       'hadolint',
       'audit',
+      'trivy',
       'secret-scan',
       'codeql',
     ]) {
