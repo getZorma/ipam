@@ -26,7 +26,7 @@ ARG DOCKER_CLI_IMAGE=docker:29-cli
 # Tag steht im ARG-Default oben.
 # hadolint ignore=DL3006
 FROM ${NODE_IMAGE} AS build
-ARG PNPM_VERSION=12.8.1
+ARG PNPM_VERSION=12.30.1
 ENV CI=true
 WORKDIR /src
 # hadolint ignore=DL3016
@@ -53,6 +53,8 @@ FROM ${DOCKER_CLI_IMAGE} AS dockercli
 # Tag steht im ARG-Default oben.
 # hadolint ignore=DL3006
 FROM ${NODE_IMAGE} AS runtime
+# npm wird zur Laufzeit nicht gebraucht und bringt eigene Schwachstellen mit (tar)
+RUN rm -rf /usr/local/lib/node_modules /usr/local/bin/npm /usr/local/bin/npx
 ARG APP_VERSION=0.0.0
 ARG VCS_REF=
 ARG BUILD_DATE=
