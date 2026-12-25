@@ -17,7 +17,7 @@ ARG NODE_IMAGE=node:26-slim
 # Tag steht im ARG-Default oben.
 # hadolint ignore=DL3006
 FROM ${NODE_IMAGE} AS build
-ARG PNPM_VERSION=12.8.1
+ARG PNPM_VERSION=12.30.1
 ENV NEXT_TELEMETRY_DISABLED=1 \
     CI=true
 WORKDIR /src
@@ -44,6 +44,8 @@ RUN mkdir /out && cp -a node_modules/.pnpm/@node-rs+argon2* /out/
 # Tag steht im ARG-Default oben.
 # hadolint ignore=DL3006
 FROM ${NODE_IMAGE} AS runtime
+# npm wird zur Laufzeit nicht gebraucht und bringt eigene Schwachstellen mit (tar)
+RUN rm -rf /usr/local/lib/node_modules /usr/local/bin/npm /usr/local/bin/npx
 ARG APP_VERSION=
 ARG VCS_REF=
 ARG BUILD_DATE=
